@@ -104,14 +104,55 @@
 .editor-band { margin: 0 calc(-1 * var(--edge)); padding: 10px var(--edge); background: var(--warning-subtle); color: var(--warning); }
 .editor-band :is(p, ul) { margin: 0; }
 .editor-band ul { padding: 0; list-style: none; }
-.editor-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.editor-cols { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--space-4); }
 .editor-main, .editor-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-content: start; min-width: 0; padding-top: var(--space-4); }
+.editor-side:empty { display: none; }
 .editor-findings { display: grid; gap: var(--space-2); }
 .files .editor-side-title { font-size: 16px; }
 .editor-keys { font-size: 13px; }
+
+/* what is left to do (ADR-125): a line over the content, opened by who wants it; from 1100 px the top of the column beside it, which the panel, open or folded, makes no wider */
+.editor-causes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); align-content: start; min-width: 0; margin-top: var(--space-4); padding: var(--space-2) var(--space-4); background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.editor-causes > h2 { font-size: 16px; }
+.causes-fold { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; text-align: start; font-weight: 600; }
+.causes-fold::before { content: ""; flex: none; width: 8px; height: 8px; margin-inline: 2px; border: solid currentcolor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.causes-fold[aria-expanded="true"]::before { transform: translateY(-2px) rotate(45deg); }
+.causes-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); justify-items: start; padding-bottom: var(--space-2); }
+.causes-body[hidden] { display: none; }
+.causes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); width: 100%; margin: 0; padding: 0; list-style: none; }
+.causes-done { width: 100%; }
+.causes-done > .causes { margin-top: var(--space-2); }
+.causes-done > summary, .cause-places > summary { min-height: 24px; font-weight: 600; }
+.cause { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); overflow-wrap: anywhere; }
+.cause[data-level="FIX"] { border-color: color-mix(in srgb, var(--danger) 35%, var(--surface-1)); }
+.files .cause h3 { font-size: 15px; font-weight: 600; }
+.cause ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.cause-source { display: block; font-size: 13px; }
+.cause-places[open] > summary { margin-bottom: 4px; }
+.cause-typed { margin: 0; color: var(--warning); font-weight: 600; }
+.cause-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--border); }
+.cause-form > label:not(.files-check) { display: grid; gap: 2px; }
+.cause-form fieldset { display: grid; min-width: 0; margin: 0; padding: 0; border: 0; }
+.cause-form legend { font-weight: 600; }
+.files .cause-form textarea { font: inherit; }
+.files .cause-form input[type="radio"] { flex: none; width: 18px; min-height: 18px; margin: 0; accent-color: var(--brand); }
+.cause-changes { max-height: 18rem; overflow: auto; padding: var(--space-2); background: var(--surface-0); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.cause-changes dl { margin: 0; }
+.cause-changes dl > div { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: 4px; }
+.cause-changes dt { color: var(--ink-muted); font-size: 13px; }
+.cause-changes dd { margin: 0; white-space: pre-wrap; }
+.cause-changes li + li { padding-top: 6px; border-top: 1px solid var(--border); }
+.cause-changes del { background: var(--danger-subtle); color: var(--danger); }
+.cause-changes ins { background: var(--success-subtle); color: var(--success); text-decoration: none; font-weight: 600; }
+
 @media (min-width: 1100px) {
-  .editor-cols { grid-template-columns: minmax(0, 1fr) 22rem; }
-  .editor-side { margin-inline-end: calc(-1 * var(--edge)); margin-bottom: calc(-1 * var(--space-8)); padding: var(--space-4) var(--space-4) var(--space-8); background: var(--surface-1); border-inline-start: 1px solid var(--border); }
+  .editor-cols:has(> .editor-causes, > .editor-side:not(:empty)) { grid-template-columns: minmax(0, 1fr) 22rem; grid-template-rows: auto 1fr; }
+  .editor-main { grid-column: 1; grid-row: 1 / span 2; }
+  .editor-causes, .editor-side { grid-column: 2; margin-inline-end: calc(-1 * var(--edge)); padding: var(--space-4); background: var(--surface-1); border: 0; border-inline-start: 1px solid var(--border); border-radius: 0; }
+  .editor-causes { grid-row: 1; margin-top: 0; }
+  .editor-side { grid-row: 2; margin-bottom: calc(-1 * var(--space-8)); padding-bottom: var(--space-8); }
+  /* on "Ảnh" the panel is the whole column */
+  .editor-causes:not(:has(~ .editor-side:not(:empty))) { grid-row: 1 / span 2; margin-bottom: calc(-1 * var(--space-8)); padding-bottom: var(--space-8); }
 }
 @media (max-width: 590px) {
   .listing.editor { margin-top: calc(-1 * var(--space-4)); }

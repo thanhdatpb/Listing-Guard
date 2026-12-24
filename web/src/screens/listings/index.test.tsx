@@ -27,7 +27,7 @@ const view = (extra: Partial<ListingIndex> = {}): ListingIndex => ({
   page: { number: 1, size: 50, totalItems: 2, totalPages: 1 },
   bulk: { send: true, assign: false, export: true, copy: true, fix: true, assignees: [], recheck: true },
   links: { create: '/app/listings/new', importFile: '/console/workspace/import', export: '/console/workspace/families/export', sheet: '/app-api/listings/export' },
-  empty: { code: 'NONE' },
+  empty: { code: 'NONE' }, view: 'listing', views: [{ code: 'listing', label: 'Theo listing' }, { code: 'cause', label: 'Theo nguyên nhân' }], causes: [],
   ...extra,
 });
 
@@ -127,6 +127,20 @@ test('sending for review posts the chosen sets with the token and tells which we
   expect(await screen.findByText('SKU-2: Còn việc')).toBeTruthy();
 });
 
+test('a listing with nothing left to do is sent from its row, after the same question', async () => {
+  const clean = row('3', { issue: undefined, moreIssues: 0, level: { code: 'OK', label: 'Ổn' }, action: { code: 'SEND', label: 'Gửi duyệt', href: '/app/listings/3' } });
+  serve(() => view({ rows: [clean] }), (url, init) => init?.method === 'POST'
+    ? new Response(JSON.stringify({ data: { done: 1, rows: 1, lines: [] }, meta: {} }), { status: 200 }) : undefined);
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: 'Gửi duyệt Listing 3' }));
+  expect(fetched.some(call => call.init?.method === 'POST')).toBe(false);
+  fireEvent.click(within(screen.getByRole('dialog', { hidden: true })).getByRole('button', { name: 'app.listings.bulk.send', hidden: true }));
+  await waitFor(() => expect(fetched.some(call => call.init?.method === 'POST')).toBe(true));
+  const post = fetched.find(call => call.init?.method === 'POST')!;
+  expect(post.url).toBe('/app-api/listings/send');
+  expect(JSON.parse(String(post.init!.body))).toEqual({ ids: ['3'] });
+});
+
 test('a person who may not assign has no assign button', async () => {
   serve(() => view());
   show();
@@ -192,6 +206,62 @@ const page = {
   titleColumn: 'item_name', columns: [{ key: 'item_name', label: 'Title', mode: 'chars' }],
   rows: [{ id: '1', version: 4, editable: true, cells: [{ name: 'item_name', value: 'Listing 1', editable: true }] }],
 };
+
+const byCause = (extra: Partial<ListingIndex> = {}) => view({
+  view: 'cause', rows: [], group: 'brand', groups: [{ label: 'Demo', filter: 'demo', listings: 9, fix: 2, watch: 1, unchecked: 0 }],
+  causes: [{ id: 'g1', level: { code: 'FIX', label: 'Cần sửa ngay' }, title: '“Demomark”', source: 'USPTO · data 01/12/2026', project: 'Alpha', listings: 1200, count: '3600 rows', statuses: '2 drafts',
+    action: { code: 'BULK', label: 'Sửa hàng loạt', href: '/app/listings/bulk-fix?project=p1&kind=MARK&key=demomark' }, covers: 'Opens all 1300' },
+  { id: 'g2', level: { code: 'WATCH', label: 'Nên xem' }, title: 'Title length (Amazon)', source: '', project: '', listings: 1, count: '', statuses: 'one draft',
+    action: { code: 'IMPACT', label: 'Xem listing có lỗi này', href: '/app/listings/bulk-fix/impact?project=p1&kind=RULE&key=x' }, covers: null }], ...extra });
+
+test('the same listings by cause: the way to look is of the address, the filters and the tab stay', async () => {
+  sessionStorage.setItem('lg.list.ids', JSON.stringify(['a', 'b']));
+  serve(url => url.includes('view=cause') ? byCause() : view());
+  const { container } = show('/listings?tab=ALL&q=mug&group=brand&page=3');
+  const ways = within(await screen.findByRole('group', { name: 'app.listings.by' }));
+  expect(ways.getByRole('button', { name: 'Theo listing' }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByRole('columnheader', { name: 'app.listings.col.issue' })).toBeTruthy();
+  expect(screen.getByRole('columnheader', { name: 'app.listings.col.next' })).toBeTruthy();
+  sessionStorage.setItem('lg.list.ids', JSON.stringify(['a', 'b']));
+  fireEvent.click(ways.getByRole('button', { name: 'Theo nguyên nhân' }));
+  const table = within(await screen.findByRole('table', { name: 'app.listings.by.cause' }));
+  // the page is of the other list, so it begins again
+  expect(fetched.at(-1)?.url).toBe('/app-api/listings?tab=ALL&q=mug&group=brand&view=cause');
+  expect(ways.getByRole('button', { name: 'Theo nguyên nhân' }).getAttribute('aria-pressed')).toBe('true');
+  expect(table.getAllByRole('row')).toHaveLength(3);
+  expect(table.getByRole('rowheader', { name: '“Demomark” USPTO · data 01/12/2026 · Alpha' })).toBeTruthy();
+  // the one step that deals with all of them, inside the app
+  expect(table.getByRole('link', { name: 'Sửa hàng loạt: “Demomark”' }).getAttribute('href')).toBe('/listings/bulk-fix?project=p1&kind=MARK&key=demomark');
+  expect(table.getByText('Opens all 1300')).toBeTruthy();
+  expect(screen.getByText('app.listings.by.note')).toBeTruthy();
+  // what belongs to the listings is not here: no grouping, no sheet to copy, and the listings a person walks with J and K stay those they left
+  expect(screen.queryByLabelText('app.listings.group')).toBeNull();
+  expect(screen.queryByText('app.listings.group.caption')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'app.listings.bulk.copy' })).toBeNull();
+  expect(sessionStorage.getItem('lg.list.ids')).toBe('["a","b"]');
+  expect((await axe(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+  fireEvent.click(ways.getByRole('button', { name: 'Theo listing' }));
+  await screen.findByRole('checkbox', { name: 'app.listings.col.select Listing 1' });
+  expect(fetched.at(-1)?.url).toBe('/app-api/listings?tab=ALL&q=mug&group=brand');
+  sessionStorage.clear();
+});
+
+test('no cause is not "nothing is wrong": it says what is not in the list, and takes the filters off', async () => {
+  serve(url => byCause({ causes: [], empty: { code: url.includes('q=mug') ? 'FILTERED' : 'TAB' }, page: { number: 1, size: 50, totalItems: 0, totalPages: 0 } }));
+  show('/listings?view=cause&q=mug');
+  expect(await screen.findByText('app.listings.by.empty')).toBeTruthy();
+  expect(screen.getByText('app.listings.by.note')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'app.listings.filter.clear' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'app.listings.filter.clear' })).toBeNull());
+  expect(fetched.at(-1)?.url).toContain('view=cause');
+  expect(screen.getByText('app.listings.by.empty')).toBeTruthy();
+  cleanup();
+  // without a queue there is one way to look, and no switch
+  serve(() => view({ views: [] }));
+  show();
+  await screen.findByText('SKU-1 có Demomark trong title');
+  expect(screen.queryByRole('group', { name: 'app.listings.by' })).toBeNull();
+});
 
 test('brand, store and grouping stay in the address; the subtotals are the ones the server counted', async () => {
   const base = view();

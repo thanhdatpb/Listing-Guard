@@ -32,6 +32,8 @@ type IndexTableProps = {
   attentionAfter?: string;
   /** A line under the table, at the left of the keyboard hint. */
   footer?: ReactNode;
+  /** What stands at the right end of the row of tabs, such as another way to see the same rows. */
+  end?: ReactNode;
   page: { index: number; count: number; onChange: (index: number) => void };
   loading?: boolean;
   empty: ReactNode;
@@ -55,7 +57,7 @@ export function IndexTable(props: IndexTableProps) {
   const attention = (row: IndexRow) => typeof row.attention === 'string'
     ? row.attention && <span className="pill pill-warning">△ {row.attention}</span> : row.attention;
   return <section aria-label={props.label} className="panel table-panel">
-    <Tabs label={props.label} selected={props.status} onSelect={props.onStatus}
+    <Tabs label={props.label} selected={props.status} onSelect={props.onStatus} end={props.end}
       items={props.statuses.map(status => ({ ...status, content: <>
         {props.filters}
         {props.selected.size > 0 && <div data-actionbar tabIndex={-1} className="table-bulk flex flex-wrap items-center gap-2 bg-brand-subtle">
@@ -74,7 +76,7 @@ export function IndexTable(props: IndexTableProps) {
                   {columns.slice(0, at).map(column => <th role="columnheader" scope="col" key={column.id}>{column.label}</th>)}
                   <th role="columnheader" scope="col">{text.attention}</th>
                   {columns.slice(at).map(column => <th role="columnheader" scope="col" key={column.id}>{column.label}</th>)}
-                  <th role="columnheader" scope="col"><span className="sr-only">{text.actions}</span></th>
+                  <th role="columnheader" scope="col">{text.actions}</th>
                 </tr></thead>
                 <tbody role="rowgroup">{rows.map((row, index) => <tr role="row" key={row.id} className="border-t border-border" onKeyDown={event => {
                   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;

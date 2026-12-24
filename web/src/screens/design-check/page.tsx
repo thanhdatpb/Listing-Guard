@@ -7,7 +7,8 @@ import { MarkedPicture, MarkNumber } from '../../ui/MarkedPicture';
 import { ObjectQuestions, SeenObject } from '../../ui/PictureObjects';
 import { Skeleton } from '../../ui/Skeleton';
 import { TakedownsBlock } from '../../ui/Takedowns';
-import { UsptoStatus, useUsptoPolling } from '../../ui/UsptoCheck';
+import { usePolling } from '../../ui/polling';
+import { UsptoStatus } from '../../ui/UsptoCheck';
 import { fill, get, post } from '../shared';
 import { Attach, outdated } from './attach';
 import type { Said } from './attach';
@@ -42,7 +43,7 @@ export default function DesignCheckResult({ t, csrf }: { t: Translate; csrf: str
   const arrived = (useLocation().state as { notice?: string } | null)?.notice;
   const [said, setSaid] = useState<Said>(arrived ? { text: arrived, error: false } : null);
   const base = '/design-checks/' + encodeURIComponent(id);
-  const uspto = useUsptoPolling();
+  const uspto = usePolling();
   const level = chosen(useSearchParams()[0]);
   const list = useDesignChecks(false);
   const here = useRef(true);

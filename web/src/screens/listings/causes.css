@@ -1,0 +1,14 @@
+/* the listings by cause (ADR-125): loaded with that list, not with the first screen */
+.by-cause { min-width: 44rem; }
+.by-cause :is(th, td) { overflow-wrap: anywhere; }
+.by-cause-title { font-weight: 600; }
+.by-cause-from { display: block; color: var(--ink-muted); font-size: 13px; }
+
+/* a narrow screen: a row is a card, as in the list by listing */
+@media (max-width: 590px) {
+  .by-cause, .by-cause tbody { display: block; min-width: 0; }
+  .by-cause thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .by-cause tbody tr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; justify-items: start; padding: 12px; }
+  .data-table.by-cause tbody tr > * { min-width: 0; padding: 0; }
+  .by-cause td[data-label]::before { content: attr(data-label) ": "; color: var(--ink-muted); }
+}

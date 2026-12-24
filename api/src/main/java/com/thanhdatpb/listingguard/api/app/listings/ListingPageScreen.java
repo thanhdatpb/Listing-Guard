@@ -20,7 +20,6 @@ import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Links;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Marketplace;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Risk;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Row;
-import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Rule;
 import com.thanhdatpb.listingguard.api.app.uspto.UsptoCheckView;
 import com.thanhdatpb.listingguard.api.app.uspto.UsptoChecks;
 import com.thanhdatpb.listingguard.api.app.web.AppWebRoutes;
@@ -199,8 +198,7 @@ public class ListingPageScreen {
         return new ListingPageView(rootId.toString(), found.single() ? "SINGLE" : "SET", family.parentSku() == null ? head.sku() : family.parentSku(),
                 parent == null ? head.title() : parent.title(), header, whole(rows), gate,
                 new Head(counts.children(), counts.clean(), counts.warning(), counts.error() + counts.newRisk(), counts.unchecked(), pending), columns, rows,
-                page.rules().stream().map(rule -> new Rule(rule.id(), rule.severity(), rule.levelLabel(), rule.message(), rule.rows(), rule.field(),
-                        rule.template())).toList(), can, focus, links, found.single() ? marketplace(head) : null, can.owner() ? owners(actor, found.account(), page.emails()) : List.of(),
+                can, focus, links, found.single() ? marketplace(head) : null, can.owner() ? owners(actor, found.account(), page.emails()) : List.of(),
                 found.single() ? List.of() : choices(page),
                 columns.stream().map(Column::key).filter(key -> "title".equals(targets.get(key))).findFirst().orElse(null));
     }
@@ -267,10 +265,9 @@ public class ListingPageScreen {
 
     Row row(FamilyPageViews.GridRow row, String designText) {
         List<Cell> cells = row.cells().stream().map(cell -> new Cell(cell.name(), cell.value(), cell.mark(), cell.markLabel(), cell.editable())).toList();
-        List<String> rules = row.rules().isBlank() ? List.of() : List.of(row.rules().split(" "));
         ListingStatus status = ListingStatus.valueOf(row.status().toUpperCase(Locale.ROOT));
         return new Row(row.id().toString(), row.sku(), row.parent(), row.title(), ListingLabels.status(messages, status), risk(row.auditCode()), row.version(),
-                row.editable(), row.divergent(), row.stale(), row.otherTemplate(), row.needsExport(), row.errors(), row.warnings(), rules, cells,
+                row.editable(), row.divergent(), row.stale(), row.otherTemplate(), row.needsExport(), row.errors(), row.warnings(), cells,
                 row.findingsHref() != null, false, false, designText, "");
     }
 

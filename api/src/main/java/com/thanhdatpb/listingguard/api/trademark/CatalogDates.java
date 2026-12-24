@@ -1,9 +1,13 @@
 package com.thanhdatpb.listingguard.api.trademark;
 
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -36,14 +40,40 @@ public class CatalogDates {
         }
         Optional<LocalDate> day = jdbc.query("SELECT source_date FROM trademark_catalog_version WHERE version = ?",
                 (rs, n) -> rs.getObject(1, LocalDate.class), version).stream().findFirst();
-        day.ifPresent(found -> {
-            synchronized (known) {
-                if (known.size() >= KEPT) {
-                    known.clear();
-                }
-                known.put(version, found);
-            }
-        });
+        day.ifPresent(found -> keep(version, found));
         return day;
+    }
+
+    /** The days of several versions, those that are not kept yet in one statement; a version that is not there any more has none. */
+    public Map<String, LocalDate> of(Collection<String> versions) {
+        Map<String, LocalDate> days = new HashMap<>();
+        Set<String> asked = new LinkedHashSet<>();
+        synchronized (known) {
+            for (String version : versions) {
+                if (known.containsKey(version)) {
+                    days.put(version, known.get(version));
+                } else if (version != null) {
+                    asked.add(version);
+                }
+            }
+        }
+        if (!asked.isEmpty()) {
+            jdbc.query("SELECT version, source_date FROM trademark_catalog_version WHERE version = ANY (?)", rs -> {
+                String version = rs.getString(1);
+                LocalDate day = rs.getObject(2, LocalDate.class);
+                days.put(version, day);
+                keep(version, day);
+            }, (Object) asked.toArray(String[]::new));
+        }
+        return days;
+    }
+
+    private void keep(String version, LocalDate day) {
+        synchronized (known) {
+            if (known.size() >= KEPT) {
+                known.clear();
+            }
+            known.put(version, day);
+        }
     }
 }

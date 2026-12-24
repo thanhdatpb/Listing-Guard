@@ -22,6 +22,10 @@ import './listings.css';
 // without it the listings are still all there, so a part that cannot be loaded draws nothing
 const DesignsGivenLine = lazy(() => import('../design-check/given').catch(() => ({ default: () => null })));
 
+// the same listings by what is wrong with them (ADR-125): loaded when somebody looks at them that way; a part that cannot be loaded says so, for it is what they asked for
+const ByCause = lazy(() => import('./causes').catch(() => ({ default: ({ t }: { t: Translate; causes: ListingIndex['causes'] }) =>
+  <section><p role="alert">{t('app.web.failed')}</p></section> })));
+
 // Every key is written in full: the Java test of the message bundles finds the keys by scanning the sources.
 const emptyKeys: Record<string, string> = {
   ATTENTION: 'app.listings.empty.attention',
@@ -32,14 +36,14 @@ const emptyKeys: Record<string, string> = {
   ALL: 'app.listings.empty.all',
 };
 
-/** What the address carries: the project, the tab, the page and the filters. A filter or a tab sends the page back to the first. */
 /** The way to the form of a new listing: a page of this app when the server says so, else the Console's. */
 function Create({ href, primary, children }: { href: string; primary?: boolean; children: ReactNode }) {
   const props = primary ? { className: 'primary', 'data-primary': 'true' } : {};
   return href.startsWith('/app/') ? <Link to={href.replace(/^\/app/, '')} {...props}>{children}</Link> : <a href={href} {...props}>{children}</a>;
 }
 
-const KEPT = ['project', 'tab', 'page', 'q', 'account', 'owner', 'issue', 'brand', 'store', 'group'] as const;
+/** What the address carries: the project, the tab, the page, the filters and the way to look. A filter or a tab sends the page back to the first. */
+const KEPT = ['project', 'tab', 'page', 'q', 'account', 'owner', 'issue', 'brand', 'store', 'group', 'view'] as const;
 
 const fill = (text: string, ...values: (string | number)[]) => values.reduce<string>((result, value, index) => result.replace(`{${index}}`, String(value)), text);
 const go = (href: string) => () => window.location.assign(href);
@@ -179,7 +183,8 @@ export default function Listings({ t, csrf, designs }: { t: Translate; csrf: str
   };
 
   const data = view.data;
-  useEffect(() => { if (data) remember(data.rows.map(row => row.id)); }, [data]);
+  // a list by cause has no listing of its own: the way from one listing to the next stays the one of the list that was left
+  useEffect(() => { if (data && data.view !== 'cause') remember(data.rows.map(row => row.id)); }, [data]);
   const sheet = (format: string) => '/app-api/listings/export?' + new URLSearchParams({
     ...Object.fromEntries(new URLSearchParams(query)), tab: data?.tab ?? 'ALL', q: data?.filters.q ?? '', account: data?.filters.account ?? '',
     owner: data?.filters.owner ?? 'all', issue: data?.filters.issue ?? 'all', brand: data?.filters.brand ?? '', store: data?.filters.store ?? '', format,
@@ -207,12 +212,14 @@ export default function Listings({ t, csrf, designs }: { t: Translate; csrf: str
   if (!data) return <><h1>{t('app.listings.title')}</h1><Skeleton label={t('app.web.loading')} /></>;
 
   const first = data.empty?.code === 'FIRST_TIME';
+  const byCause = data.view === 'cause';
   const rows: IndexRow[] = data.rows.map(row => ({
     id: row.id,
     title: row.title || row.sku,
     subtitle: row.variants > 0 ? `${row.sku} · ${fill(t('app.listings.variants'), row.variants)}` : row.sku,
     attention: <Issue row={row} t={t} />,
-    action: { label: row.action.label, run: go(row.action.href) },
+    // a listing with nothing left to do is sent from here, after the same question as for several
+    action: { label: row.action.label, run: row.action.code === 'SEND' && data.bulk.send ? () => setSending([row.id]) : go(row.action.href) },
     heading: editing === row.id ? <TitleEdit row={row} csrf={csrf} t={t} onClose={() => setEditing(null)} onSaved={title => retitled(row.id, title)} /> : undefined,
     extra: <span className="listing-row-tools">
       <button type="button" className="listing-link" aria-haspopup="dialog" aria-label={fill(t('app.listings.drawer.open'), row.title || row.sku)}
@@ -253,8 +260,8 @@ export default function Listings({ t, csrf, designs }: { t: Translate; csrf: str
       {select('issue', t('app.listings.filter.issue'), data.filters.issue, data.filters.issues)}
       {data.filters.brands.length > 1 && select('brand', t('app.listings.filter.brand'), data.filters.brand, data.filters.brands)}
       {data.filters.stores.length > 1 && select('store', t('app.listings.filter.store'), data.filters.store, data.filters.stores)}
-      {select('group', t('app.listings.group'), data.group, data.filters.groups)}
-      {data.tab === 'ATTENTION' && <span className="ms-auto text-ink-muted">{t('app.listings.sorted')}</span>}
+      {!byCause && select('group', t('app.listings.group'), data.group, data.filters.groups)}
+      {(byCause || data.tab === 'ATTENTION') && <span className="ms-auto text-ink-muted">{t('app.listings.sorted')}</span>}
     </div>
     {assigning && <div className="flex flex-wrap items-end gap-2 rounded-md border border-border p-3">
       {data.bulk.assignees.length === 0 ? <p>{t('app.listings.assign.pick')}</p> : <label className="grid gap-1">{t('app.listings.assign.who')}
@@ -273,8 +280,11 @@ export default function Listings({ t, csrf, designs }: { t: Translate; csrf: str
       {data.links.importFile && <a className="primary" data-primary="true" href={data.links.importFile}>{t('app.listings.import')}</a>}
       {data.links.create && <Create href={data.links.create}>{t('app.listings.empty.first.create')}</Create>}
     </section>
+    : byCause && data.causes.length > 0
+    ? <Suspense fallback={<div className="my-3"><Skeleton label={t('app.web.loading')} /></div>}><ByCause t={t} causes={data.causes} /></Suspense>
     : <section className="grid justify-items-start gap-2 rounded-lg border border-border p-4">
-      <p>{data.empty?.code === 'FILTERED' ? t('app.listings.empty.filtered') : t(emptyKeys[data.tab] ?? 'app.listings.empty.all')}</p>
+      <p>{byCause ? t('app.listings.by.empty') : data.empty?.code === 'FILTERED' ? t('app.listings.empty.filtered') : t(emptyKeys[data.tab] ?? 'app.listings.empty.all')}</p>
+      {byCause && <p>{t('app.listings.by.note')}</p>}
       {data.empty?.code === 'FILTERED' && <ActionButton kind="text" action={{ label: t('app.listings.filter.clear'),
         run: () => { setText(''); change({ q: null, account: '', owner: 'all', issue: 'all', brand: null, store: null }); } }} />}
     </section>;
@@ -299,7 +309,7 @@ export default function Listings({ t, csrf, designs }: { t: Translate; csrf: str
     {notice && <Toast message={notice.message} dismiss={{ label: t('app.web.close'), run: () => setNotice(null) }} />}
     {notice && notice.lines.length > 0 && <div><p>{fill(t('app.listings.problems'), notice.lines.length)}</p>
       <ul>{notice.lines.slice(0, 10).map(line => <li key={line}>{line}</li>)}</ul></div>}
-    {data.group !== '' && data.groups.length > 0 && <section className="panel panel-pad listing-groups">
+    {!byCause && data.group !== '' && data.groups.length > 0 && <section className="panel panel-pad listing-groups">
       <div className="relative max-w-full overflow-x-auto" role="region" tabIndex={0} aria-label={t('app.listings.group.caption')}>
         <table className="data-table w-full">
           <caption className="text-left font-semibold">{t('app.listings.group.caption')}</caption>
@@ -316,7 +326,10 @@ export default function Listings({ t, csrf, designs }: { t: Translate; csrf: str
       </div>
     </section>}
     <IndexTable label={t('app.listings.title')} statuses={data.tabs.map(tab => ({ id: tab.code, label: tab.label, count: tab.count }))}
-      status={data.tab} onStatus={tab => change({ tab })} filters={filters} columns={[
+      status={data.tab} onStatus={tab => change({ tab })} filters={filters} end={data.views.length > 1 && <div role="group" aria-label={t('app.listings.by')} className="switch">
+        {data.views.map(option => <button key={option.code} type="button" aria-pressed={option.code === data.view}
+          onClick={() => change({ view: option.code === 'cause' ? 'cause' : null })}>{option.label}</button>)}
+      </div>} columns={[
         { id: 'account', label: t('app.listings.col.account') }, { id: 'level', label: t('app.listings.col.level') }, { id: 'status', label: t('app.listings.col.status') },
         { id: 'updated', label: t('app.listings.col.updated') },
       ]} attentionAfter="level" thumbs footer={<>
@@ -334,7 +347,7 @@ export default function Listings({ t, csrf, designs }: { t: Translate; csrf: str
       loading={false} empty={empty} text={{
         select: t('app.listings.col.select'), selectAll: t('app.listings.col.select.all'), keys: t('app.listings.keys'),
         selected: count => fill(t('app.listings.bulk.selected'), count), attention: t('app.listings.col.issue'),
-        actions: t('app.listings.col.action'), previous: t('app.listings.page.previous'), next: t('app.listings.page.next'), loading: t('app.web.loading'),
+        actions: t('app.listings.col.next'), previous: t('app.listings.page.previous'), next: t('app.listings.page.next'), loading: t('app.web.loading'),
       }} />
     {peeked && data.rows.filter(row => row.id === peeked).map(row => <Peek key={row.id} row={row} t={t} csrf={csrf} checking={recheck.isPending}
       onRecheck={data.bulk.recheck ? () => { recheck.mutate([row.id]); setPeeked(null); } : undefined} onClose={() => setPeeked(null)} />)}

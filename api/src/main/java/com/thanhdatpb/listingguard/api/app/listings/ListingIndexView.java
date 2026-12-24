@@ -11,9 +11,13 @@ import java.util.List;
  *
  * @param project the project the list is about: an id, or {@code all}
  * @param tab     the tab shown: {@code ATTENTION}, {@code DRAFT}, {@code REVIEW}, {@code READY}, {@code LIVE} or {@code ALL}
+ * @param page    the page of what is shown: of {@code rows}, or of {@code causes} when the list is by cause
+ * @param view    {@code listing} or {@code cause}
+ * @param views   the two ways to look at the list; empty when there is only one
+ * @param causes  the rows of the list by cause (ADR-125); then {@code rows} is empty
  */
 public record ListingIndexView(String project, Header header, Strip strip, String tab, List<StatusTab> tabs, Filters filters, List<Row> rows, Page page, Bulk bulk,
-                               Links links, Empty empty, String group, List<Group> groups) {
+                               Links links, Empty empty, String group, List<Group> groups, String view, List<Option> views, List<CauseRow> causes) {
 
     /** The sentence under the title. */
     public record Header(String subline) {
@@ -56,8 +60,28 @@ public record ListingIndexView(String project, Header header, Strip strip, Strin
     public record Issue(String code, String label, String severity) {
     }
 
-    /** The button at the end of a row: {@code code} is {@code EDIT}, {@code FEEDBACK}, {@code FILL} or {@code EXPORT}. */
+    /**
+     * The next step of a row. Of a set: {@code FIX}, {@code LOOK}, {@code FILL} (a missing column), {@code FEEDBACK}, {@code SEND} (for review), {@code READY} (mark it
+     * ready to export), {@code EXPORT} or {@code OPEN}; of a cause: {@code BULK} (the bulk fix), {@code IMPACT} (what it is in) or {@code LIST} (its listings).
+     */
     public record Action(String code, String label, String href) {
+    }
+
+    /**
+     * One cause and every listing of the list that has it (ADR-125).
+     *
+     * @param id       names the cause for the screen
+     * @param title    the mark, the rule, or that a reviewer wrote
+     * @param source   where it comes from, with the day of the data; empty for what a person wrote
+     * @param project  the project, when the list is of several; else empty
+     * @param listings how many of the listings of the list have it
+     * @param count    how many of their rows, or how many comments
+     * @param statuses how they stand, the most exposed first
+     * @param covers   that the next step opens more listings than the list shows, null when it does not
+     */
+    @Schema(name = "ListingIndexCause")
+    public record CauseRow(String id, Coded level, String title, String source, String project, int listings, String count, String statuses, Action action,
+                           @Schema(nullable = true) String covers) {
     }
 
     /** A set: {@code id} is that of its parent (or of the listing that stands alone); {@code issue} is the worst cause, null when there is none. */

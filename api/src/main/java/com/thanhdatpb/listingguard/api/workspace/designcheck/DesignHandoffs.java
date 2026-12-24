@@ -11,17 +11,25 @@ import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignSteps.Step;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.Member;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.Project;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Grant;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 
 /**
  * Giving a checked design to a seller (ADR-124), with no lead in between: whoever works on the design gives its newest version to one seller of the project, who
@@ -77,6 +85,87 @@ public class DesignHandoffs {
                         + "AND l.client_id = s.client_id AND l.deleted_at IS NULL JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id "
                         + "WHERE s.client_id = ? AND s.sha256 = ? AND s.deleted_at IS NULL AND a.project_id = ?)", Boolean.class, check.clientId(), check.sha256(),
                 check.projectId()));
+    }
+
+    /**
+     * The design a picture of a listing came from, as far as it concerns the person who works on the listing (ADR-125).
+     *
+     * @param checkId the version to open: the one behind the picture, or the newer one they have
+     * @param number  the number of that version
+     * @param at      when they gave it back, null otherwise
+     */
+    public record Behind(UUID checkId, String name, int number, Stand stand, Instant at) {
+    }
+
+    /**
+     * What the person can do about such a design: ask for a new version, since it is with them; wait for one, since they asked already; use the newer version they
+     * have; or, because they work on designs of the project themselves, send a new version. The first of these counts when several designs have the picture.
+     */
+    public enum Stand {
+        ASK, NEWER, ASKED, WORKS
+    }
+
+    private record Kin(UUID designId, UUID uploadedBy, String name, String sha256, UUID id, int number, boolean newest, Handed handed, UUID givenTo, Instant at) {
+    }
+
+    /**
+     * The designs behind these pictures of listings of a project, by the digest of the picture; a picture that is of no design, or of one that does not concern the
+     * person, has none. One statement, none without a picture.
+     */
+    public Map<String, Behind> behind(Actor actor, UUID projectId, Collection<String> sha256s) {
+        List<String> digests = sha256s.stream().distinct().toList();
+        if (projectId == null || digests.isEmpty()) {
+            return Map.of();
+        }
+        List<Object> args = new ArrayList<>(List.of(actor.clientId(), projectId, actor.clientId(), projectId));
+        args.addAll(digests);
+        Map<UUID, List<Kin>> designs = new LinkedHashMap<>();
+        jdbc.query("SELECT COALESCE(design_id, id) AS design, uploaded_by, name, sha256, id, version, newest, handoff, given_to, handoff_at FROM workspace_design_check "
+                + "WHERE client_id = ? AND project_id = ? AND COALESCE(design_id, id) IN (SELECT COALESCE(design_id, id) FROM workspace_design_check "
+                + "WHERE client_id = ? AND project_id = ? AND sha256 IN (" + String.join(", ", Collections.nCopies(digests.size(), "?")) + ")) ORDER BY version DESC",
+                (RowCallbackHandler) rs -> {
+                    String handed = rs.getString("handoff");
+                    Timestamp at = rs.getTimestamp("handoff_at");
+                    Kin kin = new Kin(rs.getObject("design", UUID.class), rs.getObject("uploaded_by", UUID.class), rs.getString("name"), rs.getString("sha256"),
+                            rs.getObject("id", UUID.class), rs.getInt("version"), rs.getBoolean("newest"), handed == null ? null : Handed.valueOf(handed),
+                            rs.getObject("given_to", UUID.class), at == null ? null : at.toInstant());
+                    designs.computeIfAbsent(kin.designId(), id -> new ArrayList<>()).add(kin);
+                }, args.toArray());
+        boolean receives = projects.receivingProjects(actor).stream().anyMatch(project -> project.id().equals(projectId) && project.enabled());
+        Grant grant = projects.designChecks(actor, projectId);
+        Map<String, Behind> found = new HashMap<>();
+        for (String digest : digests) {
+            designs.values().stream().map(versions -> behind(actor, versions, digest, receives, grant)).filter(Objects::nonNull)
+                    .min(Comparator.comparing(Behind::stand)).ifPresent(behind -> found.put(digest, behind));
+        }
+        return found;
+    }
+
+    /** What one design, its versions the newest first, is to the person by the picture one of them has. */
+    private static Behind behind(Actor actor, List<Kin> versions, String digest, boolean receives, Grant grant) {
+        Kin of = versions.stream().filter(version -> version.sha256().equals(digest)).findFirst().orElse(null);
+        if (of == null) {
+            return null;
+        }
+        if (receives) {
+            Kin newer = versions.stream().filter(version -> version.number() > of.number() && with(actor, version)).findFirst().orElse(null);
+            if (newer != null) {
+                return new Behind(newer.id(), newer.name(), newer.number(), Stand.NEWER, null);
+            }
+            if (of.newest() && with(actor, of)) {
+                return new Behind(of.id(), of.name(), of.number(), Stand.ASK, null);
+            }
+            if (of.handed() == Handed.RETURNED && actor.accountId().equals(of.givenTo())) {
+                return new Behind(of.id(), of.name(), of.number(), Stand.ASKED, of.at());
+            }
+        }
+        Kin newest = versions.get(0);
+        return grant == Grant.YES || grant == Grant.OWN && actor.accountId().equals(newest.uploadedBy())
+                ? new Behind(newest.id(), newest.name(), newest.number(), Stand.WORKS, null) : null;
+    }
+
+    private static boolean with(Actor actor, Kin version) {
+        return version.handed() != null && version.handed().away() && actor.accountId().equals(version.givenTo());
     }
 
     /** How many designs wait for a person: given to them as a seller and not used yet, and their own that a seller gave back. */

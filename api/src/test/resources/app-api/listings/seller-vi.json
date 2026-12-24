@@ -121,8 +121,8 @@
       "updatedAt" : "2026-12-05T03:00:00Z",
       "updatedLabel" : "05/12/2026 10:00 (UTC+7)",
       "action" : {
-        "code" : "EDIT",
-        "label" : "Sửa",
+        "code" : "OPEN",
+        "label" : "Mở",
         "href" : "/app/listings/00000000-0000-4000-8000-0000000b0001"
       },
       "level" : {
@@ -149,8 +149,8 @@
       "updatedAt" : "2026-12-05T03:00:00Z",
       "updatedLabel" : "05/12/2026 10:00 (UTC+7)",
       "action" : {
-        "code" : "EDIT",
-        "label" : "Sửa",
+        "code" : "OPEN",
+        "label" : "Mở",
         "href" : "/app/listings/00000000-0000-4000-8000-0000000b0003"
       },
       "level" : {
@@ -178,7 +178,7 @@
       "updatedLabel" : "05/12/2026 10:00 (UTC+7)",
       "action" : {
         "code" : "EXPORT",
-        "label" : "Xuất",
+        "label" : "Xuất file",
         "href" : "/app/export/sets?member=00000000-0000-4000-8000-0000000b0006"
       },
       "level" : {
@@ -210,7 +210,16 @@
     },
     "empty" : null,
     "group" : "",
-    "groups" : [ ]
+    "groups" : [ ],
+    "view" : "listing",
+    "views" : [ {
+      "code" : "listing",
+      "label" : "Theo listing"
+    }, {
+      "code" : "cause",
+      "label" : "Theo nguyên nhân"
+    } ],
+    "causes" : [ ]
   },
   "meta" : {
     "requestId" : "<masked>",

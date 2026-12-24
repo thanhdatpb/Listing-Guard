@@ -1,30 +1,11 @@
 import { useMutation } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import type { Translate, UsptoCheck, UsptoCheckAnswer } from '../api/client';
 import { post } from '../screens/shared';
 import './uspto-check.css';
 
-const EVERY_MS = 5000;
-const FOR_MS = 120_000;
 /** How much of the goods is shown before somebody asks for the rest. */
 const SHORT = 160;
-
-/**
- * When a query asks again for an answer of the USPTO: every five seconds while one of its filings is being checked, for two minutes from when that was first
- * seen. The next check starts a new two minutes. The key tells the queries of one screen apart.
- */
-export function useUsptoPolling() {
-  const since = useRef(new Map<string, number>());
-  return (key: string, pending: boolean | undefined) => {
-    if (!pending) {
-      since.current.delete(key);
-      return false;
-    }
-    const start = since.current.get(key) ?? Date.now();
-    since.current.set(key, start);
-    return Date.now() - start < FOR_MS ? EVERY_MS : false;
-  };
-}
 
 /** The goods and services of a filing, one line for each class: the start of a long text, and the rest when somebody asks for it. */
 function Goods({ t, lines }: { t: Translate; lines: string[] }) {

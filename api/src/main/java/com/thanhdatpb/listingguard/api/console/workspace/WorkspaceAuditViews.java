@@ -324,6 +324,20 @@ public class WorkspaceAuditViews {
                 : RuleIds.FAMOUS_NAME.equals(f.ruleId()) ? f.ruleId() : f.source().name().toLowerCase(Locale.ROOT)));
     }
 
+    /**
+     * Where a finding comes from in one line, for a card that speaks of every place it was found in (ADR-125): the template and the sheet that ask for it, else the kind
+     * of source, with the policy behind a rule of the marketplace when its ruleset names one.
+     */
+    public String source(StoredFinding f, String marketplace) {
+        Optional<TemplateFinding> template = TemplateFinding.PACK.equals(f.pack()) ? TemplateFinding.decode(f.message()) : Optional.empty();
+        if (template.isPresent()) {
+            return templateSource(template.get());
+        }
+        FindingSources known = RuleCatalog.LISTING_PACK.equals(f.pack()) ? sources.getIfAvailable() : null;
+        String line = known == null ? null : known.listingRule(marketplace, f.ruleId());
+        return line == null ? sourceLabel(f) : sourceLabel(f) + ". " + line;
+    }
+
     /** Whether pictures are read: only with an AI sidecar configured. */
     private boolean readingOn;
 

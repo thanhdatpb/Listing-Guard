@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError, request } from '../../api/client';
 import type { ListingImageAnswer, ListingImages, Translate } from '../../api/client';
 import { ErrorState } from '../../ui/ErrorState';
@@ -13,6 +13,7 @@ import { button, field, fill, get, post } from '../shared';
 import '../files.css';
 import './listing.css';
 import type { ListingPage } from '../../api/client';
+import { CausesPanel } from './causes';
 import { EditorHead, RowChooser } from './head';
 
 type Envelope<T> = { data: T };
@@ -84,6 +85,15 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
     // while a picture is still to be read or checked, ask again for about two minutes
     refetchInterval: query => query.state.data?.pending && query.state.dataUpdateCount < 24 ? 5000 : false,
   });
+  // the picture the address names is brought into view once it is drawn, and again each time a link leads to it
+  const picture = params.get('picture');
+  const { key: visit } = useLocation();
+  const drawn = picture !== null && view.data?.items.some(item => item.id === picture) === true;
+  useEffect(() => {
+    const place = drawn ? document.getElementById('picture-' + picture) : null;
+    place?.scrollIntoView?.({ block: 'center' });
+    place?.focus({ preventScroll: true });
+  }, [drawn, picture, visit]);
   // what is done is done to the listing whose pictures are on the screen
   const at = '/listings/' + encodeURIComponent(view.data?.id ?? row);
   const base = at + '/images';
@@ -96,7 +106,9 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
   const failed = (_: Error, __: unknown, of?: string) => tell(t('app.images.failed'), true, of);
   const answered = async (answer: ListingImageAnswer, _: unknown, of: string) => {
     tell(answer.notice, answer.outcome !== 'DONE', of);
-    if (answer.outcome === 'DONE') await client.invalidateQueries({ queryKey: ['listing', 'images', of] });
+    if (answer.outcome !== 'DONE') return;
+    void client.invalidateQueries({ queryKey: ['listing', 'causes', id] });
+    await client.invalidateQueries({ queryKey: ['listing', 'images', of] });
   };
   const declare = useMutation({
     mutationFn: (change: { asset: string; value: boolean | null }) =>
@@ -180,7 +192,6 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
     upload.mutate(data);
   };
 
-  const rules = set?.rules ?? [];
   const answer = (value: boolean | null) => value === null ? '' : String(value);
   const choices = <><option value="">{t('app.images.ai.unknown')}</option><option value="true">{t('app.images.ai.yes')}</option>
     <option value="false">{t('app.images.ai.no')}</option></>;
@@ -189,7 +200,8 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
   const child = rows.some(line => line.id === page.id && !line.parent);
   return <div className="files listing editor" aria-busy={view.isFetching}>
     <EditorHead t={t} id={id} page={set} tab="images" images={page.items.length + '/' + page.max} heading={fill(t('app.images.heading'), page.sku)} />
-    <div className={rules.length > 0 ? 'editor-cols' : undefined}>
+    <div className="editor-cols">
+    {set && <CausesPanel t={t} csrf={csrf} id={set.id} />}
     <div className="editor-main">
     {rows.length > 1 && <RowChooser label={t('app.images.row')} rows={rows} value={row} parent={t('app.images.row.shared')} choose={line => {
       setSaid(null);
@@ -214,7 +226,7 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
           const open = (picture: ReactNode) => <a href={source(item.id)} target="_blank" rel="noopener noreferrer" aria-label={fill(t('app.images.open'), index + 1)}>{picture}</a>;
           const alt = fill(t('app.images.alt'), index + 1);
           const target = (number: number) => 'found-' + item.id + '-' + number;
-          return <li key={item.id} data-marked={item.marks.length > 0 || undefined}>
+          return <li key={item.id} id={'picture-' + item.id} tabIndex={-1} data-marked={item.marks.length > 0 || undefined}>
           {item.marks.length > 0
             ? <MarkedPicture src={source(item.id)} alt={alt} width={item.width} height={item.height} marks={item.marks} target={target} lazy around={open} />
             : open(<img src={source(item.id)} alt={alt} className="listing-thumb" loading="lazy" width={150} height={200} />)}
@@ -254,11 +266,6 @@ export default function ImagesScreen({ t, csrf }: { t: Translate; csrf: string }
       record={report => { setSaid(null); takedowns.mutate({ path: '', body: report }); }}
       undo={entry => { setSaid(null); takedowns.mutate({ path: '/' + encodeURIComponent(entry) + '/undo', body: {} }); }} />}
     </div>
-    {rules.length > 0 && <aside className="editor-side" aria-label={t('app.listing.check.title')}>
-      <h2 className="editor-side-title">{t('app.listing.check.title')} <span className="tab-count">{rules.length}</span></h2>
-      <ul className="listing-rules">{rules.map(line => <li key={line.id} className="listing-rule" data-severity={line.severity} title={line.id}>
-        <span className="listing-chip" data-severity={line.severity}>{line.levelLabel}</span> {line.message}</li>)}</ul>
-    </aside>}
     </div>
   </div>;
 }

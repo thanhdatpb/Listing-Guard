@@ -14,7 +14,6 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Template;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTemplates;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditHasher;
-import com.thanhdatpb.listingguard.api.workspace.requirements.TemplateFinding;
 import com.thanhdatpb.listingguard.api.workspace.requirements.TemplateMerge;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredAudit;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredFinding;
@@ -41,7 +40,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * What the page of a family shows (ADR-069 §3): the columns of its grid, a row for the parent and each child with the cells as they are stored or as they were typed,
- * what the checks say of each cell (a mark that is a word and a shape), the summary of the findings by rule, the gate of the whole family and the figures of its head.
+ * what the checks say of each cell (a mark that is a word and a shape), the gate of the whole family and the figures of its head. What was found, put together by
+ * cause, is {@code ListingCausesScreen}'s (ADR-125).
  * It reads in batches, whatever the number of children: the listings of the family (one statement), their audits (one), their findings (one), the gate's reasons
  * (one, when something holds a listing back) and the project's profile (one), so the page is held to the statements of ADR-065. Nothing is written. Every value is
  * printed by the template with {@code th:text} or {@code th:value}.
@@ -69,18 +69,10 @@ public class FamilyPageViews {
     public record Cell(String id, String name, String value, boolean changed, boolean editable, String mark, String markLabel, String markText) {
     }
 
-    /** A row of the grid. {@code rules} is the rules that found something in it, for the filter of the summary. */
+    /** A row of the grid. */
     public record GridRow(UUID id, String sku, boolean parent, String title, String status, String statusLabel, String auditCode, String auditLabel, long version,
-                   boolean editable, boolean divergent, boolean focus, boolean stale, boolean otherTemplate, int errors, int warnings, String rules,
+                   boolean editable, boolean divergent, boolean focus, boolean stale, boolean otherTemplate, int errors, int warnings,
                    List<Cell> cells, String findingsHref, boolean draft, boolean needsExport) {
-    }
-
-    /** A line of the summary of the findings: what was found, how many children it is in, and the rows. */
-    public record RuleLine(String id, String severity, String levelLabel, String message, int rows, String field, boolean template) {
-
-        RuleLine(String id, String severity, String levelLabel, String message, int rows, String field) {
-            this(id, severity, levelLabel, message, rows, field, false);
-        }
     }
 
     /** The members the gate holds back, and why. */
@@ -100,11 +92,10 @@ public class FamilyPageViews {
     }
 
     /** The page of a family: everything the template prints. */
-    public record Page(Family family, SellerAccount account, Template template, List<Col> cols, List<GridRow> rows, List<RuleLine> rules, List<GateLine> gate,
+    public record Page(Family family, SellerAccount account, Template template, List<Col> cols, List<GridRow> rows, List<GateLine> gate,
                 Head head, String parentStatus, Map<UUID, String> emails, Map<UUID, ListingStatusService.Verdict> verdicts, List<ListingEditor.Field> choices, Set<String> chosen,
                 boolean gateActive, boolean auditOn, boolean anyEditable, boolean anyTyped, boolean otherTemplates, int divergent, String ownerEmail,
-                String projectName, boolean draftChecked, Map<UUID, FindingsPanel> draftPanels, Map<UUID, Boolean> draftValid, boolean hasLists, boolean hasTemplateRules,
-                boolean anyMissing, List<String> templateGate, boolean hasOtherRules) {
+                String projectName, boolean draftChecked, Map<UUID, FindingsPanel> draftPanels, Map<UUID, Boolean> draftValid, boolean hasLists) {
     }
 
     private final WorkspaceAccess access;
@@ -340,14 +331,10 @@ public class FamilyPageViews {
         }
 
         List<GridRow> rows = new ArrayList<>();
-        Map<String, int[]> ruleRows = new LinkedHashMap<>();
-        Map<String, String[]> ruleText = new LinkedHashMap<>();
-        Map<String, Set<UUID>> ruleOwners = new LinkedHashMap<>();
         int rowIndex = 0;
         boolean anyEditable = false;
         boolean anyTyped = false;
         boolean otherTemplates = false;
-        boolean anyMissing = false;
         for (Listing member : members) {
             boolean parent = family.parent() != null && member.id().equals(family.parent().id());
             boolean sameTemplate = member.templateId().equals(template.id());
@@ -361,29 +348,11 @@ public class FamilyPageViews {
             Map<String, Integer> weightOfCell = new HashMap<>();
             int errors = 0;
             int warnings = 0;
-            Set<String> ruleIds = new LinkedHashSet<>();
             boolean[] mergedAway = TemplateMerge.mergedAway(mine, StoredFinding::ruleId, StoredFinding::field, f -> f.level().weight());
             for (StoredFinding finding : mine) {
                 int weight = finding.level().weight();
                 errors += !mergedAway[mine.indexOf(finding)] && weight == 3 ? 1 : 0;
                 warnings += !mergedAway[mine.indexOf(finding)] && weight == 2 ? 1 : 0;
-                if (finding.level() != com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Level.INFO) {
-                    // a finding of the template's requirements is one line for each column (ADR-071): "missing item_type_keyword in 12 children"
-                    String ruleKey = finding.pack() + ":" + finding.ruleId() + (finding.mark() == null ? "" : ":" + finding.mark().toLowerCase(Locale.ROOT))
-                            + (TemplateFinding.PACK.equals(finding.pack()) && finding.field() != null ? ":" + finding.field() : "");
-                    ruleIds.add(ruleId(ruleKey));
-                    if (TemplateFinding.REQUIRED_MISSING.equals(finding.ruleId())) {
-                        // ADR-071: the filter "only the rows that miss a required column" is a rule of its own
-                        ruleIds.add(MISSING_REQUIRED);
-                        anyMissing = true;
-                    }
-                    ruleRows.computeIfAbsent(ruleKey, k -> new int[] {0, 0});
-                    ruleOwners.computeIfAbsent(ruleKey, k -> new LinkedHashSet<>()).add(member.id());
-                    int[] counts = ruleRows.get(ruleKey);
-                    counts[0] = Math.max(counts[0], weight);
-                    ruleText.putIfAbsent(ruleKey, new String[] {audit == null ? finding.message() : audit.text(finding), finding.field() == null ? "" : finding.field(),
-                            TemplateFinding.PACK.equals(finding.pack()) ? "template" : "", finding.message()});
-                }
                 FindingsPanel.Binding binding = finding.field() == null || finding.field().isEmpty() ? null : bindings.apply(finding.field());
                 if (binding != null && finding.level() != com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Level.INFO) {
                     weightOfCell.merge(binding.inputId(), weight, Math::max);
@@ -413,25 +382,11 @@ public class FamilyPageViews {
             }
             rows.add(new GridRow(member.id(), member.sku(), parent, member.title(), member.status().name().toLowerCase(Locale.ROOT), labels.status(member.status()),
                     auditCode, auditLabel, typed.versions().getOrDefault(member.id(), member.version()), editable, divergent.contains(member.id()), member.id().toString().equals(focus), stale.getOrDefault(member.id(), false),
-                    !sameTemplate, errors, warnings, String.join(" ", ruleIds), cells,
+                    !sameTemplate, errors, warnings, cells,
                     mine.isEmpty() || draft != null ? null : "/console/workspace/families/" + family.rootId() + "/findings/" + member.id(), draft != null,
                     reexport.contains(member.id())));
             rowIndex++;
         }
-
-        List<RuleLine> rules = new ArrayList<>();
-        for (Map.Entry<String, int[]> rule : ruleRows.entrySet()) {
-            int weight = rule.getValue()[0];
-            String severity = weight >= 3 ? "severe" : weight == 2 ? "caution" : "note";
-            String[] text = ruleText.get(rule.getKey());
-            boolean ofTemplate = "template".equals(text[2]);
-            int owners = ruleOwners.get(rule.getKey()).size();
-            // "Missing item_type_keyword in 12 children": one line for each column and rule of the template
-            String line = ofTemplate ? TemplateFinding.decode(text[3]).map(t -> messages.get("workspace.tpl.family." + t.rule(), t.column(), owners)).orElse(text[0]) : text[0];
-            rules.add(new RuleLine(ruleId(rule.getKey()), severity, messages.get("workspace.family.mark." + severity + ".short"), line, owners, text[1], ofTemplate));
-        }
-        rules.sort(java.util.Comparator.<RuleLine>comparingInt(r -> "severe".equals(r.severity()) ? 0 : "caution".equals(r.severity()) ? 1 : 2)
-                .thenComparing(java.util.Comparator.comparingInt(RuleLine::rows).reversed()));
 
         List<GateLine> gate = new ArrayList<>();
         for (Listing member : members) {
@@ -472,12 +427,11 @@ public class FamilyPageViews {
         if (rules2 != null && account.projectId() != null) {
             projectName = rules2.visibleProjects(actor).stream().filter(p -> p.id().equals(account.projectId())).map(p -> p.name()).findFirst().orElse(null);
         }
-        return new Page(family, account, template, cols, rows, rules, gate, new Head(family.children().size(), clean, warning, error, newRisk, unchecked),
+        return new Page(family, account, template, cols, rows, gate, new Head(family.children().size(), clean, warning, error, newRisk, unchecked),
                 head == null ? null : labels.status(head.status()), emails, verdicts, choices, chosen,
                 statusService.gateActive() || verdicts.values().stream().anyMatch(ListingStatusService.Verdict::requiresTrademarkVerification), audit != null, anyEditable, anyTyped,
                 otherTemplates, divergent.size(), ownerEmail, projectName, !drafts.isEmpty(), draftPanels, draftValid,
-                cols.stream().anyMatch(c -> c.listId() != null), rules.stream().anyMatch(RuleLine::template), anyMissing,
-                rules.stream().filter(r -> r.template() && "severe".equals(r.severity())).map(RuleLine::message).toList(), rules.stream().anyMatch(r -> !r.template()));
+                cols.stream().anyMatch(c -> c.listId() != null));
     }
 
     /**
@@ -542,13 +496,5 @@ public class FamilyPageViews {
     /** The id of a cell of the grid in the page: the row and the column. */
     static String cellId(int row, int col) {
         return "c-" + row + "-" + col;
-    }
-
-    /** The id of the filter "only the rows that miss a column the template requires" (ADR-071): a row that has such a finding carries it among its rules. */
-    static final String MISSING_REQUIRED = "tplmissing";
-
-    /** A short id of a rule line, safe in an attribute (the summary and the rows say it the same way). */
-    static String ruleId(String key) {
-        return "r" + Integer.toHexString(key.hashCode());
     }
 }

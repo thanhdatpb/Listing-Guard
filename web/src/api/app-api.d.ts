@@ -772,6 +772,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings/{id}/causes/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["keepListingCause"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/send": {
         parameters: {
             query?: never;
@@ -2404,6 +2420,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings/{id}/causes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listingCauses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/export": {
         parameters: {
             query?: never;
@@ -3464,11 +3496,12 @@ export interface components {
         };
         ListingOperation: {
             op: string;
-            column: string;
+            column: string | null;
             value: string;
             template: string;
             row: string;
             edit: components["schemas"]["ListingEdit"];
+            cause: string | null;
         };
         AppResponseListingOperationAnswer: {
             data: components["schemas"]["ListingOperationAnswer"];
@@ -3696,7 +3729,6 @@ export interface components {
             errors: number;
             /** Format: int32 */
             warnings: number;
-            rules: string[];
             cells: components["schemas"]["ListingPageCell"][];
             hasFindings: boolean;
             added: boolean;
@@ -3712,6 +3744,11 @@ export interface components {
             pending: boolean;
             owner: string | null;
             goods: string[] | null;
+        };
+        ListingCauseKeep: {
+            cause: string;
+            verdict: string;
+            note: string;
         };
         SendRequest: {
             ids: string[];
@@ -5337,6 +5374,19 @@ export interface components {
             export: string;
             sheet: string;
         };
+        ListingIndexCause: {
+            id: string;
+            level: components["schemas"]["Coded"];
+            title: string;
+            source: string;
+            project: string;
+            /** Format: int32 */
+            listings: number;
+            count: string;
+            statuses: string;
+            action: components["schemas"]["Action"];
+            covers: string | null;
+        };
         ListingIndexGroup: {
             filter: string;
             label: string;
@@ -5363,6 +5413,9 @@ export interface components {
             empty: components["schemas"]["Empty"];
             group: string;
             groups: components["schemas"]["ListingIndexGroup"][];
+            view: string;
+            views: components["schemas"]["Option"][];
+            causes: components["schemas"]["ListingIndexCause"][];
         };
         Option: {
             code: string;
@@ -5431,7 +5484,6 @@ export interface components {
             head: components["schemas"]["ListingPageHead"];
             columns: components["schemas"]["ListingPageColumn"][];
             rows: components["schemas"]["ListingPageRow"][];
-            rules: components["schemas"]["ListingPageRule"][];
             can: components["schemas"]["ListingPageCan"];
             focus: string;
             links: components["schemas"]["ListingPageLinks"];
@@ -5517,16 +5569,6 @@ export interface components {
             storeName: string;
             liveStatus: string;
             liveStatuses: components["schemas"]["Coded"][];
-        };
-        ListingPageRule: {
-            id: string;
-            severity: string;
-            levelLabel: string;
-            message: string;
-            /** Format: int32 */
-            rows: number;
-            field: string;
-            template: boolean;
         };
         AppResponseListingPreview: {
             data: components["schemas"]["ListingPreview"];
@@ -5960,6 +6002,69 @@ export interface components {
             samples: components["schemas"]["Coded"][];
             sample: components["schemas"]["ListingChildSample"];
             columns: components["schemas"]["ListingChildColumn"][];
+        };
+        AppResponseListingCauses: {
+            data: components["schemas"]["ListingCauses"];
+            meta: components["schemas"]["Meta"];
+        };
+        ListingCause: {
+            id: string;
+            level: string;
+            levelLabel: string;
+            title: string;
+            where: string;
+            state: string | null;
+            reasons: components["schemas"]["ListingCauseReason"][];
+            rows: number[];
+            places: components["schemas"]["ListingCausePlace"][];
+            morePlaces: string | null;
+            actions: components["schemas"]["ListingCauseAction"][];
+            kept: components["schemas"]["ListingCauseKept"][];
+            done: boolean;
+        };
+        ListingCauseAction: {
+            code: string;
+            label: string;
+            hint: string | null;
+            value: string | null;
+            /** Format: int32 */
+            max: number | null;
+            design: string | null;
+        };
+        ListingCauseKept: {
+            text: string;
+            line: string;
+        };
+        ListingCausePlace: {
+            /** Format: int32 */
+            row: number;
+            label: string;
+            column: string | null;
+            /** Format: int32 */
+            start: number | null;
+            /** Format: int32 */
+            end: number | null;
+            picture: string | null;
+            text: string | null;
+        };
+        ListingCauseReason: {
+            message: string;
+            source: string;
+            date: string | null;
+            suggestion: string | null;
+            link: string | null;
+        };
+        ListingCauses: {
+            title: string;
+            /** Format: int32 */
+            left: number;
+            notes: string[];
+            canRecheck: boolean;
+            pending: boolean;
+            verdicts: components["schemas"]["Coded"][];
+            rows: string[];
+            causes: components["schemas"]["ListingCause"][];
+            more: string | null;
         };
         AppResponseListingNew: {
             data: components["schemas"]["ListingNew"];
@@ -8300,6 +8405,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseListingCheckAnswer"];
+                };
+            };
+        };
+    };
+    keepListingCause: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingCauseKeep"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingAnswer"];
                 };
             };
         };
@@ -10815,6 +10946,7 @@ export interface operations {
                 brand?: string;
                 store?: string;
                 group?: string;
+                view?: string;
             };
             header?: never;
             path?: never;
@@ -10971,6 +11103,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseDesign"];
+                };
+            };
+        };
+    };
+    listingCauses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseListingCauses"];
                 };
             };
         };

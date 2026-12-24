@@ -62,9 +62,11 @@ public class ListingToolsScreen {
     private final ConsoleAccountRoles roles;
     private final ConsoleMessages messages;
     private final FamilyProperties properties;
+    private final ListingCausesScreen causes;
 
     ListingToolsScreen(ListingPageScreen pages, FamilyService families, FamilyPageViews views, ListingStatusService statusService, WorkspaceListings listings,
-                       WorkspaceAccess access, ConsoleAccountRoles roles, ConsoleMessages messages, FamilyProperties properties) {
+                       WorkspaceAccess access, ConsoleAccountRoles roles, ConsoleMessages messages, FamilyProperties properties, ListingCausesScreen causes) {
+        this.causes = causes;
         this.pages = pages;
         this.families = families;
         this.views = views;
@@ -210,14 +212,16 @@ public class ListingToolsScreen {
 
     /**
      * What an operation on a column would do to the grid: the cells it changes (only those the person may change, in the template of the set) and the rows it could
-     * not fill. Nothing is changed; the person puts the values in the grid, and saves or tests them as any text they typed.
+     * not fill. Nothing is changed; the person puts the values in the grid, and saves or tests them as any text they typed. An operation on a cause (ADR-125) looks at
+     * every column a person can type into, shown or not, and a listing that stands alone has it too.
      */
     public Optional<Operated> operate(Viewer viewer, UUID id, Operation request) {
         Optional<Found> found = pages.find(viewer, id);
         if (found.isEmpty()) {
             return Optional.empty();
         }
-        if (found.get().single() || request == null || request.op() == null || request.column() == null) {
+        boolean byCause = request != null && ("replace".equals(request.op()) || "fill".equals(request.op()));
+        if (request == null || request.op() == null || (byCause ? request.cause() : request.column()) == null || found.get().single() && !byCause) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
         Actor actor = found.get().actor();
@@ -229,13 +233,21 @@ public class ListingToolsScreen {
         FamilyPageViews.Typed typed = new FamilyPageViews.Typed(ListingEditScreen.typedRows(family, edit), Map.of());
         FamilyPageViews.Shown shown = views.shown(actor, family, found.get().account());
         String key = request.column();
-        if (shown.shown().stream().noneMatch(field -> field.key().equals(key))) {
+        if (!byCause && shown.shown().stream().noneMatch(field -> field.key().equals(key))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
-        List<FamilyOps.Row> rows = FamilyPageViews.opRows(family, shown.shown(), typed);
+        List<FamilyOps.Row> rows = FamilyPageViews.opRows(family, byCause ? shown.choices() : shown.shown(), typed);
         FamilyOps.Plan plan;
         String notice;
         switch (request.op()) {
+            case "replace", "fill" -> {
+                Optional<FamilyOps.Plan> change = causes.plan(found.get(), shown, rows, request.op(), request.cause(), request.value() == null ? "" : request.value());
+                if (change.isEmpty()) {
+                    return Optional.of(new Operated("REJECTED", messages.get("app.causes.gone"), List.of(), List.of(), properties.previewRows()));
+                }
+                plan = change.get();
+                notice = messages.get(plan.changes().isEmpty() ? "app.causes.change.none" : "app.causes.change", plan.changes().size());
+            }
             case "common" -> {
                 plan = FamilyOps.common(rows, key, request.value() == null ? "" : request.value());
                 notice = messages.get("workspace.family.preview.common", plan.rows());

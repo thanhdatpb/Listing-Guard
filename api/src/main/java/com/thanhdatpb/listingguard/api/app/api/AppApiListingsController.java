@@ -93,10 +93,10 @@ class AppApiListingsController {
                                                        @RequestParam(required = false) String owner, @RequestParam(required = false) String issue,
                                                        @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "0") int size,
                                                        @RequestParam(required = false) String brand, @RequestParam(required = false) String store,
-                                                       @RequestParam(required = false) String group) {
+                                                       @RequestParam(required = false) String group, @RequestParam(required = false) String view) {
         Viewer viewer = viewer(user, request);
-        ListingIndexView view = screen.of(viewer, new ListingIndexQuery(project, tab, q, account, owner, issue, page, size, brand, store, group));
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new AppResponse<>(view, meta(request)));
+        ListingIndexView index = screen.of(viewer, new ListingIndexQuery(project, tab, q, account, owner, issue, page, size, brand, store, group, view));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new AppResponse<>(index, meta(request)));
     }
 
     @GetMapping("/export")
@@ -109,7 +109,7 @@ class AppApiListingsController {
         if (!csv && !"tsv".equalsIgnoreCase(format)) {
             throw new ErrorResponseException(HttpStatus.BAD_REQUEST, Problems.of(HttpStatus.BAD_REQUEST, "bad-request", "The format is tsv or csv."), null);
         }
-        String text = screen.sheet(viewer(user, request), new ListingIndexQuery(project, tab, q, account, owner, issue, 1, 1, brand, store, null), csv);
+        String text = screen.sheet(viewer(user, request), new ListingIndexQuery(project, tab, q, account, owner, issue, 1, 1, brand, store, null, null), csv);
         // a byte order mark lets a spreadsheet read the accents of a downloaded file
         byte[] body = ((csv ? "﻿" : "") + text).getBytes(StandardCharsets.UTF_8);
         ResponseEntity.BodyBuilder response = ResponseEntity.ok().cacheControl(CacheControl.noStore())

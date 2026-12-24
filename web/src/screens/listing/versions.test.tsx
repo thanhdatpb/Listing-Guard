@@ -16,9 +16,9 @@ function Where() {
 }
 
 function show(element: ReactElement, path: string, answer: (path: string, init?: RequestInit) => Response | Promise<Response>) {
-  // the head above the pictures also reads the listing itself, for the tabs the person may open and the rows of its set
-  const fetcher = vi.fn(async (input: string, init?: RequestInit) => String(input).endsWith('/listings/l')
-    ? json({ id: 'l', can: {}, rules: [], rows: [{ id: 'l', sku: 'ETSY-1', parent: true, name: '' }] }) : answer(String(input), init));
+  // the head above the pictures also reads the listing itself, for the tabs the person may open and the rows of its set; what is left to do has its own test (causes.test.tsx)
+  const fetcher = vi.fn(async (input: string, init?: RequestInit) => String(input).endsWith('/causes') ? json({}, 404) : String(input).endsWith('/listings/l')
+    ? json({ id: 'l', can: {}, rows: [{ id: 'l', sku: 'ETSY-1', parent: true, name: '' }] }) : answer(String(input), init));
   vi.stubGlobal('fetch', fetcher);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return { fetcher, ...render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}>
@@ -133,7 +133,7 @@ it('says there are no saves yet for a set that was never saved', async () => {
 // ---------------------------------------------------------------- images
 
 /** The page of a set as the pictures tab reads it: a parent and two children, one of them named by its SKU alone. */
-const family = { id: 'p', sku: 'MUG-P', title: 'Plain mug', header: null, can: { images: true, preview: true }, rules: [],
+const family = { id: 'p', sku: 'MUG-P', title: 'Plain mug', header: null, can: { images: true, preview: true },
   rows: [{ id: 'p', sku: 'MUG-P', parent: true, name: '' }, { id: 'c1', sku: 'MUG-P-01', parent: false, name: 'Red / S' }, { id: 'c2', sku: 'MUG-P-02', parent: false, name: '' }] };
 
 const image = (id: string, kind: string) => ({ id, kind, kindLabel: kind === 'DESIGN' ? 'Design' : 'Mockup', mime: 'image/png', width: 30, height: 20, kilobytes: 1, marks: [] as object[],
