@@ -10,9 +10,10 @@ type Said = { message: string | null; problem: string | null };
 
 /**
  * The review of the set as its sender sees it: what the reviewers wrote (the sender may answer, and close what is dealt with), and the two things the sender may do:
- * take the set back while it waits, and send it again after changes were asked for. Nothing shows when the project asks for no review or there is nothing to say.
+ * take the set back while it waits, and send it, the first time or again after changes were asked for. What was typed and not saved is not what the reviewer would
+ * get, so it is saved or dropped first. Nothing shows when the project asks for no review or there is nothing to say.
  */
-export default function ReviewPanelView({ id, csrf, t, onChanged }: { id: string; csrf: string; t: Translate; onChanged: () => void }) {
+export default function ReviewPanelView({ id, csrf, t, dirty = false, onChanged }: { id: string; csrf: string; t: Translate; dirty?: boolean; onChanged: () => void }) {
   const panel = useQuery<ReviewPanel>({
     queryKey: ['listing-review', id],
     queryFn: ({ signal }) => request<Envelope<ReviewPanel>>(`/review/${id}/panel`, { signal }).then(body => body.data),
@@ -41,16 +42,19 @@ export default function ReviewPanelView({ id, csrf, t, onChanged }: { id: string
     onError: failed,
   });
   const data = panel.data;
-  if (!data || !Array.isArray(data.comments) || (!data.waiting && !data.sentBack && data.comments.length === 0)) return null;
+  if (!data || !Array.isArray(data.comments) || (!data.waiting && !data.sentBack && !data.canSend && data.comments.length === 0)) return null;
   return <section className="files-card" aria-label={t('app.listing.review.title')}>
     <h2>{t('app.listing.review.title')}</h2>
     <p className="files-note">
-      {data.waiting ? fill(t('app.listing.review.waiting'), data.sentBy ?? '', data.sentAt ?? '') : data.sentBack ? t('app.listing.review.sentback') : t('app.listing.review.history')}
+      {data.waiting ? fill(t('app.listing.review.waiting'), data.sentBy ?? '', data.sentAt ?? '') : data.sentBack ? t('app.listing.review.sentback')
+        : data.canSend && !data.resend ? t('app.listing.review.draft') : t('app.listing.review.history')}
       {data.rowsNew + data.rowsChanged > 0 && <> · {fill(t('app.listing.review.rows'), data.rowsNew, data.rowsChanged)}</>}
     </p>
     <div className="files-actions">
       {data.canTakeBack && <button type="button" className={button} disabled={act.isPending} onClick={() => act.mutate('withdraw')}>{t('app.listing.review.withdraw')}</button>}
-      {data.resend && data.canSend && <button type="button" className={button} disabled={act.isPending} onClick={() => act.mutate('resend')}>{t('app.listing.review.resend')}</button>}
+      {data.canSend && <button type="button" className={button} disabled={act.isPending || dirty} onClick={() => act.mutate('resend')}>
+        {data.resend || data.sentBack ? t('app.listing.review.resend') : t('app.listing.review.send')}</button>}
+      {data.canSend && dirty && <span className="files-note">{t('app.listing.review.needsave')}</span>}
       {data.reviewHref && <Link className={button} to={data.reviewHref.replace(/^\/app/, '')}>{t('app.listing.review.open')}</Link>}
     </div>
     {said && <p role={said.error ? 'alert' : 'status'} className={said.error ? 'files-error' : 'files-note'}>{said.text}</p>}

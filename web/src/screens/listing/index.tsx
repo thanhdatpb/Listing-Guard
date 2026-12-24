@@ -533,7 +533,7 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
     })}
     <Suspense fallback={null}><DesignPanel key={page.id} id={page.id} csrf={csrf} t={t} stamp={view.dataUpdatedAt}
       onChanged={() => { void refresh(); }} /></Suspense>
-    <ReviewPanelView id={page.id} csrf={csrf} t={t} onChanged={() => { void refresh(); }} />
+    <ReviewPanelView id={page.id} csrf={csrf} t={t} dirty={dirty} onChanged={() => { void refresh(); }} />
       {canEdit && <p className="files-note editor-keys">{t('app.listing.edit.keys')}</p>}
     </aside>
     </div>

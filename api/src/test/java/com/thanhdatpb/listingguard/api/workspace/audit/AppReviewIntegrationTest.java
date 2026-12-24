@@ -178,6 +178,26 @@ class AppReviewIntegrationTest extends ReviewBase {
     }
 
     @Test
+    void aDraftOfAProjectThatReviewsIsSentFromItsOwnPageAndIsNotOfferedAsReadyToExport() throws Exception {
+        Set_ s = cleanSet(2);
+        String page = "/app-api/listings/" + s.parent().id();
+        assertThat(data(s.w().seller(), get(page)).path("can").path("status").asBoolean()).as("ready to export would be refused").isFalse();
+        JsonNode refused = data(s.w().seller(), send(page + "/status", map("to", "READY", "open", false, "reason", "")));
+        assertThat(refused.path("outcome").asText()).isEqualTo("REJECTED");
+        JsonNode panel = data(s.w().seller(), get(path(s) + "/panel"));
+        assertThat(panel.path("canSend").asBoolean()).isTrue();
+        assertThat(panel.path("resend").asBoolean()).as("nobody approved it before").isFalse();
+        assertThat(data(s.w().reviewer(), get(path(s) + "/panel")).path("canSend").asBoolean()).as("who only reviews sends nothing").isFalse();
+
+        JsonNode said = data(s.w().seller(), send(path(s) + "/resend", map()));
+
+        assertThat(said.path("problem").isNull()).isTrue();
+        assertThat(said.path("message").asText()).contains("1").contains("3");
+        assertThat(statusesOf(s)).containsOnly("IN_REVIEW");
+        assertThat(data(s.w().seller(), get(page)).path("can").path("status").asBoolean()).as("back to a draft is a move that works").isTrue();
+    }
+
+    @Test
     void aRowThatChangedAfterThePageWasReadIsA409AndNothingIsApproved() throws Exception {
         Set_ s = cleanSet(2);
         UUID round = sent(s).id();
