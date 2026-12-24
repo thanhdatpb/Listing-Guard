@@ -36,6 +36,7 @@ taken down; a likeness with another one wants its own. A new version needs its o
 **When no machine reads the picture.** A person types all the text of the picture and confirms "Đây là tất cả chữ trên ảnh"; the text is checked. This is offered
 when the server does not read pictures, when the reading failed or was cut, and when a picture has waited for more than ten minutes. The design stays "Nên xem",
 and the designer, the lead and the seller see "Người xác nhận, máy chưa đọc" with the name and the time. A picture that was read in full has nothing to confirm.
+After ten minutes the design is not "Đang kiểm" any more either, so the list says what to do ([ADR-128](ADR-128-the-design-check-on-a-server-that-reads-no-pictures.md)).
 
 ### 3. Who does what
 
@@ -90,7 +91,7 @@ Synthetic designs only.
 | Menu with the numbers | 5 | small |
 | Page of a design with two versions | 11 | small |
 | A new version, a reason, a confirmation, giving, taking back, giving back | at most 13 each | small |
-| Attaching by SKU | 24 | small |
+| Attaching by SKU | 24 (31 with a text to copy, ADR-128) | small |
 | Form of a new listing made of a design | 10 | small |
 | Making a listing: without a design, with one | 38, 58 | small |
 
@@ -115,8 +116,9 @@ have no serious axe finding and no sideways scroll at 1440 and 390 px, light and
    Recommendation: keep it; the log then shows that somebody looked again.
 2. **The parts that did not run may be explained away.** A design without a served trademark catalog can go to a seller with one sentence. Recommendation: accept it, since
    the task says that a person decides, and look at the reasons after a month.
-3. **Ten minutes** until a person may confirm the text while the reading is on. Recommendation: measure on the server how long a picture waits, then adjust.
+3. **Ten minutes** until a person may confirm the text while the reading is on. Recommendation: measure on the server how long a picture waits, then adjust. Since ADR-128 a design
+   is also "Đang kiểm" for no longer than that.
 4. **Several sellers for one design.** One seller at a time; a second one needs a design of their own. Recommendation: wait until somebody asks.
-5. **The text a person typed is not copied into "Chữ in trên thiết kế" of the listing.** The reading of the picture is. Recommendation: copy it in a later change, with the
-   people who use it.
+5. **The text a person typed is not copied into "Chữ in trên thiết kế" of the listing.** The reading of the picture is. Answered by
+   [ADR-128](ADR-128-the-design-check-on-a-server-that-reads-no-pictures.md): a confirmed text is copied into an empty field.
 6. **The designer is not told which listing uses the design**, only that one does. Recommendation: keep it, a designer has no access to listings.

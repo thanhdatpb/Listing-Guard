@@ -8,6 +8,10 @@ Paths in code formatting are repository-relative. This page includes historical 
 - ADR-043 awaits maintainer approval of labelled examples and catalog policy. ADR-044 has a working experimental API and queue, with the final retention policy awaiting the maintainer.
 - Other Proposed ADRs with implemented work and an explicit approval convention include ADR-008–010, ADR-012–013, ADR-015–016, ADR-018, ADR-022–023, ADR-033–034, ADR-036–037 and ADR-040–041. Consult each ADR for scope and approval conditions. ADR-036 additionally requires the maintainer's measurement.
 
+## The design check on a server that reads no pictures (ADR-128, proposed)
+
+- `feature/design-check-without-sidecar`: `trademark-setup.sh designs on|off` turns the design check and the picture store on without the sidecar; `pictures off` stops only what needs it. A design waits at most ten minutes for a machine (`DesignStandings.late`), then a person is asked; without a sidecar in the settings nothing waits. A text that was typed and confirmed goes into an empty "Chữ in trên thiết kế" when the design is attached (`ListingEditor.fillDesignText`), and the listing says who confirmed it, read from `workspace_design_step`. No migration and no new flag. The scripts ran against stand-ins for `docker` and `curl`, never on a server.
+
 ## A reason belongs to what it is about (ADR-127, proposed)
 
 - `fix/keep-reasons`: a verdict on a finding of a listing is found again by a hash of what it is about (`FindingFingerprints`, `workspace_finding_verdict.fingerprint`, V116) at the same level or a lower one, so a new catalog, ruleset or watchlist entry and an edit elsewhere in the listing hide no reason any more. "Giữ lại và ghi lý do" is offered for a "Nên xem" of the Amazon template, of an answered object and of a design like one that was taken down as well. Old rows get their address from the stored check they were given on, in batches after the start (`VerdictFingerprintJob`); where that check is gone the reason is asked for once more. Seen with synthetic listings only.

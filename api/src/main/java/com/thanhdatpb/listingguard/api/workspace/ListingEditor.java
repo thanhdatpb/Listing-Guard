@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -274,6 +275,40 @@ public class ListingEditor {
         return write(actor, listing, template, account, data, designText, ChangeKind.EDIT, expectedVersion, familySaveId, announce);
     }
 
+    /**
+     * Puts a text into "the text printed on the product" of a listing that has none (ADR-128). A text that is there stays, whoever wrote it. Nothing else of the
+     * listing is built again, so a listing whose columns would not pass a save takes the text all the same.
+     *
+     * @param seen     the listing as the caller has just read it through {@link WorkspaceAccess#listing}
+     * @param announce whether the audit is told; false when the caller tells it of another change of the same listing in the same transaction
+     * @return empty when the listing has a text, or there is none to put in
+     */
+    @Transactional
+    public Optional<Saved> fillDesignText(Actor actor, Listing seen, String typed, boolean announce) {
+        String text = ListingContent.designText(typed);
+        if (!access.canEdit(actor, seen.accountId(), seen.ownerAccountId())) {
+            throw new WorkspaceException("forbidden");
+        }
+        if (text == null || seen.designText() != null) {
+            return Optional.empty();
+        }
+        listings.lockAccount(seen.accountId());
+        Listing listing = access.listing(actor, seen.id()).orElseThrow(() -> new WorkspaceException("listing.unknown"));
+        if (listing.designText() != null) {
+            return Optional.empty();
+        }
+        Listing state = new Listing(listing.id(), listing.clientId(), listing.accountId(), listing.templateId(), listing.sku(), listing.parentSku(), listing.role(),
+                listing.title(), listing.data(), listing.fields(), ListingContent.hash(listing.data(), listing.role(), text), listing.ownerAccountId(),
+                afterEdit(listing.status()), listing.source(), listing.clonedFrom(), listing.version(), listing.createdAt(), listing.updatedAt(), null)
+                .withDesignText(text);
+        return Optional.of(store(actor, listing, state, ChangeKind.EDIT, listing.version(), null, announce));
+    }
+
+    /** What was ready is not what is there now. */
+    private static ListingStatus afterEdit(ListingStatus status) {
+        return status == ListingStatus.READY_TO_EXPORT ? ListingStatus.DRAFT : status;
+    }
+
     /** Updates metadata with the same account lock, permissions and version guard as a content edit. */
     @Transactional
     public void saveMarketplaceState(Actor actor, UUID listingId, long version, String itemId, String storeName, LiveStatus status) {
@@ -330,12 +365,16 @@ public class ListingEditor {
                 long expectedVersion, UUID familySaveId, boolean announce) {
         Built built = content.build(account.marketplace(), template, data);
         ListingRole role = checkedRole(actor, account, listing.sku(), built);
-        boolean wasReady = listing.status() == ListingStatus.READY_TO_EXPORT;
-        ListingStatus status = wasReady ? ListingStatus.DRAFT : listing.status();
         Listing state = new Listing(listing.id(), listing.clientId(), listing.accountId(), listing.templateId(), listing.sku(),
                 built.parentSku().isEmpty() ? null : built.parentSku(), role, built.title(), data, built.fields(),
-                ListingContent.hash(data, role, designText), listing.ownerAccountId(), status, listing.source(), listing.clonedFrom(), listing.version(),
-                listing.createdAt(), listing.updatedAt(), null).withDesignText(designText);
+                ListingContent.hash(data, role, designText), listing.ownerAccountId(), afterEdit(listing.status()), listing.source(), listing.clonedFrom(),
+                listing.version(), listing.createdAt(), listing.updatedAt(), null).withDesignText(designText);
+        return store(actor, listing, state, kind, expectedVersion, familySaveId, announce);
+    }
+
+    /** Writes {@code state} over {@code listing}, with everything that follows a change of its content. */
+    private Saved store(Actor actor, Listing listing, Listing state, ChangeKind kind, long expectedVersion, UUID familySaveId, boolean announce) {
+        boolean wasReady = listing.status() == ListingStatus.READY_TO_EXPORT;
         if (!listings.updateContent(actor.clientId(), new Write(listing.id(), state, kind, actor.accountId(), expectedVersion), familySaveId)) {
             throw new VersionConflict(access.listing(actor, listing.id()).orElseThrow(() -> new WorkspaceException("listing.unknown")));
         }

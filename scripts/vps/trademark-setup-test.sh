@@ -40,8 +40,8 @@ case $command in
     if [[ $* == *ai-sidecar* ]]; then [[ ! -f $FAKE/sidecar-bad ]] || exit 1; echo healthy > "$FAKE/sidecar"; exit 0; fi
     cp "$LG_REPO/.env" "$FAKE/running-env"
     if [[ -s $FAKE/bad-setting ]] && grep -qxF "$(cat "$FAKE/bad-setting")" "$FAKE/running-env"; then echo 503 > "$FAKE/health"
-    # như API thật: không khởi động khi phần thiết kế đã bị gỡ bật mà kho ảnh tắt
-    elif grep -qx 'LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED=true' "$FAKE/running-env" && ! grep -qx 'LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=true' "$FAKE/running-env"; then
+    # như API thật: không khởi động khi kiểm thiết kế, tìm vật thể hoặc phần thiết kế đã bị gỡ bật mà kho ảnh tắt
+    elif grep -qxE 'LISTING_GUARD_WORKSPACE_(TAKEDOWNS|DESIGN_CHECK|DESIGN_OBJECTS)_ENABLED=true' "$FAKE/running-env" && ! grep -qx 'LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=true' "$FAKE/running-env"; then
       echo 503 > "$FAKE/health"
     else echo 200 > "$FAKE/health"; fi ;;
   build) [[ ! -f $FAKE/sidecar-bad ]] ;;
@@ -114,6 +114,8 @@ LISTING_GUARD_CONSOLE_ENABLED=true
 LISTING_GUARD_WORKSPACE_ENABLED=true
 LISTING_GUARD_WORKSPACE_AUDIT_ENABLED="true"
 LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED=true
+LISTING_GUARD_APP_NAV_ENABLED=true
+LISTING_GUARD_CONSOLE_MODE=workspace
 LISTING_GUARD_TSDR_API_KEY=secret-key
 EOF
   echo 0 > "$FAKE/words"; echo 0 > "$FAKE/logos"; echo old-9z > "$FAKE/catalogs"; echo 200 > "$FAKE/health"; echo none > "$FAKE/sidecar"
@@ -190,12 +192,18 @@ printf '{"completeness":"COMPLETE","outputSha256":"%s","source":{"source_name":"
 run catalog "$TMP/other.jsonl" --yes; ok 'catalog có báo cáo'; grep -qF 'source_date: 2026-11-02' "$manifest" || fail 'không lấy ngày từ báo cáo'
 sed -i "s/$sha/0000/" "$TMP/other.jsonl.report.json"
 run catalog "$TMP/other.jsonl" --label=third --yes; no 'báo cáo của file khác'
+# hf-convert nói INCOMPLETE: không nhập, không pin, không động tới manifest và .env
+printf '{"completeness":"INCOMPLETE","outputSha256":"%s","source":{"source_name":"Fake","url":"https://example.invalid","license":"synthetic","source_date":"2026-11-02"}}' "$sha" > "$TMP/other.jsonl.report.json"
+cp "$manifest" "$TMP/manifest-before"; keep_env; : > "$FAKE/calls"
+run catalog "$TMP/other.jsonl" --label=third --pin --yes; no 'bản chuyển đổi chưa đầy đủ'; says 'CHƯA ĐẦY ĐỦ'; says 'Chưa đổi gì'; same_env 'bản chuyển đổi chưa đầy đủ'
+cmp -s "$manifest" "$TMP/manifest-before" || fail 'bản chuyển đổi chưa đầy đủ đã sửa manifest'
+! grep -q trademark-import "$FAKE/calls" || fail 'bản chuyển đổi chưa đầy đủ đã được nhập'
 run catalog "$TMP/none.jsonl" --yes; no 'không có file'
 
 # ---- pictures ----
 reset; keep_env
 echo 'MemTotal:        8000000 kB' > "$FAKE/meminfo"
-run pictures on --yes; no '8 GB RAM'; says '12 GB'; same_env '8 GB RAM'; ! grep -q ai-sidecar "$FAKE/calls" || fail 'đã động tới sidecar'
+run pictures on --yes; no '8 GB RAM'; says '12 GB'; says 'designs on'; same_env '8 GB RAM'; ! grep -q ai-sidecar "$FAKE/calls" || fail 'đã động tới sidecar'
 echo 'MemTotal:       12200000 kB' > "$FAKE/meminfo"
 sed -i 's/^LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED=true/LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED=false/' "$REPO/.env"; keep_env
 run pictures on --yes; no 'project tắt'; says LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED; same_env 'project tắt'
@@ -216,13 +224,18 @@ echo secret-smoke-key > "$HOME/.lg-smoke-key"; run check; ok 'check có key'; sa
 echo none > "$FAKE/sidecar"; run check; no 'sidecar chết'; says 'AI sidecar chưa sẵn sàng'
 echo healthy > "$FAKE/sidecar"; echo other > "$FAKE/catalogs"; run check; no 'catalog không có trong database'
 touch "$FAKE/db-down"; run check; no 'database không đọc được'; rm "$FAKE/db-down"
-run pictures off --yes; ok 'pictures off'; env_has LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=false; [[ $(cat "$FAKE/sidecar") == none ]] || fail 'sidecar chưa dừng'
+ASSETS=LISTING_GUARD_WORKSPACE_ASSETS_ENABLED OBJECTS=LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED SIDECAR=LISTING_GUARD_AI_SIDECAR_BASE_URL
+DESIGNS=LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED COLUMNS_TEXT=LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS
+echo old-9z > "$FAKE/catalogs"; run check; ok 'check khi máy đọc ảnh'; says 'PASS  Kiểm thiết kế bật, máy đọc chữ trên ảnh'
+run pictures off --yes; ok 'pictures off'; [[ $(cat "$FAKE/sidecar") == none ]] || fail 'sidecar chưa dừng'; runs_env 'pictures off'
+for line in "$COLUMNS_TEXT=false" "$OBJECTS=false" "$SIDECAR=" "$ASSETS=true" "$DESIGNS=true"; do env_has "$line"; done
+says 'Kiểm thiết kế vẫn chạy'; says 'Đây là tất cả chữ trên ảnh'; says_not "$DESIGNS"; says_not "$ASSETS"
+run check; ok 'check sau pictures off'; says 'WARN  Kiểm thiết kế bật, không có AI sidecar'; says 'Đây là tất cả chữ trên ảnh'
 
 # ---- takedowns và logos ----
-ASSETS=LISTING_GUARD_WORKSPACE_ASSETS_ENABLED OBJECTS=LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED SIDECAR=LISTING_GUARD_AI_SIDECAR_BASE_URL
 TAKEDOWNS=LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED LOGOS=LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED
 reset; keep_env
-run takedowns on --yes; no 'takedowns on khi kho ảnh tắt'; says 'cần kho ảnh'; says 'Chưa đổi gì'; same_env 'takedowns on khi kho ảnh tắt'
+run takedowns on --yes; no 'takedowns on khi kho ảnh tắt'; says 'cần kho ảnh'; says 'designs on'; says 'preview on'; says 'Chưa đổi gì'; same_env 'takedowns on khi kho ảnh tắt'
 run logos on --yes; no 'logos on khi mọi phần tắt'; says 'kho ảnh, vật thể trong ảnh, AI sidecar'; same_env 'logos on khi mọi phần tắt'
 [[ ! -e $FAKE/running-env ]] || fail 'API đã được tạo lại khi bị từ chối'
 run status; ok status; says 'Thiết kế đã bị gỡ      : tắt'; says 'Thư viện logo          : tắt, 0 logo trong database'
@@ -261,20 +274,59 @@ for one in takedowns logos; do
   rm "$FAKE/bad-setting"; run $one on --yes; ok "$one on"; env_has "$key=true"
 done
 
-# pictures off tắt cả hai trong cùng một lần, nếu không API không lên
-run pictures off --yes; ok 'pictures off khi hai phần đang bật'; says "$TAKEDOWNS"; says "$LOGOS"
-env_has "$TAKEDOWNS=false"; env_has "$LOGOS=false"; env_has "$ASSETS=false"; runs_env 'pictures off'; [[ $(cat "$FAKE/health") == 200 ]] || fail 'API không lên sau pictures off'
+# pictures off chỉ tắt những gì cần sidecar: thiết kế đã bị gỡ, kiểm thiết kế và kho ảnh ở lại
+run pictures off --yes; ok 'pictures off khi hai phần đang bật'; says "$LOGOS"; says_not "$TAKEDOWNS"
+env_has "$TAKEDOWNS=true"; env_has "$LOGOS=false"; env_has "$ASSETS=true"; env_has "$DESIGNS=true"; runs_env 'pictures off'; [[ $(cat "$FAKE/health") == 200 ]] || fail 'API không lên sau pictures off'
 keep_env; run pictures off --yes; ok 'pictures off lần hai'; says 'không sửa gì'; same_env 'pictures off lần hai'
-run pictures on --yes; ok 'pictures on lại'; env_has "$TAKEDOWNS=false"; env_has "$LOGOS=false"
+run pictures on --yes; ok 'pictures on lại'; env_has "$TAKEDOWNS=true"; env_has "$LOGOS=false"
 
 # .env sửa tay: check nói phần nào không chạy được
-sed -i -e "s|^$ASSETS=.*|$ASSETS=false|" -e "s|^$TAKEDOWNS=.*|$TAKEDOWNS=true|" -e "s|^$LOGOS=.*|$LOGOS=true|" "$REPO/.env"
-run check; no 'check khi kho ảnh tắt'; says 'FAIL  Phần thiết kế đã bị gỡ bật nhưng kho ảnh tắt'; says 'FAIL  Thư viện logo bật nhưng'
-run pictures off --yes; ok 'pictures off sửa .env sai'; run check; ok 'check sau pictures off'
+sed -i -e "s|^$ASSETS=.*|$ASSETS=false|" -e "s|^$LOGOS=.*|$LOGOS=true|" "$REPO/.env"
+run check; no 'check khi kho ảnh tắt'; says 'FAIL  Phần thiết kế đã bị gỡ bật nhưng kho ảnh tắt'; says 'FAIL  Thư viện logo bật nhưng'; says 'FAIL  Kiểm thiết kế bật nhưng kho ảnh tắt'
+run designs on --yes; ok 'designs on sửa .env sai'; one_env="$ASSETS=true"; env_has "$one_env"; run check; ok 'check sau designs on'
+
+# ---- designs ----
+PREVIEW=LISTING_GUARD_WORKSPACE_LISTING_PREVIEW_ENABLED
+reset; echo 'MemTotal:        4000000 kB' > "$FAKE/meminfo"; echo 4 > "$FAKE/words"; keep_env; cp "$REPO/.env" "$TMP/env-ready"
+run check; ok 'check khi kiểm thiết kế tắt'; says 'WARN  Kiểm thiết kế tắt (trademark-setup.sh designs on)'
+# một phần tắt là đủ để từ chối, và script nói tên dòng thiếu
+for off in LISTING_GUARD_CONSOLE_ENABLED=false LISTING_GUARD_WORKSPACE_ENABLED=false LISTING_GUARD_WORKSPACE_AUDIT_ENABLED=false LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED=false \
+  LISTING_GUARD_APP_NAV_ENABLED=false LISTING_GUARD_CONSOLE_MODE=secret-mode; do
+  sed -i "s|^${off%%=*}=.*|$off|" "$REPO/.env"; keep_env
+  run designs on --yes; no "designs on khi $off"; says "${off%%=*}"; says 'Chưa đổi gì'; same_env "designs on khi $off"; cp "$TMP/env-ready" "$REPO/.env"
+done
+[[ ! -e $FAKE/running-env ]] || fail 'API đã được tạo lại khi bị từ chối'
+keep_env; : > "$FAKE/calls"
+run designs; no 'designs không nói on hay off'; run designs maybe --yes; no 'designs maybe'; run designs on; no 'designs on không --yes'; same_env 'designs on không --yes'
+echo "$DESIGNS=true" > "$FAKE/bad-setting"
+run designs on --yes; no 'designs on khi API không lên'; says 'đã đặt lại .env cũ'; same_env 'designs on khi API không lên'; runs_env 'designs on khi API không lên'; rm "$FAKE/bad-setting"
+# máy 4 GB, không sidecar: bật được, và chỉ thêm ba dòng
+run designs on --yes; ok 'designs on trên máy 4 GB'; env_has "$DESIGNS=true"; env_has "$ASSETS=true"; env_has LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY=/data/assets; runs_env 'designs on'
+[[ $(diff "$TMP/env-before" "$REPO/.env" | grep -c '^[<>]') == 3 ]] || fail 'designs on sửa nhiều hơn ba dòng'
+says 'Đây là tất cả chữ trên ảnh'; ! grep -q ai-sidecar "$FAKE/calls" || fail 'designs on đã động tới sidecar'
+keep_env; run designs on --yes; ok 'designs on lần hai'; says 'không sửa gì'; same_env 'designs on lần hai'
+run status; ok status; says 'Kiểm thiết kế          : bật'; says 'AI sidecar             : tắt'
+run check; ok 'check khi không có sidecar'; says 'WARN  Kiểm thiết kế bật, không có AI sidecar'; says 'gõ hết chữ trên ảnh'
+run takedowns on --yes; ok 'takedowns on sau designs on'; env_has "$TAKEDOWNS=true"
+# kho ảnh ở lại khi còn phần khác dùng, và tắt cùng phần dùng nó sau cùng
+keep_env; run designs off --yes; ok 'designs off khi có takedowns'; says 'Kho ảnh vẫn bật'; says 'thiết kế đã bị gỡ'; env_has "$DESIGNS=false"; env_has "$ASSETS=true"; one_line 'designs off khi có takedowns'
+[[ $(cat "$FAKE/health") == 200 ]] || fail 'API không lên sau designs off'
+run takedowns off --yes; ok 'takedowns off'; run designs off --yes; ok 'designs off khi không còn ai dùng kho'; env_has "$ASSETS=false"; runs_env 'designs off'
+keep_env; run designs off --yes; ok 'designs off lần hai'; says 'không sửa gì'; same_env 'designs off lần hai'
+# thư mục người vận hành đã chọn thì giữ
+sed -i 's|^LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY=.*|LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY=/data/chosen|' "$REPO/.env"
+run designs on --yes; ok 'designs on lại'; env_has LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY=/data/chosen
+# có sidecar rồi thì designs off chỉ tắt kiểm thiết kế
+echo 'MemTotal:       16000000 kB' > "$FAKE/meminfo"
+run pictures on --yes; ok 'pictures on sau designs on'; run designs off --yes; ok 'designs off khi có pictures'; says 'vật thể trong ảnh, AI sidecar'; env_has "$ASSETS=true"; env_has "$OBJECTS=true"
+[[ $(cat "$FAKE/sidecar") == healthy ]] || fail 'designs off đã dừng sidecar'
+run designs on --yes; ok 'designs on khi có sidecar'; says_not 'Không có AI sidecar'
+echo none > "$FAKE/sidecar"; run check; no 'sidecar chết'; says 'WARN  Kiểm thiết kế bật, AI sidecar chưa sẵn sàng'
+sed -i 's|^LISTING_GUARD_WORKSPACE_AUDIT_ENABLED=.*|LISTING_GUARD_WORKSPACE_AUDIT_ENABLED=false|' "$REPO/.env"
+run check; no 'check khi thiếu kiểm tra nền'; says 'FAIL  Kiểm thiết kế bật nhưng không chạy được'; says LISTING_GUARD_WORKSPACE_AUDIT_ENABLED=true
 
 # ---- preview ----
-PREVIEW=LISTING_GUARD_WORKSPACE_LISTING_PREVIEW_ENABLED
-reset; keep_env
+reset; sed -i -e '/^LISTING_GUARD_APP_NAV_ENABLED=/d' -e '/^LISTING_GUARD_CONSOLE_MODE=/d' "$REPO/.env"; keep_env
 run status; ok status; says 'Xem trước listing      : tắt'
 run check --yes; says 'preview on'
 run preview on --yes; no 'preview on khi trang listing chưa bật'; says LISTING_GUARD_WORKSPACE_LISTING_PAGE_ENABLED; says LISTING_GUARD_WORKSPACE_FAMILIES_ENABLED
@@ -306,15 +358,16 @@ keep_env; run preview off --yes; ok 'preview off lần hai'; says 'không sửa 
 sed -i 's|^LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY=.*|LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY=/data/chosen|' "$REPO/.env"
 run preview on --yes; ok 'preview on lại'; env_has LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY=/data/chosen
 
-# hai phần dùng chung kho ảnh: phần nào tắt trước cũng để kho lại cho phần kia, phần tắt sau thì tắt kho
+# các phần dùng chung kho ảnh: phần nào tắt trước cũng để kho lại cho phần kia, phần tắt sau thì tắt kho
 echo 'MemTotal:       16000000 kB' > "$FAKE/meminfo"
 run pictures on --yes; ok 'pictures on khi có preview'; run takedowns on --yes; ok 'takedowns on khi có preview'
-run pictures off --yes; ok 'pictures off khi có preview'; says 'preview off'; says_not "$ASSETS"; env_has "$ASSETS=true"; env_has "$PREVIEW=true"; env_has "$TAKEDOWNS=false"; env_has "$SIDECAR="
+run pictures off --yes; ok 'pictures off khi có preview'; says_not "$ASSETS"; env_has "$ASSETS=true"; env_has "$PREVIEW=true"; env_has "$TAKEDOWNS=true"; env_has "$DESIGNS=true"; env_has "$SIDECAR="
 runs_env 'pictures off khi có preview'; [[ $(cat "$FAKE/sidecar") == none ]] || fail 'pictures off khi có preview: sidecar chưa dừng'
 run check; ok 'check sau pictures off khi có preview'
+run takedowns off --yes; ok 'takedowns off'; run designs off --yes; ok 'designs off khi có preview'; says 'Kho ảnh vẫn bật'; says 'tab "Xem trước"'; env_has "$ASSETS=true"
 run pictures on --yes; ok 'pictures on lại khi có preview'; keep_env
 run preview off --yes; ok 'preview off khi có pictures'; says 'Kho ảnh vẫn bật'; says 'kiểm thiết kế, vật thể trong ảnh, AI sidecar'; env_has "$PREVIEW=false"; env_has "$ASSETS=true"; one_line 'preview off khi có pictures'
-run pictures off --yes; ok 'pictures off sau preview off'; env_has "$ASSETS=false"
+run pictures off --yes; ok 'pictures off sau preview off'; env_has "$ASSETS=true"; run designs off --yes; ok 'designs off sau cùng'; env_has "$ASSETS=false"
 run takedowns on --yes; no 'takedowns on khi kho ảnh đã tắt'
 run preview on --yes; ok 'preview on'; run takedowns on --yes; ok 'takedowns on chỉ cần kho ảnh'; run preview off --yes; ok 'preview off khi có takedowns'
 says 'thiết kế đã bị gỡ'; env_has "$ASSETS=true"; [[ $(cat "$FAKE/health") == 200 ]] || fail 'API không lên sau preview off'

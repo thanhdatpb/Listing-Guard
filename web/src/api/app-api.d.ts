@@ -5971,6 +5971,7 @@ export interface components {
             textState: components["schemas"]["Coded"];
             state: components["schemas"]["Coded"];
             text: string | null;
+            textConfirmed: string | null;
             noText: boolean;
             approved: boolean;
             approvedAt: string | null;

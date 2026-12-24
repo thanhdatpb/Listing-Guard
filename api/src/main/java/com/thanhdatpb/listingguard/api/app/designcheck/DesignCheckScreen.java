@@ -127,7 +127,7 @@ public class DesignCheckScreen {
         return new Checks(scopes.stream().map(scope -> new Project(scope.project().id().toString(), scope.project().name(), scope.project().enabled(),
                 scope.grant() == Grant.YES)).toList(), scopes.stream().anyMatch(scope -> scope.project().enabled()), DesignAnswers.megabytes(),
                 DesignAnswers.megapixels(), DesignChecks.NAME_MAX, ListingContent.DESIGN_TEXT_MAX, BATCH_MAX, standings.readingOn(),
-                standing.values().stream().anyMatch(Standing::working), pictureObjects.getIfAvailable() != null, DesignChecks.LIST_LIMIT,
+                standing.values().stream().anyMatch(Standing::awaited), pictureObjects.getIfAvailable() != null, DesignChecks.LIST_LIMIT,
                 rows.size() >= DesignChecks.LIST_LIMIT, filters(rows, !scopes.isEmpty(), scopes.isEmpty() || !checks.receiving(actor).isEmpty()), rows);
     }
 
@@ -181,7 +181,8 @@ public class DesignCheckScreen {
         TakedownScreen down = takedowns.getIfAvailable();
         TakedownScreen.Alike alike = down == null ? null : down.ofDesignCheck(actor, check.id());
         DesignHandoffScreen.Story story = handoffs.story(actor, check);
-        Standing standing = tasks.standing(check, on, story.kept().confirmed() != null, objects == null ? null : DesignObjects.Level.valueOf(objects.level()),
+        boolean late = standings.late(check);
+        Standing standing = tasks.standing(check, on, late, story.kept().confirmed() != null, objects == null ? null : DesignObjects.Level.valueOf(objects.level()),
                 picture == null || picture.finished(), objects != null && objects.pending(), objects == null ? List.of() : objects.objects(),
                 alike == null ? null : alike.likeness());
         // what the USPTO says of a filing moves no level
@@ -193,12 +194,12 @@ public class DesignCheckScreen {
                 .map(ProjectModels.Project::name).findFirst().orElse("—");
         return Optional.of(new Page(check.id().toString(), check.name(), check.projectId().toString(), project, check.marketplace().name(),
                 standing.level().name(), tasks.label(standing.level()), check.complete(), tasks.heading(standing.todo(), DesignTasks.step(standing)),
-                numbered.tasks(), numbered.marks(), notes(check, on, change && !standing.confirmed(), picture, alike, numbered),
+                numbered.tasks(), numbered.marks(), notes(check, on, late, change && !standing.confirmed(), picture, alike, numbered),
                 tasks.clear(check, standing.todo(), standing.full()),
                 status != null ? status : on ? "UNREAD" : "OFF", readLabel(check, on), check.readFull(),
                 ImageText.lines(check.ocrText()).stream().map(line -> new Line(line.text(), line.unsure())).toList(),
                 check.typedText(), check.width(), check.height(), Math.max(1, check.bytes() / 1024), ConsoleDates.dateTime(messages, check.createdAt()),
-                ConsoleDates.dateTime(messages, check.checkedAt()), uploader(scope, check, story.names()), standing.working(), change,
+                ConsoleDates.dateTime(messages, check.checkedAt()), uploader(scope, check, story.names()), standing.awaited(), change,
                 change && on && status != null && (!status.equals(ImageText.Status.DONE.name()) || check.readWithoutPlaces()),
                 handoffs.canAttach(actor, standing), objects,
                 down == null ? null : down.takedowns(Subject.design(check.clientId(), check.id()), check.marketplace(), down.canRecord(actor, check)),
@@ -208,19 +209,20 @@ public class DesignCheckScreen {
     /**
      * What did not run in full, each in a sentence of its own, and why marks are missing on a picture that was read before they were kept.
      *
+     * @param late  whether the picture has waited too long for the machine
      * @param types whether it is this person who types the text no machine reads, and did not yet
      */
-    private List<String> notes(Check check, boolean on, boolean types, PictureObjectsScreen.Shown picture, TakedownScreen.Alike alike,
+    private List<String> notes(Check check, boolean on, boolean late, boolean types, PictureObjectsScreen.Shown picture, TakedownScreen.Alike alike,
                                DesignTasks.Numbered numbered) {
         List<String> notes = new ArrayList<>();
         if (check.ocrStatus() == null) {
-            notes.add(on ? tasks.missing(Missing.READING) : messages.get(types ? "app.designcheck.note.off" : "app.designcheck.note.nobody"));
+            notes.add(on && !late ? tasks.missing(Missing.READING) : on ? waited(types) : messages.get(types ? "app.designcheck.note.off" : "app.designcheck.note.nobody"));
         } else if (!check.readFull()) {
             notes.add(messages.get("app.designcheck.note.unread"));
         } else if (!check.complete()) {
             notes.add(messages.get("app.designcheck.note.trademark"));
         }
-        if (picture != null && picture.picture().pending()) {
+        if (picture != null && picture.picture().pending() && !late) {
             notes.add(tasks.missing(Missing.LOOKING));
         } else if (picture != null && !picture.finished()) {
             // not looked at, or looked at and not compared with the logos
@@ -233,6 +235,11 @@ public class DesignCheckScreen {
             notes.add(messages.get("app.picture.unplaced"));
         }
         return notes;
+    }
+
+    /** What is said of a picture nothing has read in all that time: to whoever types its text, what to do. */
+    private String waited(boolean types) {
+        return types ? messages.get("app.designcheck.note.late", Long.toString(DesignStandings.READING_LATE.toMinutes())) : messages.get("app.designcheck.note.unread");
     }
 
     private String readLabel(Check check, boolean on) {
@@ -290,7 +297,7 @@ public class DesignCheckScreen {
             return file;
         }
         try {
-            return answers.done("app.designcheck.done.upload", checks.create(actor, projectId, name, chosen, typedText, bytes).id());
+            return answers.done(standings.readingOn() ? "app.designcheck.done.upload" : "app.designcheck.done.upload.unread", checks.create(actor, projectId, name, chosen, typedText, bytes).id());
         } catch (DesignCheckException e) {
             return answers.refusal(e);
         }

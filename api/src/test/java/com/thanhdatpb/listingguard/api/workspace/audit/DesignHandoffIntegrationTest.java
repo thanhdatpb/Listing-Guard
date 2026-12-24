@@ -542,6 +542,39 @@ class DesignHandoffIntegrationTest extends VariationsBase {
         done(designer, at(failed, "give"), Map.of("sellerId", w.seller().getId()));
     }
 
+    @Test
+    void aDesignDoesNotWaitForeverForAServerThatIsGone() throws Exception {
+        String id = send(designer, "Waiting mug", null, Color.ORANGE);
+        assertThat(row(designer, id).path("step").asText()).isEqualTo("CHECKING");
+        assertThat(design(designer, id).path("pending").asBoolean()).isTrue();
+
+        // the sidecar is named in the settings and does not answer: after ten minutes the design is in the hands of a person
+        jdbc.update("UPDATE workspace_design_check SET checked_at = now() - interval '11 minutes' WHERE id = ?", UUID.fromString(id));
+        JsonNode row = row(designer, id);
+        assertThat(row.path("step").asText()).isEqualTo("ANSWER");
+        assertThat(row.path("next").asText()).isEqualTo("Confirm the text on the picture");
+        assertThat(row.path("level").asText()).as("nobody looked at it yet").isEqualTo("WATCH");
+        JsonNode page = design(designer, id);
+        assertThat(page.path("pending").asBoolean()).as("a late answer of the machine is still picked up").isTrue();
+        assertThat(page.path("notes").get(0).asText()).startsWith("This picture has waited more than 10 minutes");
+        assertThat(design(w.lead(), id).path("notes").get(0).asText()).as("a lead may type it too").startsWith("This picture has waited");
+        Map<String, Object> toSeller = Map.of("sellerId", w.seller().getId());
+        assertThat(refused(designer, at(id, "give"), toSeller)).isEqualTo("Before a seller can have it: reasons to write: 1, confirm the text on the picture");
+        done(designer, at(id, "confirm"), Map.of("text", ""));
+
+        // confirming checks the design again and gives the machine its ten minutes once more
+        assertThat(row(designer, id).path("step").asText()).isEqualTo("CHECKING");
+        jdbc.update("UPDATE workspace_design_check SET checked_at = now() - interval '11 minutes' WHERE id = ?", UUID.fromString(id));
+        assertThat(row(designer, id).path("step").asText()).isEqualTo("ANSWER");
+        done(designer, at(id, "reasons"), Map.of("subject", "part:looked", "reason", "I looked at it myself"));
+        done(designer, at(id, "give"), toSeller);
+
+        // the machine is back: what it finds counts
+        work();
+        assertThat(design(designer, id).path("level").asText()).isEqualTo("OK");
+        assertThat(design(designer, id).path("pending").asBoolean()).isFalse();
+    }
+
     // ------------------------------------------------------------------ who sees what
 
     @Test
@@ -708,6 +741,84 @@ class DesignHandoffIntegrationTest extends VariationsBase {
         done(designer, at(next, "give"), Map.of("sellerId", w.seller().getId()));
         assertThat(done(w.seller(), at(next, "attach"), Map.of("listingId", mine.id()))).contains("The listing still has Version 1 of this design");
         assertThat(steps(id)).containsExactly("GIVEN", "USED", "USED", "RETURNED", "VERSION", "GIVEN", "USED");
+    }
+
+    private Map<String, Object> listing(UUID id) {
+        return jdbc.queryForMap("SELECT design_text, version, status FROM workspace_listing WHERE id = ?", id);
+    }
+
+    private JsonNode printed(ConsoleAccount who, Listing listing) throws Exception {
+        return read(who, "/app-api/listings/" + listing.id() + "/design").path("selected");
+    }
+
+    /** A design no machine could read, whose text the designer typed and confirmed; it is with the seller. */
+    private String vouched(String name, Color color, String text) throws Exception {
+        when(ocr.read(any())).thenReturn(new OcrReading(OcrReading.Status.REFUSED, "fake", List.of(), false));
+        String id = send(designer, name, null, color);
+        work();
+        done(designer, at(id, "confirm"), Map.of("text", text));
+        done(designer, at(id, "give"), Map.of("sellerId", w.seller().getId()));
+        return id;
+    }
+
+    @Test
+    void theTextAPersonConfirmedGoesIntoTheEmptyFieldOfTheListingAndNeverOverAnother() throws Exception {
+        String id = vouched("Hello mug", Color.RED, "Hello there");
+        Listing empty = etsyListing(w, w.seller(), w.alphaShop(), "TX-1", "Plain mug", "Plain.", "gift");
+        long before = (long) listing(empty.id()).get("version");
+        assertThat(done(w.seller(), at(id, "attach"), Map.of("listingId", empty.id()))).contains("The text a person confirmed is now the \"Text on the design\"")
+                .doesNotContain("draft again");
+        assertThat(listing(empty.id())).containsEntry("design_text", "Hello there").containsEntry("version", before + 1);
+        assertThat(jdbc.queryForObject("SELECT change_kind FROM workspace_listing_history WHERE listing_id = ? ORDER BY version DESC LIMIT 1", String.class, empty.id()))
+                .as("an edit like any other, with its history").isEqualTo("EDIT");
+        assertThat(printed(w.seller(), empty).path("text").asText()).isEqualTo("Hello there");
+        assertThat(printed(w.seller(), empty).path("textConfirmed").asText()).startsWith(designer.getEmail() + " typed this text and confirmed");
+        assertThat(printed(w.seller(), empty).path("state").path("code").asText()).as("that is no confirmation of the design by a reviewer").isEqualTo("NOT_REVIEWED");
+        audit();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_listing_audit WHERE listing_id = ?", Integer.class, empty.id())).as("it is checked again").isEqualTo(1);
+
+        // the same design once more changes nothing
+        assertThat(done(w.seller(), at(id, "attach"), Map.of("listingId", empty.id()))).doesNotContain("Text on the design");
+        assertThat(listing(empty.id())).containsEntry("version", before + 1);
+
+        // a text that is there stays, whoever wrote it, and is not called confirmed
+        Listing typed = etsyListing(w, w.seller(), w.alphaShop(), "TX-2", "Plain mug", "Plain.", "gift");
+        editor.save(actorOf(w.seller()), typed.id(), (long) listing(typed.id()).get("version"), Map.of(), "Other words", null, true);
+        assertThat(done(w.seller(), at(id, "attach"), Map.of("listingId", typed.id()))).contains("The listing has another \"Text on the design\", which was kept");
+        assertThat(listing(typed.id())).containsEntry("design_text", "Other words");
+        assertThat(printed(w.seller(), typed).path("textConfirmed").isNull()).isTrue();
+
+        // changed by hand it is not the confirmed text any more, and the word of a design of another project says nothing here
+        jdbc.update("UPDATE workspace_design_check SET project_id = ? WHERE id = ?", w.beta().id(), UUID.fromString(id));
+        assertThat(printed(w.seller(), empty).path("textConfirmed").isNull()).isTrue();
+        jdbc.update("UPDATE workspace_design_check SET project_id = ? WHERE id = ?", w.alpha().id(), UUID.fromString(id));
+        assertThat(printed(w.seller(), empty).path("textConfirmed").isNull()).isFalse();
+        editor.save(actorOf(w.seller()), empty.id(), before + 1, Map.of(), "Hello there, friend", null, true);
+        assertThat(printed(w.seller(), empty).path("textConfirmed").isNull()).isTrue();
+    }
+
+    @Test
+    void aListingThatWasReadyGoesBackToADraftAndATextNobodyConfirmedIsNotCopied() throws Exception {
+        String id = vouched("Hello mug", Color.RED, "Hello there");
+        Listing ready = etsyListing(w, w.seller(), w.alphaShop(), "TX-3", "Plain mug", "Plain.", "gift");
+        jdbc.update("UPDATE workspace_listing SET status = 'READY_TO_EXPORT' WHERE id = ?", ready.id());
+        assertThat(done(w.seller(), at(id, "attach"), Map.of("listingId", ready.id()))).contains("is now the \"Text on the design\"").contains("is a draft again");
+        assertThat(listing(ready.id())).containsEntry("design_text", "Hello there").containsEntry("status", "DRAFT");
+
+        // typed beside the picture, but the machine read it all and nobody was asked to confirm
+        when(ocr.read(any())).thenReturn(ImageTextFixtures.reading("HAPPY DAYS"));
+        String read = send(designer, "Read mug", "Hello there", Color.BLUE);
+        work();
+        done(designer, at(read, "give"), Map.of("sellerId", w.seller().getId()));
+        Listing plain = etsyListing(w, w.seller(), w.alphaShop(), "TX-4", "Plain mug", "Plain.", "gift");
+        assertThat(done(w.seller(), at(read, "attach"), Map.of("listingId", plain.id()))).doesNotContain("Text on the design");
+        assertThat(listing(plain.id())).containsEntry("design_text", null);
+
+        // a new listing of a design gets the text as well
+        String next = vouched("Second mug", Color.GREEN, "Good morning");
+        JsonNode answer = body(call(w.seller(), written("/app-api/listings/new", Map.of("account", w.alphaShop().id().toString(), "design", next, "values", values("TX-5")))));
+        assertThat(answer.path("notice").asText()).startsWith("The listing was created with the design as its design picture. The text a person confirmed is now");
+        assertThat(listing(UUID.fromString(answer.path("open").asText()))).containsEntry("design_text", "Good morning");
     }
 
     @Test

@@ -12,6 +12,15 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## The design check on a server that reads no pictures (ADR-128)
+
+- `scripts/vps/trademark-setup.sh designs on|off` turns "Kiểm thiết kế" and the picture store on without the AI sidecar and without the rule of 12 GB of RAM. The designer types the text of the picture and confirms it. `check` reports the design check and says what staff must do by hand.
+- `pictures off` stops only what needs the sidecar. The design check, the designs that were taken down and the picture store stay on; use `designs off` to turn the design check off. `takedowns on` works after `designs on` or `preview on`.
+- A design that got no answer from the reading or the object search for ten minutes stands under "Cần trả lời" with what to do, not under "Đang kiểm" for ever. Where nothing reads pictures it stands there from the start, also when it was sent while the reading was on. A late answer still counts.
+- The text a designer typed and confirmed goes into an empty "Chữ in trên thiết kế" when the design is attached or a listing is made of it, and the listing says who confirmed it and when. A text that is there is never changed. A listing that was "Sẵn sàng xuất" is a draft again.
+- The monthly catalog in the server guide reads the revision of the dataset by itself and compares the month before the large files are loaded.
+- No migration, no new flag, `/api/v1` is unchanged. The internal app API gains `textConfirmed` on the design of a listing. [ADR-128](../adr/ADR-128-the-design-check-on-a-server-that-reads-no-pictures.md)
+
 ## A reason somebody wrote once stays (ADR-127)
 
 - "Giữ lại và ghi lý do" keeps counting after a new month of the trademark catalog, a new ruleset, a new watchlist entry and an edit elsewhere in the listing. It is asked for again when the words it is about change, when another mark is meant or when the level rises. The card says who wrote it and when.
@@ -62,7 +71,7 @@ For each API change, run `./mvnw -B -pl contract-tools verify` and record additi
 - The internal app API gains `GET /app-api/listings/{id}/preview` and `can.preview`. No migration, no write, and `/api/v1` is unchanged.
 - In the preview a set opens at its first variation. A variation without a mockup of its own is drawn with the mockups of its parent and says so. The Amazon button is "Customize now" only for a customized listing. The Etsy page shows every level of the category, the personalization text, and on a phone the price before the reviews.
 - Without a flag: the tab "Ảnh" of a set has a chooser for the pictures of one variation, and the chosen row is kept between the tabs. Text typed on "Nội dung" and not saved is kept when a person goes to another tab of the same listing, the tab says "Chưa lưu", and leaving the listing asks first. It is kept in memory only.
-- On a server: `scripts/vps/trademark-setup.sh preview on|off` turns the preview and the picture store on without the AI sidecar. `pictures off` leaves the picture store on while the preview is on.
+- On a server: `scripts/vps/trademark-setup.sh preview on|off` turns the preview and the picture store on without the AI sidecar. The parts that need the picture store share it: the last one that is turned off turns the store off.
 
 ## Several designs at once (ADR-120)
 

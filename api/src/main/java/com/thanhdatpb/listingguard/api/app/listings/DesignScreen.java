@@ -15,6 +15,7 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.WorkspaceExcept
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
 import com.thanhdatpb.listingguard.api.workspace.design.DesignReviewService;
 import com.thanhdatpb.listingguard.api.workspace.design.DesignReviews;
+import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignHandoffs;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectSettings;
 import java.util.ArrayList;
@@ -50,9 +51,10 @@ public class DesignScreen {
     private final ConsoleAccountRoles roles;
     private final ConsoleMessages messages;
     private final ObjectProvider<ListingAssets> assets;
+    private final ObjectProvider<DesignHandoffs> handoffs;
 
     DesignScreen(ListingPageScreen pages, DesignReviews reviews, DesignReviewService service, WorkspaceListings listings, WorkspaceAccess access,
-                 ConsoleAccountRoles roles, ConsoleMessages messages, ObjectProvider<ListingAssets> assets) {
+                 ConsoleAccountRoles roles, ConsoleMessages messages, ObjectProvider<ListingAssets> assets, ObjectProvider<DesignHandoffs> handoffs) {
         this.pages = pages;
         this.reviews = reviews;
         this.service = service;
@@ -61,6 +63,7 @@ public class DesignScreen {
         this.roles = roles;
         this.messages = messages;
         this.assets = assets;
+        this.handoffs = handoffs;
     }
 
     /** The design of {@code row}, one of the listings reviewed with {@code id} ({@code id} itself when null); empty when the person may not see it. */
@@ -140,12 +143,19 @@ public class DesignScreen {
                 .toList();
         String textState = listing.designText() != null ? "ENTERED" : design.noText() ? "NO_TEXT" : "NOT_PROVIDED";
         return new DesignView.Detail(listing.id().toString(), listing.sku(), coded("text", textState), coded("state", design.state().name()),
-                listing.designText(), design.noText(), approved.isPresent(),
+                listing.designText(), textConfirmed(listing, emails), design.noText(), approved.isPresent(),
                 approved.map(a -> ConsoleDates.dateTime(messages, a.at())).orElse(null), known, previous,
                 diff(known ? previous : listing.designText(), listing.designText()),
                 new DesignView.Pictures(live.size(), addedSinceApproval, removedSinceApproval, addedSinceReview, removedSinceReview),
                 warnings(actor, listing, design), service.mayDeclare(actor, listing) && listing.designText() == null, refusal == null,
                 design.state() != DesignReviews.State.NOT_REVIEWED && service.reviewer(actor, listing), whyNot, design.identity(), history);
+    }
+
+    /** Who typed the text and confirmed it as all there is on the picture, in "Kiểm thiết kế" (ADR-128); null for a text nobody confirmed. */
+    private String textConfirmed(Listing listing, Map<UUID, String> emails) {
+        DesignHandoffs designs = handoffs.getIfAvailable();
+        return designs == null ? null : designs.vouched(listing).map(vouched -> messages.get("workspace.design.vouched",
+                emails.getOrDefault(vouched.by(), "—"), ConsoleDates.dateTime(messages, vouched.at()))).orElse(null);
     }
 
     /** What is missing to look at the design. None of them is a judgement: a picture with no text read is not thereby safe. */

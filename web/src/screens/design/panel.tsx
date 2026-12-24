@@ -90,6 +90,7 @@ function Text({ detail, t }: { detail: DesignDetail; t: Translate }) {
   return <>
     <h3>{t('app.design.current')}</h3>
     {detail.text ? <p className="design-text">{detail.text}</p> : <p className="files-note">{detail.noText ? t('app.design.notext') : '—'}</p>}
+    {detail.textConfirmed && <p className="files-note">{detail.textConfirmed}</p>}
     {detail.approved && <>
       <h3>{t('app.design.previous')}</h3>
       <p className="files-note">{detail.approvedAt}</p>

@@ -30,10 +30,12 @@ public final class DesignView {
     /**
      * {@code text} is null when none was typed; {@code noText} is the statement that there is none. {@code previousKnown} is false when the approved version
      * is no longer kept, and {@code previousText} then says nothing. {@code identity} is what a confirmation is of; {@code whyNot} says why the person cannot
-     * confirm, when they cannot.
+     * confirm, when they cannot. {@code textConfirmed} says who typed the text and confirmed it as all there is on the picture (ADR-128): that is no confirmation
+     * of the design.
      */
     @Schema(name = "DesignDetail")
-    public record Detail(String id, String sku, Coded textState, Coded state, @Schema(nullable = true) String text, boolean noText,
+    public record Detail(String id, String sku, Coded textState, Coded state, @Schema(nullable = true) String text,
+                         @Schema(nullable = true) String textConfirmed, boolean noText,
                          boolean approved, @Schema(nullable = true) String approvedAt, boolean previousKnown,
                          @Schema(nullable = true) String previousText, List<Line> diff, Pictures pictures, List<Coded> warnings,
                          boolean canDeclare, boolean canConfirm, boolean canRevoke, @Schema(nullable = true) String whyNot, String identity,

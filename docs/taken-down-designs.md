@@ -37,8 +37,8 @@ LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=true
 LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED=true
 ```
 
-On a server with Docker Compose, `scripts/vps/trademark-setup.sh takedowns on` sets the second line after `pictures on`
-([the server guide](deploy-vps.md#9-catalog-trademark)). `pictures off` turns it off as well, because the API does not start with it on and the pictures off.
+On a server with Docker Compose, `scripts/vps/trademark-setup.sh takedowns on` sets the second line after `designs on` or `preview on`
+([the server guide](deploy-vps.md#9-catalog-trademark)); neither needs the AI sidecar. `pictures off` leaves it on. `designs off` and `preview off` keep the picture store while it is on.
 
 It needs the pictures and no AI sidecar. After the start a job reads the kept pictures one at a time and stores a hash of 64 bits for each; until a picture has its
 hash, a design check says that it was not compared yet. How long the job takes on the server was not measured.

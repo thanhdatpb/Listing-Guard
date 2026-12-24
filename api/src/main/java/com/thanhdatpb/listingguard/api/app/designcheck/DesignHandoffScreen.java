@@ -336,8 +336,18 @@ public class DesignHandoffScreen {
             throw new DesignCheckException(DesignCheckException.Reason.NEEDS_FIXING);
         }
         DesignHandoffs.Used used = handoffs.attach(actor, check, listingId);
-        String done = messages.get(used.added() ? "app.designcheck.done.attach" : "app.designcheck.done.attached");
+        String done = messages.get(used.added() ? "app.designcheck.done.attach" : "app.designcheck.done.attached") + text(used);
         return used.otherVersion() == null ? done : done + " " + messages.get("app.designcheck.done.other_version", label(used.otherVersion()));
+    }
+
+    /** What became of the text a person typed and confirmed (ADR-128), as a sentence to add; empty when there was none to copy. */
+    private String text(DesignHandoffs.Used used) {
+        return switch (used.text()) {
+            case NONE -> "";
+            case COPIED -> " " + messages.get("app.designcheck.done.text");
+            case COPIED_DRAFT -> " " + messages.get("app.designcheck.done.text") + " " + messages.get("app.designcheck.done.text_draft");
+            case OTHER -> " " + messages.get("app.designcheck.done.text_other");
+        };
     }
 
     // ------------------------------------------------------------------ for the seller, on "Listing"
@@ -409,8 +419,7 @@ public class DesignHandoffScreen {
      */
     public String attachNew(Viewer viewer, ForListing design, UUID listingId) {
         try {
-            handoffs.attach(viewer.actor(), design.check(), listingId);
-            return messages.get("app.designcheck.done.create");
+            return messages.get("app.designcheck.done.create") + text(handoffs.attach(viewer.actor(), design.check(), listingId));
         } catch (RuntimeException e) {
             log.warn("Design check {} was not attached to the new listing {} ({})", design.id(), listingId, e.getClass().getSimpleName());
             return messages.get("app.designcheck.done.create_only");
