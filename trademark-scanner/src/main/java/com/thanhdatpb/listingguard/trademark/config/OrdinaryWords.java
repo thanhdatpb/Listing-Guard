@@ -30,16 +30,18 @@ import java.util.regex.Pattern;
  * @param prominentFields   the fields where a phrase of ordinary words reads as a brand; a text printed on the product always does
  * @param informationExamples at most this many information findings of one listing are kept as examples
  * @param notes             why a finding is lower, one sentence per case; null in {@link #NONE}
+ * @param similarSearchMinLetters only a run of words that holds a word of this many letters that is not ordinary goes to the similar search (ADR-131); 0: every run
+ * @param misspelledBrands  the brands whose misspelling is a finding of the rule {@code famous_name} (ADR-131), as their list writes them; empty when none
  */
 public record OrdinaryWords(Set<String> words, Set<String> grammarWords, Set<String> brandWords, Set<String> englishWords,
                             int maxShortLetters, int minMeaningWords, int highFromWords, Set<String> prominentFields,
-                            int informationExamples, Notes notes) {
+                            int informationExamples, Notes notes, int similarSearchMinLetters, Set<String> misspelledBrands) {
 
     /** @param wordAlone one ordinary word that is the whole printed text: "Nên xem" */
     public record Notes(String word, String wordAlone, String brandWord, String phrase, String phraseInformation) {
     }
 
-    public static final OrdinaryWords NONE = new OrdinaryWords(Set.of(), Set.of(), Set.of(), Set.of(), 0, 0, 0, Set.of(), 0, null);
+    public static final OrdinaryWords NONE = new OrdinaryWords(Set.of(), Set.of(), Set.of(), Set.of(), 0, 0, 0, Set.of(), 0, null, 0, Set.of());
 
     /** A number, a size or a number with a unit: 20, 20oz, 11x14, 2xl, 1990s, 4th. */
     private static final Pattern NUMBER = Pattern.compile(
@@ -53,6 +55,7 @@ public record OrdinaryWords(Set<String> words, Set<String> grammarWords, Set<Str
         brandWords = Set.copyOf(brandWords);
         englishWords = Set.copyOf(englishWords);
         prominentFields = Set.copyOf(prominentFields);
+        misspelledBrands = Set.copyOf(misspelledBrands);
     }
 
     /** Whether the ruleset has the section. */

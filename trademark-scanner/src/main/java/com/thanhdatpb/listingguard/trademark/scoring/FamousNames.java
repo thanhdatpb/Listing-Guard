@@ -49,7 +49,9 @@ public final class FamousNames {
     /** What a name is; the ruleset gives each group its level and its sentence. */
     public enum Group {
         CHARACTER, CHARACTER_ORDINARY_SENSE, TEAM, TEAM_NICKNAME, EVENT, ENTITY, PERSON,
-        SLOGAN, PRODUCT, FAN_NAME, CATCHPHRASE, PHRASE_ORDINARY_SENSE;
+        SLOGAN, PRODUCT, FAN_NAME, CATCHPHRASE, PHRASE_ORDINARY_SENSE,
+        /** A word written almost like a famous brand (ADR-131, {@link MisspelledBrands}). */
+        BRAND_MISSPELLED;
 
         /** The groups of the list of phrases (ADR-122): a ruleset has them together with that list, or not at all. */
         public static final Set<Group> OF_PHRASES = Collections.unmodifiableSet(EnumSet.range(SLOGAN, PHRASE_ORDINARY_SENSE));

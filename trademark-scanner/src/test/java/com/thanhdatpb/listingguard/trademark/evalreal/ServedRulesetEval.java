@@ -7,6 +7,7 @@ import com.thanhdatpb.listingguard.trademark.TrademarkCheckInput;
 import com.thanhdatpb.listingguard.trademark.TrademarkFinding;
 import com.thanhdatpb.listingguard.trademark.TrademarkResult;
 import com.thanhdatpb.listingguard.trademark.TrademarkScanner;
+import com.thanhdatpb.listingguard.trademark.catalog.CachedTrademarkCatalog;
 import com.thanhdatpb.listingguard.trademark.catalog.CatalogMark;
 import com.thanhdatpb.listingguard.trademark.catalog.TrademarkCatalog;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
@@ -60,6 +61,8 @@ public final class ServedRulesetEval {
     private static final List<String> LEVELS = List.of(NOW, WATCH, OK);
     private static final int DEFAULT_TIMED = 100;
     private static final int WARM_UP = 5;
+    /** As the server keeps them (ADR-131). */
+    private static final int CACHED_FORMS = 100_000;
 
     private ServedRulesetEval() {
     }
@@ -68,7 +71,7 @@ public final class ServedRulesetEval {
         if (args.length > 1) {
             System.err.println("usage: ServedRulesetEval [report.md]   (database: LG_EVAL_DB_URL, LG_EVAL_DB_USER, LG_EVAL_DB_PASSWORD, "
                     + "LG_EVAL_CATALOG_VERSION; optional LG_EVAL_RULESET, LG_EVAL_BEFORE_RULESET, LG_EVAL_COMMON_WORDS, LG_EVAL_TIMED, "
-                    + "LG_EVAL_THROUGHPUT)");
+                    + "LG_EVAL_THROUGHPUT, LG_EVAL_CACHE)");
             System.exit(2);
         }
         String report = run(System.getenv());
@@ -146,14 +149,16 @@ public final class ServedRulesetEval {
             List<Long> millis = new ArrayList<>();
             if (timed > 0) {
                 progress("timing " + timed + " listings with nothing cached");
-                TrademarkScanner fresh = new TrademarkScanner(ruleset, database);
                 int step = Math.max(1, open.size() / timed);
                 List<Row> sample = new ArrayList<>();
                 for (int i = 0; i < open.size() && sample.size() < timed; i += step) {
                     sample.add(open.get(i));
                 }
-                sample.stream().limit(WARM_UP).forEach(row -> check(fresh, row));
+                TrademarkScanner warm = new TrademarkScanner(ruleset, database);
+                sample.stream().limit(WARM_UP).forEach(row -> check(warm, row));
                 for (Row row : sample) {
+                    // a cache of its own for each listing: nothing of another listing is remembered
+                    TrademarkScanner fresh = new TrademarkScanner(ruleset, served(database, env));
                     long start = System.nanoTime();
                     check(fresh, row);
                     millis.add((System.nanoTime() - start) / 1_000_000);
@@ -164,7 +169,7 @@ public final class ServedRulesetEval {
             long throughputMillis = 0;
             if (throughput > 0) {
                 progress("one run of " + throughput + " listings");
-                TrademarkScanner one = new TrademarkScanner(ruleset, database);
+                TrademarkScanner one = new TrademarkScanner(ruleset, served(database, env));
                 long start = System.nanoTime();
                 for (int i = 0; i < throughput; i++) {
                     check(one, open.get(i % open.size()));
@@ -179,6 +184,11 @@ public final class ServedRulesetEval {
             return report(ruleset, version, entries, byLabel, clean, risky, mustCatch, mustCatchAtOk, listsFlagged, listsLower, open, cleanByRule, forms,
                     millis, throughput, throughputMillis);
         }
+    }
+
+    /** The catalog as the server reads it, or without the cache of the similar search when LG_EVAL_CACHE is false (how long the lookups themselves take). */
+    private static TrademarkCatalog served(TrademarkCatalog database, Map<String, String> env) {
+        return "false".equals(env.get("LG_EVAL_CACHE")) ? database : new CachedTrademarkCatalog(database, CACHED_FORMS);
     }
 
     private static String report(TrademarkRuleset ruleset, RealCatalogEval.CatalogVersion version, long entries, Map<String, Totals> byLabel, Totals clean,

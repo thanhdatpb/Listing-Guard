@@ -10,7 +10,9 @@
 # place + team pairs).
 #
 # trademark-risk-2026-12i is trademark-risk-2026-12h plus the section `ordinary_words` (ADR-130): the levels of a catalog hit made
-# only of ordinary words, read only while the noise reduction serves this ruleset. Every other key is copied unchanged.
+# only of ordinary words, read only while the noise reduction serves this ruleset; and (ADR-131) the runs of words that go to the
+# similar search and the misspelled brands, with their group `brand_misspelled` of the rule `famous_name`. Every other key is copied
+# unchanged.
 #
 # trademark-risk-2026-12h is trademark-risk-2026-12g with two new lists and two new keys in the rule `famous_name` (ADR-129): the words
 # that say whose name a character's or a team's is count anywhere in the listing or design (`cues_from_all_texts`), the lists of
@@ -440,9 +442,11 @@ ordinary_words:
     function-words.v1: 6fbce5ef97c00cd4e62b2eba85e10f023d08f0b0d1d3950ea7f5f274ff07b7e0
     contractions.v1: bf627d28a8cf6e8836ab5a3f3d633a2b58e9a1111d42cf01cc8a78e308d74f9f
     units.v1: b540e72914f253a2d7d945d839c970b4e8661fe5a1f72805368c6cd81a0cc1c0
-    pod-goods-words.v1: 7ae8c81a351d86dd55d9beac9a658ceed3dfe8070c9369544767b1141f2c78e6
+    pod-goods-words.v1: ecf73d5519e5da3179f0107bb76ca43d94b5d419d8d8562aa5eb1850d3331b56
     given-names-ssa.v1: 179f1397b6ae2492cb16370d336a0885c5eae879551acc4596a1a70b648337cc
     capitalised-words-scowl-v1: a1e0d9d664c54258bb1ecf29be6478f5667f804e737f672f2414624929bf1b29
+    # ADR-131: words of the names of the US states.
+    us-state-words.v1: 59ebb1ee837e2ba5abdd3504c4d224c852717667ba5c649c2277461e947fcd8a
   english_list: common-words-sco-s60-v1
   no_meaning_lists:
     - function-words.v1
@@ -461,6 +465,14 @@ ordinary_words:
     - shop_name
   # Of the information findings of one listing, one total is kept with at most this many examples.
   information_examples: 10
+  # ADR-131: only a run of words that holds a word of four letters or more that is not ordinary goes to the similar search; a run
+  # that stands in the listing's own brand or shop name does not.
+  similar_search_min_letters: 4
+  # ADR-131: a word written almost like one of these brands is a finding of the rule famous_name (group brand_misspelled), whatever
+  # the class of the listing. The list was written for this project; a name on it says nothing about a registration.
+  misspelled_brands:
+    list: misspelled-brands.v1
+    sha256: 4176429399aa92da78291a964d758d5a9b8aac5071f495c5a12cb47e029d479e
   # Placeholder of every note: mark.
   notes:
     word: "'{mark}' chỉ là một từ thường (từ tiếng Anh, tên người, con số, đơn vị hoặc từ tả hàng), nên một mình nó chỉ để ghi nhận. Nhãn hiệu trùng từ này vẫn có trong catalog. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
@@ -576,6 +588,11 @@ rules:
         risk: MEDIUM
         message: "'{token}' ở {field} trùng với '{name}' của {detail} trong danh sách tên nổi tiếng của hệ thống, nhưng cụm này cũng có nghĩa thông thường và không có từ nào khác nhắc tới {detail}. Đây là một cụm từ nổi tiếng, không phải kết quả tra cứu đăng ký nhãn hiệu."
         suggestion: "Xem '{token}' ở {field} đang nói tới {detail} hay chỉ theo nghĩa thông thường. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+      # A word written almost like a brand of the list misspelled-brands.v1 (ADR-131). The placeholder name is the brand.
+      brand_misspelled:
+        risk: HIGH
+        message: "'{token}' ở {field} viết gần giống tên thương hiệu '{name}'. Cách viết gần giống một thương hiệu nổi tiếng thường được hiểu là cố ý nhắc tới thương hiệu đó. Đây không phải kết quả tra cứu đăng ký nhãn hiệu."
+        suggestion: "Xem lại '{token}' ở {field}: nếu nó muốn nói tới '{name}' thì bỏ đi. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
     # How many words away from a name that needs a cue a word such as "official" or "licensed" counts as one. It does not count
     # for the list of phrases: there the owner, the sport or another cue of the entry must be named.
     owner_cue_words: 4

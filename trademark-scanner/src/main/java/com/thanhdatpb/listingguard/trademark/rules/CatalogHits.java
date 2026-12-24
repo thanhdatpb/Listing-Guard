@@ -7,7 +7,6 @@ import com.thanhdatpb.listingguard.trademark.match.Similarity;
 import com.thanhdatpb.listingguard.trademark.normalize.NormalizedField;
 import com.thanhdatpb.listingguard.trademark.normalize.Token;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -80,30 +79,18 @@ final class CatalogHits {
         List<Gram> eligible = new ArrayList<>();
         Set<String> forms = new LinkedHashSet<>();
         for (Gram gram : grams(context, true)) {
-            if (fuzzyEligible(matching, gram.text()) && !exactForms.contains(gram.text())) {
+            if (fuzzyEligible(matching, gram.text()) && !exactForms.contains(gram.text()) && context.comparedFuzzily(gram)) {
                 eligible.add(gram);
                 forms.add(gram.text());
             }
         }
-        Map<String, List<CatalogMark>> candidates =
-                context.catalog().fuzzyCandidates(forms, matching.candidateThreshold());
+        Map<String, CatalogMark> closest = context.catalog().closest(forms, matching.candidateThreshold(), matching.finalThreshold());
 
         List<Hit> hits = new ArrayList<>();
         for (Gram gram : eligible) {
-            Hit best = null;
-            for (CatalogMark mark : candidates.getOrDefault(gram.text(), List.of())) {
-                double score = Similarity.score(gram.text(), mark.normalized());
-                if (score < matching.finalThreshold()) {
-                    continue;
-                }
-                Hit hit = new Hit(gram, mark, MatchType.FUZZY, score);
-                if (best == null || Comparator.comparingDouble(Hit::score).reversed()
-                        .thenComparing(h -> h.mark().normalized()).compare(hit, best) < 0) {
-                    best = hit;
-                }
-            }
-            if (best != null) {
-                hits.add(best);
+            CatalogMark mark = closest.get(gram.text());
+            if (mark != null) {
+                hits.add(new Hit(gram, mark, MatchType.FUZZY, Similarity.score(gram.text(), mark.normalized())));
             }
         }
         return hits;

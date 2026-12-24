@@ -1,6 +1,8 @@
 package com.thanhdatpb.listingguard.trademark.catalog;
 
+import com.thanhdatpb.listingguard.trademark.match.Similarity;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -34,6 +36,29 @@ public interface TrademarkCatalog {
      * of the normalized mark.
      */
     Map<String, List<CatalogMark>> fuzzyCandidates(Collection<String> normalizedForms, double candidateThreshold);
+
+    /**
+     * The closest mark of each form that reaches {@code finalThreshold} by {@link Similarity}: the highest score, then the first in binary order. That is all a
+     * fuzzy finding comes from, so an adapter may remember it ({@link CachedTrademarkCatalog}, ADR-131). Forms without one are absent.
+     */
+    default Map<String, CatalogMark> closest(Collection<String> forms, double candidateThreshold, double finalThreshold) {
+        Map<String, CatalogMark> closest = new LinkedHashMap<>();
+        fuzzyCandidates(forms, candidateThreshold).forEach((form, marks) -> {
+            CatalogMark best = null;
+            double bestScore = 0;
+            for (CatalogMark mark : marks) {
+                double score = Similarity.score(form, mark.normalized());
+                if (score >= finalThreshold && (best == null || score > bestScore || score == bestScore && mark.normalized().compareTo(best.normalized()) < 0)) {
+                    best = mark;
+                    bestScore = score;
+                }
+            }
+            if (best != null) {
+                closest.put(form, best);
+            }
+        });
+        return closest;
+    }
 
     /** Bounded batch lookup; implementations may enforce the candidate budget while reading results. */
     default Map<String, List<CatalogMark>> fuzzyBatchCandidates(Collection<String> forms, double threshold,

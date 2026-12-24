@@ -127,7 +127,7 @@ public final class TrademarkRulesetLoader {
         TrademarkRuleset.ColorContainsMark colorContains =
                 parseColorContainsMark(rules.section(RuleIds.COLOR_NAME_CONTAINS_MARK));
         TrademarkRuleset.PureColor pureColor = parsePureColor(rules.section(RuleIds.PURE_COLOR_DESCRIPTION));
-        FamousNameSettings famousName = parseFamousName(rules.optionalSection(RuleIds.FAMOUS_NAME), normalizer);
+        FamousNameSettings famousName = parseFamousName(rules.optionalSection(RuleIds.FAMOUS_NAME), normalizer, !ordinary.misspelledBrands().isEmpty());
         rules.finish();
         root.finish();
 
@@ -174,6 +174,14 @@ public final class TrademarkRulesetLoader {
             }
         }
         int examples = section.integer("information_examples", 0, 100);
+        int similarSearchMinLetters = section.optionalInteger("similar_search_min_letters", 0, 20, 0);
+        Set<String> misspelled = Set.of();
+        Section misspellings = section.optionalSection("misspelled_brands");
+        if (misspellings != null) {
+            String list = misspellings.text("list");
+            misspelled = OrdinaryWords.list(listName(misspellings, list), misspellings.text("sha256"));
+            misspellings.finish();
+        }
         Section notes = section.section("notes");
         Set<String> placeholders = Set.of("mark");
         OrdinaryWords.Notes texts = new OrdinaryWords.Notes(template(notes, "word", placeholders),
@@ -181,7 +189,8 @@ public final class TrademarkRulesetLoader {
                 template(notes, "phrase", placeholders), template(notes, "phrase_information", placeholders));
         notes.finish();
         section.finish();
-        return new OrdinaryWords(words, grammar, brands, english, maxShort, minMeaning, highFrom, Set.copyOf(prominent), examples, texts);
+        return new OrdinaryWords(words, grammar, brands, english, maxShort, minMeaning, highFrom, Set.copyOf(prominent), examples, texts, similarSearchMinLetters,
+                misspelled);
     }
 
     private static String listName(Section section, String name) {
@@ -226,7 +235,7 @@ public final class TrademarkRulesetLoader {
      * its groups are optional together (ADR-122). The list of characters and that of phrases have versions, and a ruleset may let the cues of a name stand in any text
      * of the listing or design and say what to write instead of an entry (ADR-129).
      */
-    private static FamousNameSettings parseFamousName(Section section, TextNormalizer normalizer) {
+    private static FamousNameSettings parseFamousName(Section section, TextNormalizer normalizer, boolean misspellings) {
         if (section == null) {
             return null;
         }
@@ -248,7 +257,7 @@ public final class TrademarkRulesetLoader {
         Section groups = section.section("groups");
         Map<FamousNames.Group, FamousNameSettings.Text> texts = new EnumMap<>(FamousNames.Group.class);
         for (FamousNames.Group group : FamousNames.Group.values()) {
-            if (phrases == null && FamousNames.Group.OF_PHRASES.contains(group)) {
+            if (phrases == null && FamousNames.Group.OF_PHRASES.contains(group) || !misspellings && group == FamousNames.Group.BRAND_MISSPELLED) {
                 continue;
             }
             Section entry = groups.section(group.name().toLowerCase(Locale.ROOT));

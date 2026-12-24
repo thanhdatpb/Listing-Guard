@@ -4,11 +4,14 @@ import com.thanhdatpb.listingguard.trademark.CanonicalInput;
 import com.thanhdatpb.listingguard.trademark.ListingClasses;
 import java.util.HashSet;
 import com.thanhdatpb.listingguard.trademark.catalog.TrademarkCatalog;
+import com.thanhdatpb.listingguard.trademark.config.OrdinaryWords;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
 import com.thanhdatpb.listingguard.trademark.normalize.NormalizedField;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
+import com.thanhdatpb.listingguard.trademark.normalize.Token;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Stream;
 import java.util.Set;
@@ -30,19 +33,22 @@ public final class ScanContext {
 
     private final ListingClasses listingClasses;
     private final Set<String> brandWords;
+    /** The words of the brand and of the shop name, each as it stands. */
+    private final List<List<String>> ownBrand;
     private final Set<String> watched;
     private final boolean printed;
     private final Memo<List<List<String>>> beside;
 
     private ScanContext(TrademarkRuleset ruleset, TrademarkCatalog catalog, List<NormalizedField> fields,
                         String productType, Set<Integer> productClasses, ListingClasses listingClasses,
-                        Set<String> brandWords, Set<String> watched, boolean printed, Supplier<List<List<String>>> beside) {
+                        Set<String> brandWords, List<List<String>> ownBrand, Set<String> watched, boolean printed, Supplier<List<List<String>>> beside) {
         this.ruleset = ruleset;
         this.catalog = catalog;
         this.fields = List.copyOf(fields);
         this.productType = productType;
         this.listingClasses = listingClasses;
         this.brandWords = Set.copyOf(brandWords);
+        this.ownBrand = List.copyOf(ownBrand);
         this.watched = Set.copyOf(watched);
         this.printed = printed;
         this.beside = new Memo<>(beside);
@@ -91,17 +97,20 @@ public final class ScanContext {
                                      ListingClasses listing, Set<String> watched, boolean printed, Collection<String> beside) {
         List<NormalizedField> fields = new ArrayList<>();
         Set<String> brandWords = new HashSet<>();
+        List<List<String>> ownBrand = new ArrayList<>();
         for (CanonicalInput.Field field : canonical.fields()) {
             if (isScanned(ruleset, field.name())) {
                 fields.add(new NormalizedField(field.name(), field.text(), normalizer.tokenize(field.text())));
             }
             if (ruleset.noise().declared() && (field.name().equals("brand") || field.name().equals("shop_name"))) {
-                brandWords.addAll(normalizer.tokenTexts(field.text()));
+                List<String> words = normalizer.tokenTexts(field.text());
+                brandWords.addAll(words);
+                ownBrand.add(words);
             }
         }
         boolean applies = ruleset.noise().declared() && productType == null;
         return new ScanContext(ruleset, catalog, fields, productType, productClasses, applies ? listing : null, brandWords,
-                watched, printed, () -> beside.stream().map(normalizer::tokenTexts).toList());
+                ownBrand, watched, printed, () -> beside.stream().map(normalizer::tokenTexts).toList());
     }
 
     /** The determined classes of a stored listing; null for a request with a product type or without classes. */
@@ -166,8 +175,24 @@ public final class ScanContext {
 
     /** The same bounded forms and fuzzy eligibility the rules themselves use. */
     public Stream<String> lookupForms(boolean fuzzyOnly) {
-        return CatalogHits.grams(this, fuzzyOnly).stream().map(CatalogHits.Gram::text)
-                .filter(form -> !fuzzyOnly || CatalogHits.fuzzyEligible(ruleset.matching(), form));
+        return CatalogHits.grams(this, fuzzyOnly).stream()
+                .filter(gram -> !fuzzyOnly || CatalogHits.fuzzyEligible(ruleset.matching(), gram.text()) && comparedFuzzily(gram))
+                .map(CatalogHits.Gram::text);
+    }
+
+    /**
+     * Whether a run of words goes to the similar search. A ruleset with {@code similar_search_min_letters} (ADR-131) sends only a run that holds a word of that
+     * many letters that is not ordinary, and none that stands in the listing's own brand or shop name; without the key every run goes.
+     */
+    boolean comparedFuzzily(CatalogHits.Gram gram) {
+        OrdinaryWords ordinary = ruleset.ordinaryWords();
+        int min = ordinary.similarSearchMinLetters();
+        if (min == 0) {
+            return true;
+        }
+        List<String> words = gram.field().tokens().subList(gram.from(), gram.to() + 1).stream().map(Token::text).toList();
+        return words.stream().anyMatch(word -> word.codePointCount(0, word.length()) >= min && !ordinary.isOrdinary(word))
+                && ownBrand.stream().noneMatch(brand -> Collections.indexOfSubList(brand, words) >= 0);
     }
 
     List<CatalogHits.Hit> exactHits() {
