@@ -1,6 +1,6 @@
-# Giảm nhiễu cảnh báo trademark (ADR-082 §1, ADR-088, ADR-114, ADR-115, ADR-122)
+# Giảm nhiễu cảnh báo trademark (ADR-082 §1, ADR-088, ADR-114, ADR-115, ADR-122, ADR-129)
 
-Mặc định **tắt**. Bật thì lượt quét dùng ruleset `trademark-risk-2026-12g` (12b, rồi 12c của ADR-088, 12e của ADR-114, 12f của ADR-115, 12g của ADR-122; mỗi bản chép bản trước và thêm luật): một phát hiện catalog trùng **chính xác một từ tiếng Anh thông thường**, của nhãn đăng ký
+Mặc định **tắt**. Bật thì lượt quét dùng ruleset `trademark-risk-2026-12h` (12b, rồi 12c của ADR-088, 12e của ADR-114, 12f của ADR-115, 12g của ADR-122, 12h của ADR-129; mỗi bản chép bản trước và thêm luật): một phát hiện catalog trùng **chính xác một từ tiếng Anh thông thường**, của nhãn đăng ký
 **ngoài Nice Class của listing**, xuống mức INFO trong kho listing. Đây là heuristic nội bộ, chưa được kiểm chứng (`source: unverified`), không phải kết luận pháp lý.
 
 ## Khi nào hạ xuống INFO
@@ -60,6 +60,18 @@ vì thế xuống LOW cũng được giữ ở mức INFO. INFO: thấy trong pa
 - Chỉ khớp nguyên cụm, đúng từng từ. Allowlist của project áp dụng.
 - **Quay về 12f** (không có danh sách này): `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12f.yaml`.
 - Số đo: [báo cáo 2026-12-23](eval/slogans-and-nicknames-2026-12-23.md).
+
+## Từ cho biết tên đó của ai, ở bất kỳ đâu trong listing (ADR-129, pack 12h)
+
+- Tên nhân vật hay tên đội mà cũng là từ thường (Belle, Giants) lên **Cần sửa ngay** khi tên tác phẩm, chủ sở hữu, giải đấu, môn thể thao hoặc tên đầy đủ của đội đứng ở **bất kỳ chỗ nào**
+  của cùng listing hay cùng thiết kế: title, bullet, mô tả, tag, "Chữ in trên thiết kế"; tên nằm trên thiết kế thì chữ đọc được trên ảnh cũng tính. Chính cái tên đó, viết lại lần nữa, không tính.
+- Tên thành phố chỉ tính cho biệt danh không phải từ thường: "Steelers" với "Pittsburgh" thì có, "Wild" với "Minnesota" thì không.
+- "Barça" (tiếng Tây Ban Nha `barca` là con thuyền) và "War Eagle" đứng một mình chỉ còn **Nên xem**, không chặn xuất. Có câu lạc bộ, trường hoặc môn thể thao đi kèm thì là **Cần sửa ngay**.
+- "Peter Parker" là **Cần sửa ngay**. "Onesie" vẫn là **Nên xem**, câu hướng dẫn nay nói viết "baby bodysuit" nếu chỉ muốn nói loại sản phẩm.
+- **Cần theo dõi:** biệt danh đội là từ rất thường (Wild, Heat, Liberty, Sun) lên "Cần sửa ngay" khi listing có tên môn thể thao của đội, ví dụ áo "Stay wild" có tag "hockey mom". Ghi lý do không
+  mở được cổng xuất; dùng allowlist của project, và bấm "Báo nhầm" để có số liệu.
+- **Quay về 12g:** `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12g.yaml` rồi khởi động lại api. Mỗi lần đổi, kho được rà lại một lượt.
+- Số đo: [báo cáo 2026-12-24](eval/name-cues-2026-12-24.md).
 
 ## Nice Class của listing
 

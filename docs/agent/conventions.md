@@ -16,7 +16,8 @@ contract tools and release workflow continue to discover exactly one active base
   rule (not marketplace policy) is `unverified`, its note says "Quy tắc chất lượng nội bộ ... không phải chính sách của sàn", and its default severity is WARNING.
 - **A ruleset version is immutable** (ADR-002). Never edit a published `rulesets/*.yaml`: copy it to a new
   file with a new `version` and change that one. Old files stay (a test pins `etsy-2026-10`'s hash). The trademark version the noise reduction serves is
-  `TrademarkNoiseProperties.RULESET`; `application.yml`, both Compose files, `deploy/env.prod.example` and `docs/trademark-noise-reduction.md` name it too and move with it (ADR-114). A list in the scanner's jar that a ruleset reads is named there with its SHA-256 (ADR-115): a changed list is a new file and a new version. The API
+  `TrademarkNoiseProperties.RULESET`; `application.yml`, both Compose files, `deploy/env.prod.example` and `docs/trademark-noise-reduction.md` name it too and move with it (ADR-114). A list in the scanner's jar that a ruleset reads is named there with its SHA-256 (ADR-115): a changed list is a new file and a new version. A text
+  that is not scanned but can change a stored scan goes into its fingerprint as the cues of the lists found in it (`TrademarkScanner.cuesIn`, ADR-129), never as text. The API
   fails at startup if a registered version has a different content hash. Every YAML key a rule needs must be
   read in that rule's `validate()` so mistakes fail at startup. A version is `<marketplace>-YYYY-MM`; a change inside a month
   that already has one adds a letter (`amazon-2026-12b`, `amazon-2026-12c`, the next is `d`). The loader does not parse the format.

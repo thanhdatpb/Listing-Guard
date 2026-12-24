@@ -8,6 +8,10 @@ Paths in code formatting are repository-relative. This page includes historical 
 - ADR-043 awaits maintainer approval of labelled examples and catalog policy. ADR-044 has a working experimental API and queue, with the final retention policy awaiting the maintainer.
 - Other Proposed ADRs with implemented work and an explicit approval convention include ADR-008–010, ADR-012–013, ADR-015–016, ADR-018, ADR-022–023, ADR-033–034, ADR-036–037 and ADR-040–041. Consult each ADR for scope and approval conditions. ADR-036 additionally requires the maintainer's measurement.
 
+## Cues from the whole listing (ADR-129, proposed)
+
+- `feature/name-cues`: ruleset `trademark-risk-2026-12h`, served by the noise reduction flag (off by default): the franchise, the owner, the league, the sport or the full name that says whose name a character's or a team's is counts in every text of the listing or design (`cues_from_all_texts`, `TrademarkScanner.cuesIn`; the cues of the typed text are part of the analysis version of the fields as `name_cues`). `characters.v2.json` has Peter Parker; in `slogans-and-nicknames.v2.json` "Barça" and "War Eagle" need a cue and "Onesie" says "baby bodysuit". No migration. Gate passed, but the labelled sets hold almost no such listing: watch the everyday team names (Wild, Heat, Liberty) after it is turned on. [Measurements](../eval/name-cues-2026-12-24.md).
+
 ## The design check on a server that reads no pictures (ADR-128, proposed)
 
 - `feature/design-check-without-sidecar`: `trademark-setup.sh designs on|off` turns the design check and the picture store on without the sidecar; `pictures off` stops only what needs it. A design waits at most ten minutes for a machine (`DesignStandings.late`), then a person is asked; without a sidecar in the settings nothing waits. A text that was typed and confirmed goes into an empty "Chữ in trên thiết kế" when the design is attached (`ListingEditor.fillDesignText`), and the listing says who confirmed it, read from `workspace_design_step`. No migration and no new flag. The scripts ran against stand-ins for `docker` and `curl`, never on a server.

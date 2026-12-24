@@ -59,7 +59,8 @@ who is only a designer has no project picker and no search; `/app` opens the des
    With the [noise reduction](trademark-noise-reduction.md) on, one ordinary English word that is also a registered mark is "Nên xem", with the
    reason, not "Cần sửa ngay" ([ADR-114](adr/ADR-114-long-marks-and-printed-text.md)). A phrase, a name on the watchlist and a well-known brand keep their level.
    With it on, names of the scanner's own lists are found too, with or without a catalog ([ADR-115](adr/ADR-115-well-known-names.md)), and so are slogans,
-   product names, fan names and catchphrases ([ADR-122](adr/ADR-122-slogans-and-nicknames.md)).
+   product names, fan names and catchphrases ([ADR-122](adr/ADR-122-slogans-and-nicknames.md)). A name that is also a word ("Belle", "Giants") is found when the typed text or the text on the
+   picture says whose it is ([ADR-129](adr/ADR-129-cues-from-the-whole-listing.md)).
 3. A picture that is not read yet, whose reading failed or was cut is never "Ổn", and the page says why: "Máy đang đọc chữ trên ảnh" while it waits, "Chưa bật
    đọc chữ trên ảnh" when nothing reads pictures, and "Chưa đọc hết chữ trên ảnh" after a reading that failed or was cut. "Đọc lại" asks the reading job to
    try again. After ten minutes without an answer a design is not "Đang kiểm" any more: it stands under "Cần trả lời" with "Xác nhận chữ trên ảnh", and a reading that

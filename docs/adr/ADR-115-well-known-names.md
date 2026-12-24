@@ -88,3 +88,6 @@ as a catalog mark, and the report of the most matched catalog marks leaves it ou
    decides.
 5. Aliases of the snapshot (Coke, Barca) are not read: many are abbreviations or first names. Recommendation: a short reviewed list of aliases in a later
    version; it would close three more known gaps. **Done in [ADR-122](ADR-122-slogans-and-nicknames.md)** (`trademark-risk-2026-12g`).
+
+**Changed by [ADR-129](ADR-129-cues-from-the-whole-listing.md)** (`trademark-risk-2026-12h`): the cue of a character or a team counts in every text of the listing or design, not only in the texts
+scanned together, and Peter Parker is on the list of characters.

@@ -12,6 +12,12 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Cues from the whole listing (ADR-129)
+
+- With the noise reduction on (off by default) the trademark check serves `trademark-risk-2026-12h`. The name of a character or a team that is also a word ("Belle", "Giants") is "Cần sửa ngay" when its franchise, owner, league, sport or full name stands anywhere in the listing or design: in the title, the bullets, the description, the tags, the typed text or, for a name on the design, on a picture. The name itself never counts. The typed text now counts for the fields as well, for slogans too.
+- "Barça" (also the Spanish word for a boat) and "War Eagle" alone are "Nên xem" and no longer hold back an export; with the club, the university or the sport they are "Cần sửa ngay". Peter Parker is "Cần sửa ngay". The advice for "Onesie" says "baby bodysuit".
+- `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12g.yaml` goes back. The workspace is audited again once. No migration, no change to `/api/v1`. [ADR-129](../adr/ADR-129-cues-from-the-whole-listing.md), [measurements](../eval/name-cues-2026-12-24.md)
+
 ## The design check on a server that reads no pictures (ADR-128)
 
 - `scripts/vps/trademark-setup.sh designs on|off` turns "Kiểm thiết kế" and the picture store on without the AI sidecar and without the rule of 12 GB of RAM. The designer types the text of the picture and confirms it. `check` reports the design check and says what staff must do by hand.

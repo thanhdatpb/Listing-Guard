@@ -93,3 +93,6 @@ held-out sets are.
    found. Recommendation: the same step for them in a later version, with its own measurement, because it changes levels that are in use.
 5. Four known gaps stay open: "Yellow Submarine" with The Beatles, "Ice Cold Coke", "Swoosh Life" and "Peter Parker" are "Nên xem" and their rows ask for "Cần sửa
    ngay". Recommendation: leave the first three to the reviewer; Peter Parker belongs to the next version of the list of characters.
+
+**Answered by [ADR-129](ADR-129-cues-from-the-whole-listing.md)** (`trademark-risk-2026-12h`): question 2, the advice for "Onesie" now says "baby bodysuit"; question 3 for the typed text, not for a
+picture; question 4 for characters and teams; question 5 for Peter Parker. "Barça" and "War Eagle", distinctive here, need a cue there.
