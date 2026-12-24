@@ -10,6 +10,15 @@
 
 Mở listing để xem nội dung, ảnh và kết quả kiểm tra. **Cần sửa ngay** là vấn đề cần xử lý trước; **Nên xem** cần người phụ trách đọc lại; **Ổn** là phần đã kiểm tra không thấy vấn đề; **Chưa kiểm** nghĩa là chưa có kết quả đủ dùng. Sửa trong trình biên tập, lưu và kiểm tra lại. Nếu listing cần người duyệt, dùng bước **Gửi duyệt** và chờ quyết định trước khi xuất.
 
+Khung **Còn n việc trước khi gửi duyệt** cạnh nội dung gom các vấn đề theo nguyên nhân, việc nặng nhất ở trên. Một nhãn nằm ở mười dòng là một việc:
+
+- **Thay ở mọi chỗ** và **Điền cho các dòng thiếu** cho xem trước từng ô, rồi đưa vào lưới. Chưa có gì được lưu cho tới khi bạn bấm lưu.
+- **Đến chỗ cần sửa** mở đúng ô.
+- **Giữ lại và ghi lý do** dành cho mục **Nên xem** bạn quyết định giữ. Lý do lưu cùng tên bạn, cho đúng nội dung đang lưu; sửa nội dung thì ghi lại.
+- **Nhờ designer gửi bản mới** dành cho chữ hoặc hình nằm trên thiết kế.
+
+Khi xong, bấm **Gửi duyệt** ở khung **Duyệt listing này** trên cùng trang, hoặc ở dòng của listing trong danh sách. Danh sách **Listing** nói vì sao từng listing cần xử lý và việc tiếp theo; chọn **Theo nguyên nhân** để sửa một nguyên nhân cho nhiều listing cùng lúc. Máy có thể bỏ sót logo, nhân vật và câu chữ, nên hãy tự xem lại chữ và ảnh.
+
 Kết quả kiểm tra của Listing Guard và phản hồi từ Amazon là hai nguồn riêng. Một listing không có lỗi trong Processing Report chưa có nghĩa là đã đăng bán.
 
 ## 3. Xuất và tải lên Seller Central
