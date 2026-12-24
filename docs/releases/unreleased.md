@@ -12,6 +12,14 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## A reason somebody wrote once stays (ADR-127)
+
+- "Giữ lại và ghi lý do" keeps counting after a new month of the trademark catalog, a new ruleset, a new watchlist entry and an edit elsewhere in the listing. It is asked for again when the words it is about change, when another mark is meant or when the level rises. The card says who wrote it and when.
+- It is offered for a "Nên xem" of the Amazon template, of a design like one that was taken down, and of something drawn on a picture once its questions are answered. "Cần sửa ngay" never takes a reason, and a reason lowers no level and opens no gate.
+- Repair: after a new version of the check, what a person had said about one finding could be shown on another finding at the same place.
+- In "Kiểm thiết kế" a reason is asked for again when the text typed for the design has other words near the same mark.
+- Additive migration V116 (`fingerprint` on `workspace_finding_verdict`, `about` on `workspace_listing_finding`, three more packs). Reasons from before are carried over where the stored check is still the one they were given on; the others are asked for once more. Listings with a picture like one that was taken down are checked once more after the update. `/api/v1` is unchanged, no new flag. [ADR-127](../adr/ADR-127-a-reason-belongs-to-what-it-is-about.md)
+
 ## One menu for administration (ADR-126)
 
 - An owner and an admin have the entry "Quản trị" in the row, with the pages of administration in groups: Tổng quan, Người và quyền, Project, Quy tắc, Hệ thống. The long list in the personal menu is gone, every old address keeps working, and who may open what is unchanged. A lead keeps "Cài đặt".
