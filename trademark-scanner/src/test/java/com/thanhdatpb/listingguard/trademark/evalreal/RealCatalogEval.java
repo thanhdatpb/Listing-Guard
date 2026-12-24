@@ -185,14 +185,14 @@ public final class RealCatalogEval {
         }
     }
 
-    private static void setStatementTimeout(Connection connection) throws SQLException {
+    static void setStatementTimeout(Connection connection) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("SELECT set_config('statement_timeout', ?, true)")) {
             statement.setString(1, Integer.toString(STATEMENT_TIMEOUT_MS));
             statement.execute();
         }
     }
 
-    private static void refuseWritableRole(Connection connection) throws SQLException {
+    static void refuseWritableRole(Connection connection) throws SQLException {
         try (Statement statement = connection.createStatement();
              ResultSet rs = statement.executeQuery("SELECT has_table_privilege(current_user, 'trademark_entry', "
                      + "'INSERT, UPDATE, DELETE, TRUNCATE')")) {
@@ -207,7 +207,7 @@ public final class RealCatalogEval {
     record CatalogVersion(long id, String name) {
     }
 
-    private static CatalogVersion catalogVersion(Connection connection, String requested) throws SQLException {
+    static CatalogVersion catalogVersion(Connection connection, String requested) throws SQLException {
         String version = requested.strip();
         if (version.isEmpty()) {
             throw new IllegalArgumentException("LG_EVAL_CATALOG_VERSION must name an exact catalog version");
@@ -339,7 +339,7 @@ public final class RealCatalogEval {
         return classes;
     }
 
-    private static List<JsonNode> readJsonl(String file) throws IOException {
+    static List<JsonNode> readJsonl(String file) throws IOException {
         try (InputStream in = RealCatalogEval.class.getResourceAsStream("/matching/" + file)) {
             if (in == null) {
                 throw new IllegalStateException("missing evaluation set on the classpath: " + file);
@@ -357,12 +357,12 @@ public final class RealCatalogEval {
         }
     }
 
-    private static String caseType(JsonNode listing) {
+    static String caseType(JsonNode listing) {
         String caseType = listing.path("case_type").asText("");
         return caseType.isBlank() ? "(blank)" : caseType;
     }
 
-    private static List<String> bullets(JsonNode listing) {
+    static List<String> bullets(JsonNode listing) {
         List<String> bullets = new ArrayList<>();
         listing.path("bullets").forEach(bullet -> bullets.add(bullet.asText()));
         return bullets;
@@ -431,7 +431,7 @@ public final class RealCatalogEval {
         return inferred == null ? "(unknown)" : inferred;
     }
 
-    private static String productType(String text) {
+    static String productType(String text) {
         if (text.matches(".*\\b(phone case|cell phone case|phonecase)\\b.*")) return "phone case";
         if (text.matches(".*\\bhoodie(s)?\\b.*")) return "hoodie";
         if (text.matches(".*\\b(t-?shirts?|tees?)\\b.*")) return "tshirt";
