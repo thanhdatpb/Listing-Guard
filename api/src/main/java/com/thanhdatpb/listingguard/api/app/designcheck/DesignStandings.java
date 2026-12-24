@@ -31,7 +31,7 @@ import org.springframework.stereotype.Component;
 @ConditionalOnExpression(AppNavEnabled.EXPRESSION + " && ${listing-guard.workspace.design-check.enabled:false}")
 class DesignStandings {
 
-    /** How long a picture may wait for the reading job before a person may vouch for its text: longer means that the server cannot read pictures now. */
+    /** How long a picture may wait for the machine before it is no longer "Đang kiểm" and a person may vouch for its text: longer means that nothing reads pictures now. */
     static final Duration READING_LATE = Duration.ofMinutes(10);
 
     /** What is kept about one version: the last reason of each subject, the last confirmation of its text, and the last time it was given and given back. */
@@ -118,7 +118,7 @@ class DesignStandings {
         Map<UUID, Standing> standings = new HashMap<>();
         for (Check check : checks) {
             PictureObjectsScreen.Summary picture = pictures.get(check.id());
-            standings.put(check.id(), tasks.standing(check, reading, kept.getOrDefault(check.id(), Kept.NONE).confirmed() != null,
+            standings.put(check.id(), tasks.standing(check, reading, late(check), kept.getOrDefault(check.id(), Kept.NONE).confirmed() != null,
                     picture == null ? null : picture.level(), picture == null || picture.finished(), picture != null && picture.pending(),
                     picture == null ? List.of() : picture.objects(), alike.get(check.id())));
         }
@@ -131,7 +131,11 @@ class DesignStandings {
      * although confirming checked the design anew.
      */
     boolean mayConfirm(Check check, Kept kept) {
-        return !check.readFull() && (kept.confirmed() != null || check.ocrStatus() != null || !readingOn()
-                || check.checkedAt().isBefore(clock.instant().minus(READING_LATE)));
+        return !check.readFull() && (kept.confirmed() != null || check.ocrStatus() != null || !readingOn() || late(check));
+    }
+
+    /** Whether the design was sent, or asked to be checked or read again, so long ago that what still waits for the machine waits for one that is not there. */
+    boolean late(Check check) {
+        return check.checkedAt().isBefore(clock.instant().minus(READING_LATE));
     }
 }

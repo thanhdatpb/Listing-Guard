@@ -164,7 +164,7 @@ class DesignTasks {
      * which parts are missing. {@code confirmed} is true when a person vouched for the text of a picture the machine did not read in full: the reading is then not
      * missing any more, and the level stays what it was.
      */
-    record Standing(Check check, DesignChecks.Level level, Todo todo, List<Missing> missing, boolean confirmed) {
+    record Standing(Check check, DesignChecks.Level level, Todo todo, List<Missing> missing, boolean confirmed, boolean awaited) {
 
         boolean working() {
             return missing.stream().anyMatch(Missing::working);
@@ -182,28 +182,32 @@ class DesignTasks {
 
     /**
      * @param reading   whether pictures are read at all
+     * @param late      whether the picture has waited so long that nothing seems to read or to look at it (ADR-128): what did not run is then missing, and no
+     *                  design stays at "Đang kiểm" because a server that should do it is gone
      * @param vouched   whether a person confirmed the text on the picture
      * @param picture   the level of what is drawn in the picture (ADR-112), null when objects are not looked for; the design has the worse of the levels
      * @param looked    whether the picture was looked at in full, and {@code looking} whether the machine still will
      * @param alike     what it came to against the designs that were taken down (ADR-119), null when there is nothing to say
      */
-    Standing standing(Check check, boolean reading, boolean vouched, DesignObjects.Level picture, boolean looked, boolean looking, List<SeenObject> objects,
-                      Likeness alike) {
+    Standing standing(Check check, boolean reading, boolean late, boolean vouched, DesignObjects.Level picture, boolean looked, boolean looking,
+                      List<SeenObject> objects, Likeness alike) {
         State state = alike == null ? null : alike.state();
         DesignObjects.Level likeness = state == null ? null : DesignObjects.Level.valueOf(TakedownScreen.level(state).name());
         DesignChecks.Level level = DesignChecks.Level.valueOf(DesignObjects.Level.valueOf(check.level().name()).worse(picture).worse(likeness).name());
         boolean confirmed = vouched && !check.readFull();
-        boolean waits = check.ocrStatus() == null && reading;
+        boolean unread = check.ocrStatus() == null && reading;
+        boolean waits = unread && !late;
+        boolean looks = looking && !late;
         List<Missing> missing = new ArrayList<>();
         add(missing, waits && !confirmed, Missing.READING);
-        add(missing, looking, Missing.LOOKING);
+        add(missing, looks, Missing.LOOKING);
         add(missing, state == State.WAITING, Missing.COMPARING);
         add(missing, !check.readFull() && !waits && !confirmed, Missing.READ);
-        add(missing, !looked && !looking, Missing.LOOKED);
+        add(missing, !looked && !looks, Missing.LOOKED);
         add(missing, state == State.FAILED, Missing.COMPARED);
         // of a check made before it was kept whether the trademark part ran, only the reading is known to be missing
         add(missing, check.readFull() ? !check.complete() : Boolean.FALSE.equals(check.trademarkRan()), Missing.TRADEMARK);
-        return new Standing(check, level, todo(check, objects, alike), List.copyOf(missing), confirmed);
+        return new Standing(check, level, todo(check, objects, alike), List.copyOf(missing), confirmed, unread && !confirmed || looking || state == State.WAITING);
     }
 
     private static void add(List<Missing> missing, boolean is, Missing part) {
