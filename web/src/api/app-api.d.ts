@@ -1908,6 +1908,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/settings/trademark-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["settingsTrademarkData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/settings/templates/{id}/file": {
         parameters: {
             query?: never;
@@ -2004,6 +2020,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/settings/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["settingsPeople"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/settings/nice-classes": {
         parameters: {
             query?: never;
@@ -2092,6 +2124,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["settingsAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-api/settings/admin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["settingsAdmin"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3313,6 +3361,7 @@ export interface components {
         SettingsChoice: {
             value: string;
             label: string;
+            hint: string | null;
         };
         SettingsDone: {
             status: string;
@@ -3352,6 +3401,7 @@ export interface components {
             label: string;
             href: string;
             current: boolean;
+            group: string | null;
         };
         AppResponseReviewSaid: {
             data: components["schemas"]["ReviewSaid"];
@@ -5255,6 +5305,7 @@ export interface components {
             item: components["schemas"]["Coded"];
             tabs: components["schemas"]["Link"][];
             counts: number[];
+            under: string[];
         };
         Link: {
             item: components["schemas"]["Coded"];
@@ -10361,6 +10412,26 @@ export interface operations {
             };
         };
     };
+    settingsTrademarkData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseSettingsPage"];
+                };
+            };
+        };
+    };
     settingsTemplateFile: {
         parameters: {
             query?: never;
@@ -10500,6 +10571,30 @@ export interface operations {
             };
         };
     };
+    settingsPeople: {
+        parameters: {
+            query?: {
+                show?: string;
+                person?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseSettingsPage"];
+                };
+            };
+        };
+    };
     settingsNiceClasses: {
         parameters: {
             query?: {
@@ -10617,6 +10712,26 @@ export interface operations {
             query?: {
                 project?: string;
             };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseSettingsPage"];
+                };
+            };
+        };
+    };
+    settingsAdmin: {
+        parameters: {
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;

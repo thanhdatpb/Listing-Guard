@@ -80,6 +80,12 @@ public class CatalogHealth {
                 progress);
     }
 
+    /** The declared day of the data that {@code view} says is served; null while none is. One statement, for a page that needs no more than that. */
+    public LocalDate sourceDate(TrademarkCatalogRuntime.OperationsView view) {
+        return view.servingId() == null ? null : jdbc.query("SELECT source_date FROM trademark_catalog_version WHERE id = ?",
+                (rs, n) -> rs.getObject("source_date", LocalDate.class), view.servingId()).stream().findFirst().orElse(null);
+    }
+
     private Import imported(long id) {
         return jdbc.query("""
                 SELECT source_date, imported_at, records_loaded, eligible_records,

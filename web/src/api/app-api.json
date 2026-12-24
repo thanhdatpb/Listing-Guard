@@ -4599,6 +4599,24 @@
         }
       }
     },
+    "/app-api/settings/trademark-data" : {
+      "get" : {
+        "tags" : [ "app-api-settings-controller" ],
+        "operationId" : "settingsTrademarkData",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseSettingsPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/settings/templates/{id}/file" : {
       "get" : {
         "tags" : [ "app-api-settings-controller" ],
@@ -4813,6 +4831,48 @@
         }
       }
     },
+    "/app-api/settings/people" : {
+      "get" : {
+        "tags" : [ "app-api-settings-controller" ],
+        "operationId" : "settingsPeople",
+        "parameters" : [ {
+          "name" : "show",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "person",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseSettingsPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/settings/nice-classes" : {
       "get" : {
         "tags" : [ "app-api-settings-controller" ],
@@ -4975,6 +5035,24 @@
             "type" : "string"
           }
         } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseSettingsPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/settings/admin" : {
+      "get" : {
+        "tags" : [ "app-api-settings-controller" ],
+        "operationId" : "settingsAdmin",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -7823,6 +7901,9 @@
           },
           "label" : {
             "type" : "string"
+          },
+          "hint" : {
+            "type" : [ "string", "null" ]
           }
         }
       },
@@ -7945,6 +8026,9 @@
           },
           "current" : {
             "type" : "boolean"
+          },
+          "group" : {
+            "type" : [ "string", "null" ]
           }
         }
       },
@@ -13461,6 +13545,12 @@
             "items" : {
               "type" : "integer",
               "format" : "int64"
+            }
+          },
+          "under" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
             }
           }
         }

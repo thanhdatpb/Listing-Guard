@@ -32,6 +32,11 @@ public enum ScreenId {
     /** "Kiểm thiết kế" (ADR-111): a screen of the React app, open while {@code listing-guard.workspace.design-check.enabled} is on. */
     DESIGN_CHECK("/app/design-check", "design-check", null, "app.nav.designcheck"),
 
+    /** The menu "Quản trị" of an OWNER and an ADMIN (ADR-126), screens of the React app: what waits and what is checked, everybody of the client, the trademark data. */
+    ADMIN_HOME("/app/admin", "admin-home", null, "admin.nav.home"),
+    PEOPLE("/app/admin/people", "admin-people", null, "admin.nav.people"),
+    TRADEMARK_DATA("/app/admin/trademark-data", "admin-trademark-data", null, "admin.nav.trademark"),
+
     PROJECTS("/console/projects", "projects", null, "nav.project.projects"),
     PROJECT_MEMBERS("/console/project-members", "project-members", null, "nav.project.members"),
     PROJECT_BRANDS("/console/project-brands", "project-brands", null, "nav.project.brands"),

@@ -44,6 +44,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
@@ -71,11 +72,11 @@ public class SettingsScreen {
     private final ObjectProvider<ReviewTransitions> review;
     private final ObjectProvider<DashboardReader> boards;
     private final ObjectProvider<SkuPatterns> skuPatterns;
-    private final SettingsCatalogOperations catalogOperations;
+    private final AdminMenu menu;
 
     SettingsScreen(ScreenAccess screens, ProjectAccess rules, ProjectService projects, ProjectStore store, WorkspaceAccounts accounts, ConsoleAccountRoles roles,
                    ConsoleMessages messages, Environment environment, ObjectProvider<ReviewTransitions> review, ObjectProvider<DashboardReader> boards,
-                   ObjectProvider<SkuPatterns> skuPatterns, SettingsCatalogOperations catalogOperations) {
+                   ObjectProvider<SkuPatterns> skuPatterns, AdminMenu menu) {
         this.screens = screens;
         this.rules = rules;
         this.projects = projects;
@@ -87,7 +88,7 @@ public class SettingsScreen {
         this.review = review;
         this.boards = boards;
         this.skuPatterns = skuPatterns;
-        this.catalogOperations = catalogOperations;
+        this.menu = menu;
     }
 
     // ------------------------------------------------------------------ the pages
@@ -100,8 +101,7 @@ public class SettingsScreen {
         Actor actor = viewer.actor();
         Map<UUID, ProjectStore.Summary> summaries = store.summaries(actor.clientId());
         List<List<Cell>> rows = new ArrayList<>();
-        List<Project> visibleProjects = rules.visibleProjects(actor);
-        for (Project project : visibleProjects) {
+        for (Project project : rules.visibleProjects(actor)) {
             ProjectStore.Summary summary = summaries.getOrDefault(project.id(), new ProjectStore.Summary(0, 0, 0));
             rows.add(List.of(Cell.link(project.name(), PROJECTS + "?id=" + project.id()), Cell.text(project.code()), status(project.enabled()),
                     Cell.number(String.valueOf(summary.accounts())), Cell.number(String.valueOf(summary.brands()), PROJECTS + "/brands?project=" + project.id()),
@@ -115,13 +115,9 @@ public class SettingsScreen {
                 List.of(Field.text("name", messages.get("project.name"), "", null, ProjectStore.NAME_MAX, true),
                         Field.text("code", messages.get("project.code"), "", messages.get("project.code.hint"), ProjectStore.CODE_MAX, false),
                         Field.text("description", messages.get("project.description"), "", null, ProjectStore.DESCRIPTION_MAX, false)));
-        List<Block> blocks = new ArrayList<>(List.of(Block.of("projects", messages.get("project.heading"), null).tables(List.of(table)),
-                Block.of("create", messages.get("project.create"), null).forms(List.of(create))));
-        if (actor.admin() || actor.role() == com.thanhdatpb.listingguard.api.console.ConsoleRole.OWNER) {
-            blocks.add(catalogOperations.block(actor.clientId(), visibleProjects.stream().map(Project::id).toList(), screens.open(viewer, ScreenId.AUDIT)));
-        }
         return Optional.of(new Page(messages.get("project.heading"), messages.get("project.intro"), tabs(viewer, ScreenId.PROJECTS), null, List.of(), List.of(),
-                blocks));
+                List.of(Block.of("projects", messages.get("project.heading"), null).tables(List.of(table)),
+                        Block.of("create", messages.get("project.create"), null).forms(List.of(create)))));
     }
 
     /** One project: its record, switching it off and its settings. Empty: the page is closed to this person or the project is not theirs to see. */
@@ -187,10 +183,9 @@ public class SettingsScreen {
         UUID id = scope.get().selected();
         List<Member> members = projects.members(actor, id);
         Map<UUID, String> emails = roles.emails(actor.clientId());
-        // DESIGNER (ADR-111) is offered only while "Kiểm thiết kế" is on: off, the role would give nothing at all
-        boolean designers = screens.designCheck() || members.stream().anyMatch(member -> member.role() == ProjectRole.DESIGNER);
-        List<Choice> roleChoices = List.of(ProjectRole.values()).stream().filter(role -> role != ProjectRole.DESIGNER || designers)
-                .map(role -> new Choice(role.name(), roleLabel(role))).toList();
+        List<Choice> explained = roleChoices(members.stream().anyMatch(member -> member.role() == ProjectRole.DESIGNER));
+        // beside a person who has a role already the names are enough
+        List<Choice> roleChoices = explained.stream().map(choice -> new Choice(choice.value(), choice.label())).toList();
         List<Item> items = new ArrayList<>();
         for (Member member : members) {
             List<Form> forms = new ArrayList<>();
@@ -213,7 +208,7 @@ public class SettingsScreen {
         Form add = new Form("member-add", "members/add", messages.get("project.members.add"), messages.get("project.members.add.submit"), null,
                 List.of(Field.hidden("project", id.toString()),
                         Field.text("email", messages.get("project.members.email"), "", messages.get("project.members.add.hint"), 254, true),
-                        Field.select("role", messages.get("project.members.role"), ProjectRole.SELLER.name(), messages.get("project.members.role.hint"), roleChoices)));
+                        Field.select("role", messages.get("project.members.role"), ProjectRole.SELLER.name(), null, explained)));
         List<Choice> givers = members.stream().map(m -> new Choice(m.accountId().toString(), m.email())).toList();
         List<Choice> receivers = members.stream().filter(Member::canOwnListings).map(m -> new Choice(m.accountId().toString(), m.email())).toList();
         List<Form> transfer = new ArrayList<>();
@@ -377,12 +372,17 @@ public class SettingsScreen {
                 default -> new Done("missing", null, null, null);
             };
         } catch (ProjectException e) {
-            return switch (e.code()) {
-                case "not-found" -> new Done("missing", null, null, null);
-                case "forbidden" -> new Done("forbidden", null, null, null);
-                default -> Done.refused(messages.get("project.error." + e.code()));
-            };
+            return refusal(e);
         }
+    }
+
+    /** What a refusal of the projects says to the person: 404 for what they may not see, 403 for what they may not do, else the sentence of its code. */
+    Done refusal(ProjectException refused) {
+        return switch (refused.code()) {
+            case "not-found" -> new Done("missing", null, null, null);
+            case "forbidden" -> new Done("forbidden", null, null, null);
+            default -> Done.refused(messages.get("project.error." + refused.code()));
+        };
     }
 
     // ------------------------------------------------------------------ small parts
@@ -412,8 +412,11 @@ public class SettingsScreen {
                 .map(project -> new Choice(project.id().toString(), project.enabled() ? project.name() : project.name() + " (" + messages.get("project.off") + ")")).toList();
     }
 
-    /** The pages of the settings this person may open, and the ones of the Console that are not built here yet. */
+    /** The pages of the settings this person may open: the menu "Quản trị" of an OWNER and an ADMIN (ADR-126), a plain list for a lead. */
     List<Tab> tabs(Viewer viewer, ScreenId current) {
+        if (ScreenAccess.administers(viewer)) {
+            return menu.tabs(viewer, current);
+        }
         List<Tab> tabs = new ArrayList<>();
         addTab(tabs, viewer, ScreenId.PROJECTS, PROJECTS, current);
         addTab(tabs, viewer, ScreenId.PROJECT_MEMBERS, PROJECTS + "/members", current);
@@ -450,11 +453,20 @@ public class SettingsScreen {
         return Cell.chip(enabled ? "success" : "warning", messages.get(enabled ? "project.on" : "project.off"));
     }
 
-    private String roleLabel(ProjectRole role) {
+    String roleLabel(ProjectRole role) {
         return messages.get("project.role." + role.name().toLowerCase(Locale.ROOT));
     }
 
-    private static ProjectRole role(Map<String, String> values) {
+    /**
+     * The roles a person can be given in a project, each with one line that says what it means. DESIGNER (ADR-111) is offered only while "Kiểm thiết kế" is on, or
+     * where somebody has it already: off, the role would give nothing at all.
+     */
+    List<Choice> roleChoices(boolean designers) {
+        return Stream.of(ProjectRole.values()).filter(role -> role != ProjectRole.DESIGNER || designers || screens.designCheck())
+                .map(role -> new Choice(role.name(), roleLabel(role), messages.get("project.role." + role.name().toLowerCase(Locale.ROOT) + ".hint"))).toList();
+    }
+
+    static ProjectRole role(Map<String, String> values) {
         return ProjectRole.parse(values.get("role")).orElseThrow(() -> new ProjectException("not-found"));
     }
 
@@ -467,7 +479,7 @@ public class SettingsScreen {
         return "true".equals(values.get(key)) || "on".equals(values.get(key));
     }
 
-    private static UUID requiredId(Map<String, String> values, String key) {
+    static UUID requiredId(Map<String, String> values, String key) {
         UUID id = uuid(values.get(key));
         if (id == null) {
             throw new ProjectException("not-found");

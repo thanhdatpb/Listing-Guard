@@ -128,6 +128,73 @@ class AppWebIntegrationTest extends AppApiTestBase {
         mvc.perform(get("/app-api/nav")).andExpect(status().isUnauthorized());
     }
 
+    /**
+     * The row has one link an entry, so a page that is reached from inside an entry (the import and the export from the list, the brands from the settings) has to be
+     * named with it: without that the shell answered "not found" for pages the server serves.
+     */
+    @Test
+    void aPageWithoutALinkInTheRowBelongsToAnEntry() throws Exception {
+        assertThat(under("lead", "LISTINGS")).containsExactly("/app/export");
+        assertThat(under("lead", "SETTINGS")).containsExactly("/app/projects");
+        assertThat(under("lead", "PROJECT_STATUS")).isEmpty();
+        // the import and the settings of an owner have links of their own in the administration
+        assertThat(under("owner", "PROJECT_STATUS")).contains("/app/listings", "/app/export").doesNotContain("/app/import", "/app/projects");
+        // a seller has an entry of their own for the export and may not import: no address stands in two entries, and none is named that is closed
+        assertThat(under("seller", "LISTINGS")).isEmpty();
+        assertThat(under("reviewer", "LISTINGS")).isEmpty();
+        assertThat(under("admin", "ADMIN")).contains("/app/listings", "/app/export").doesNotContain("/app/import", "/app/projects");
+    }
+
+    /** ADR-126: an owner and an admin have one entry with every page of the administration, under the words of its groups; nobody else has it, and no right moves. */
+    @Test
+    void anOwnerAndAnAdminHaveTheAdministrationInOneEntryOfTheRow() throws Exception {
+        for (String who : new String[] {"owner", "admin", "adminlead"}) {
+            var entry = entry(who, "ADMIN");
+            assertThat(entry).as(who).isNotNull();
+            assertThat(entry.path("item").path("label").asText()).isEqualTo("Administration");
+            java.util.List<String> pages = new java.util.ArrayList<>();
+            entry.path("tabs").forEach(tab -> pages.add(tab.path("href").asText()));
+            assertThat(pages).as(who).startsWith("/app/admin").contains("/app/admin/people", "/app/projects/members", "/app/projects", "/app/projects/brands",
+                    "/app/projects/accounts", "/app/projects/watchlist", "/app/admin/trademark-data", "/app/projects/keys").doesNotHaveDuplicates()
+                    .allMatch(page -> page.startsWith("/app/")).noneMatch(page -> page.contains("?"));
+            // the settings of an admin stand here and not a second time in an entry of their own
+            assertThat(entry(who, "SETTINGS")).as(who).isNull();
+            for (String page : pages) {
+                RequestContextHolder.resetRequestAttributes();
+                mvc.perform(get(page).with(signedIn(user(who)))).andExpect(status().isOk());
+            }
+        }
+        for (String who : new String[] {"lead", "seller", "reviewer", "outsider"}) {
+            assertThat(entry(who, "ADMIN")).as(who).isNull();
+        }
+        RequestContextHolder.resetRequestAttributes();
+        assertThat(body(mvc.perform(get("/app-api/nav").with(signedIn(user("admin")))).andReturn()).path("nav").path("home").asText())
+                .as("an admin with no work of their own in a project starts with what waits").isEqualTo("/app/admin");
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode entry(String who, String code) throws Exception {
+        RequestContextHolder.resetRequestAttributes();
+        for (var group : body(mvc.perform(get("/app-api/nav").with(signedIn(user(who)))).andExpect(status().isOk()).andReturn()).path("nav").path("groups")) {
+            if (group.path("item").path("code").asText().equals(code)) {
+                return group;
+            }
+        }
+        return null;
+    }
+
+    private java.util.List<String> under(String who, String entry) throws Exception {
+        RequestContextHolder.resetRequestAttributes();
+        var groups = body(mvc.perform(get("/app-api/nav").param("project", "all").with(signedIn(user(who)))).andExpect(status().isOk()).andReturn()).path("nav").path("groups");
+        for (var group : groups) {
+            if (group.path("item").path("code").asText().equals(entry)) {
+                java.util.List<String> found = new java.util.ArrayList<>();
+                group.path("under").forEach(address -> found.add(address.asText()));
+                return found;
+            }
+        }
+        throw new AssertionError(who + " has no entry " + entry + ": " + groups);
+    }
+
     @Test
     void writesRequireTheMaskedTokenInTheHeader() throws Exception {
         var session = new MockHttpSession();
@@ -190,6 +257,7 @@ class AppWebIntegrationTest extends AppApiTestBase {
                         "/app-api/review/{id}/changes", "/app-api/review/{id}/comments", "/app-api/review/{id}/comments/{comment}",
                         "/app-api/review/{id}/sentences", "/app-api/review/notices", "/app-api/review/notices/read",
                         "/app-api/review/notices/preference", "/app-api/overview", "/app-api/overview/report", "/app-api/overview/report/verdicts", "/app-api/overview/report.csv",
+                        "/app-api/settings/admin", "/app-api/settings/people", "/app-api/settings/trademark-data",
                         "/app-api/settings/projects", "/app-api/settings/projects/{id}", "/app-api/settings/members", "/app-api/settings/brands", "/app-api/settings/nice-classes", "/app-api/settings/sku-patterns", "/app-api/settings/rules", "/app-api/settings/accounts", "/app-api/settings/requirements", "/app-api/settings/templates/{id}/file", "/app-api/settings/audit", "/app-api/settings/watchlist", "/app-api/settings/watchlist/export.csv", "/app-api/settings/keys",
                         "/app-api/settings/{page}/{action}",
                         "/app-api/ads/accounts", "/app-api/ads/accounts/{account}/setup", "/app-api/ads/accounts/{account}/preview",

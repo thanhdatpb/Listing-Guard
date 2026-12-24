@@ -12,6 +12,15 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## One menu for administration (ADR-126)
+
+- An owner and an admin have the entry "Quản trị" in the row, with the pages of administration in groups: Tổng quan, Người và quyền, Project, Quy tắc, Hệ thống. The long list in the personal menu is gone, every old address keeps working, and who may open what is unchanged. A lead keeps "Cài đặt".
+- "Tổng quan" shows what waits (people without a project, trademark data of 45 days or more, an Amazon account without a template) and "Hệ thống đang kiểm được gì": every check with "Đang chạy", "Đang tắt" or "Có lỗi" and one sentence on what that means for staff.
+- "Mọi người" shows everybody of the company with their projects, roles and listings in charge, the filters "Chưa có project" and "Đang khóa", and a form to add a person to a project with one line on what the role means. Same rules and same log as "Thành viên project", which now says "Khóa truy cập" and "Đang khóa" where it said "Tạm dừng truy cập" and "Đã tạm dừng".
+- The status of the trademark data moved from "Tất cả project" to its own page "Dữ liệu trademark"; its link to the background audit led to an address that does not exist and works now.
+- Repair: pages without a link of their own in the row said "Không tìm thấy trang" since the one-line menu: the import, the export, the brands and the accounts of a lead, the listings and the projects of an owner, the listings of an admin in no project. They open again.
+- No migration, no new flag, `/api/v1` is unchanged. The internal app API gains `GET /app-api/settings/admin`, `/people`, `/trademark-data` and `POST /app-api/settings/people/add`. [ADR-126](../adr/ADR-126-administration-menu.md)
+
 ## What is left to do, by cause (ADR-125)
 
 - The page of a listing has a panel "Còn n việc trước khi gửi duyệt" on "Nội dung" and "Ảnh": one card for each cause in all rows and pictures of the set (the same mark, the same missing column), with the number of places, the level, the reason, the source and the date of the data, the worst first. Each card has one main step: replace a mark in every place, fill a missing column like the other rows, go to the place, keep a "Nên xem" with a reason, or ask the designer for a new version. Changes are shown before and after and only put into the grid; nothing is saved by itself. The summary by rule beside the grid is gone.

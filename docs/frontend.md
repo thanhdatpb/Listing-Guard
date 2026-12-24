@@ -285,6 +285,21 @@ of a normal answer. `GET /app-api/overview/report.csv` is the CSV of the verdict
 costs seventeen with the sign-in: two over the budget of a screen, because the summary is the API's and stays as it is; the test pins that figure.
 The owner's menu entry "Báo cáo" opens this page.
 
+### Quản trị
+
+[ADR-126](adr/ADR-126-administration-menu.md): the entry of an OWNER and an ADMIN. `AdminMenu` (Java) is the one list of its pages under their headings; the entry of the row, the search and the
+menu beside the pages are made from it, and it shows only what `ScreenAccess` opens. A new page of administration is a `ScreenId`, a line in `AdminMenu.PLACES` and an address in `SCREENS` of `App.tsx`.
+
+`screens/settings` draws its three pages like every page of the settings: `/app/admin` (`GET /app-api/settings/admin`: `AdminOverview` for what waits, `AdminChecks` for what is checked),
+`/app/admin/people` (`GET /app-api/settings/people?show=none|locked&page=&person=` and `POST …/people/add`: `AdminPeople`) and `/app/admin/trademark-data` (`GET /app-api/settings/trademark-data`:
+`SettingsCatalogOperations`).
+
+- A new check of the app needs its state in `AdminChecks.Running`, its row in `AdminChecks.of` and the sentences `admin.check.<code>.on|off|failing` in both bundles; `AdminChecksTest` reads them all.
+- The words `admin.*` are written by Java only, so they are not in `/app-api/messages?ns=app`.
+- `SettingsTab.group` is the heading of a page in the menu beside the pages, `SettingsChoice.hint` the line under a select while that option is chosen. `Table` takes `cards` (a row is a card on a
+  phone) and `under` (a caption that only repeats the heading above it is kept for the screen reader).
+- The shell opens a page only when an entry of the menu holds its address: with a link, or in `under` of the entry (`AppWebNav.under`) for a page that is reached from inside another one.
+
 ### Cài đặt · Dự án
 
 `/app/projects`, `/app/projects/members` and `/app/projects/brands` are the projects, the people of a project and its brands, read by `GET /app-api/settings/projects`,
@@ -311,7 +326,7 @@ filtered by level and paged by 50 (`level`, `page`), the form of one column (`co
 `attachment`, only for those who manage its account (403 for a seller who reads the account, 404 for one who may not see it). A block may now carry `links`
 (the upload of a template, the download, the pager), drawn under its forms. Everything of these two pages is ported.
 
-The background audit and the trademark watchlist are the next two pages, built by `SettingsAudit` and `SettingsWatchlist`; the menu's "Giám sát" entries and the tabs of
+The background audit and the trademark watchlist are the next two pages, built by `SettingsAudit` and `SettingsWatchlist`; the menu "Quản trị" and the tabs of
 "Cài đặt" lead to `/app/projects/audit` and `/app/projects/watchlist`. `GET /app-api/settings/audit?project=` shows the listings by state, the progress by seller
 account, the history of runs, the person's own switch for the alert e-mail and, for those who manage an account, the button that audits it again; a page that shows a
 run that works carries `refresh: 3` and the screen reads it again every three seconds until none does. `GET /app-api/settings/watchlist?project=&edit=&q=&class=&status=&page=`
@@ -324,7 +339,7 @@ file, read as strict UTF-8 in the browser (a file that is not says so). A field 
 too. Not ported: the "seen" mark of a listing's new risks (it belongs to the listing page, step 7), the lists of listings by state that the counts open (they stay the
 Console's until the list of `/app` has those filters, step 7) and the impact preview of a new mark on the work queue (step 7).
 
-The last page of "Cài đặt" is the API keys with the plan (`SettingsKeys`), at `/app/projects/keys`; the admin menu's "API keys" entry leads to it. `GET /app-api/settings/keys`
+The last page of "Cài đặt" is the API keys with the plan (`SettingsKeys`), at `/app/projects/keys`; "Khóa API" of the menu "Quản trị" leads to it. `GET /app-api/settings/keys`
 lists the active keys of the client by id, label, creation and last use (never by secret), each with a revoke form that asks first, the form that makes another (a label of at
 most 100 characters without control characters; the form is replaced by a sentence at the limit of active keys and for the demo workspace) and, where plans are on, the plan, the
 use of the month, the quota, what remains and when it resets. Who may open it is `ScreenAccess` for `API_KEYS`. A key is made through `ClientProvisioning`, so it is the key the

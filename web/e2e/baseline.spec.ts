@@ -18,9 +18,9 @@ const ROUTES = [
   '/app/check', '/app/check/keywords', '/app/check/history', '/app/check/reaudit',
   '/app/projects', '/app/projects/members', '/app/projects/brands', '/app/projects/nice-classes', '/app/projects/sku-patterns',
   '/app/projects/rules', '/app/projects/accounts', '/app/projects/requirements', '/app/projects/audit', '/app/projects/watchlist',
-  '/app/projects/keys',
+  '/app/projects/keys', '/app/admin', '/app/admin/people', '/app/admin/trademark-data',
 ];
-const TIMED = ['/app/listings', '/app/review', '/app/overview', '/app/trademark', '/app/check', '/app/export', '/app/projects', '/app/projects/keys'];
+const TIMED = ['/app/listings', '/app/review', '/app/overview', '/app/trademark', '/app/check', '/app/export', '/app/projects', '/app/projects/keys', '/app/admin', '/app/admin/people'];
 const REPEATS = 5;
 const SQL_BUDGET = 15;
 // the report of the company reads a week of each pack, the top lists, the verdicts and the re-audits in one request; its budget is its own
@@ -147,7 +147,7 @@ for (const { role, email } of ROLES) {
 
 test('role navigation and project isolation on the synthetic fixture', async ({ browser, baseURL }) => {
   const roles = [
-    { ...ROLES[2], home: '/app/overview', heading: 'Tổng quan', menu: ['/app/overview', '/app/trademark', '/app/overview/report'],
+    { ...ROLES[2], home: '/app/overview', heading: 'Tổng quan', menu: ['/app/overview', '/app/trademark', '/app/overview/report', '/app/admin'],
       projects: ['PERFA', 'PERFB', 'PERFD', 'PERFG'], denied: undefined },
     { ...ROLES[0], home: '/app/listings', heading: 'Listing', menu: ['/app/listings', '/app/trademark', '/app/check/keywords', '/app/export'],
       projects: ['PERFA', 'PERFB'], denied: 'PERFG' },

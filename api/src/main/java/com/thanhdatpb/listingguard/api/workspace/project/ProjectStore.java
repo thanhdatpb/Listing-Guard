@@ -211,6 +211,25 @@ public class ProjectStore {
                         rs.getObject("created_at", OffsetDateTime.class).toInstant(), rs.getBoolean("enabled"), ConsoleRole.valueOf(rs.getString("console_role"))), clientId, projectId);
     }
 
+    /** An account of the client with one of its memberships, locked or not; {@code projectId} and {@code role} are null for an account that has none. */
+    public record Placed(UUID accountId, String email, String displayName, ConsoleRole consoleRole, UUID projectId, ProjectRole role, boolean enabled) {
+    }
+
+    /** Every account of the client with every project it is in, by e-mail (ADR-126): one row for each membership, one row for an account without any. */
+    public List<Placed> people(UUID clientId) {
+        return jdbc.query("SELECT a.id, a.email, a.display_name, a.role AS console_role, m.project_id, m.role AS member_role, coalesce(m.enabled, FALSE) AS enabled "
+                + "FROM account a LEFT JOIN workspace_project_member m ON m.account_id = a.id AND m.client_id = a.client_id WHERE a.client_id = ? "
+                + "ORDER BY lower(a.email), a.id", (rs, n) -> new Placed(rs.getObject("id", UUID.class), rs.getString("email"), rs.getString("display_name"),
+                ConsoleRole.valueOf(rs.getString("console_role")), rs.getObject("project_id", UUID.class),
+                rs.getString("member_role") == null ? null : ProjectRole.valueOf(rs.getString("member_role")), rs.getBoolean("enabled")), clientId);
+    }
+
+    /** How many accounts of the client are in no project and so see nothing: not an OWNER or an ADMIN, who see every project without being in one. */
+    public int withoutProject(UUID clientId) {
+        return jdbc.queryForObject("SELECT count(*) FROM account a WHERE a.client_id = ? AND a.role NOT IN ('OWNER', 'ADMIN') "
+                + "AND NOT EXISTS (SELECT 1 FROM workspace_project_member m WHERE m.account_id = a.id AND m.client_id = a.client_id)", Integer.class, clientId);
+    }
+
     /** The leads of every project of the client, by project; a project without one is absent. */
     public Map<UUID, java.util.Set<UUID>> leadsByProject(UUID clientId) {
         Map<UUID, java.util.Set<UUID>> leads = new HashMap<>();

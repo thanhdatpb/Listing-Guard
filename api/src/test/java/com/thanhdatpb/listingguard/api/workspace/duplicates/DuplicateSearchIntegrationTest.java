@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.thanhdatpb.listingguard.api.ai.SidecarEmbeddingProvider;
+import com.thanhdatpb.listingguard.api.app.duplicates.DuplicatesScreen;
 import com.thanhdatpb.listingguard.api.workspace.duplicates.DuplicateFinder.Basis;
 import com.thanhdatpb.listingguard.api.workspace.duplicates.DuplicateFinder.Match;
 import com.thanhdatpb.listingguard.api.workspace.duplicates.DuplicateFinder.Result;
@@ -52,6 +53,8 @@ class DuplicateSearchIntegrationTest extends DuplicateTestBase {
     @Autowired
     DuplicateFinder finder;
     @Autowired
+    DuplicatesScreen screen;
+    @Autowired
     DuplicateProperties properties;
     @Autowired
     @Qualifier("sidecarEmbeddingProvider")
@@ -96,6 +99,7 @@ class DuplicateSearchIntegrationTest extends DuplicateTestBase {
         Result seller = finder.find(w.actor(w.seller), x).orElseThrow();
         assertThat(ids(seller)).containsExactly(y);
         assertThat(seller.state()).isEqualTo(State.COMPARED);
+        assertThat(screen.comparesContents()).isTrue();
         assertThat(seller.similarElsewhere()).as("a listing of another project is as close").isTrue();
         assertThat(seller.indexed()).as("the progress counts what the person sees, not the other project").isEqualTo(3).isEqualTo(seller.total());
 

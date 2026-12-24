@@ -2,8 +2,11 @@ package com.thanhdatpb.listingguard.api.app.api;
 
 import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
 import com.thanhdatpb.listingguard.api.app.Viewer;
+import com.thanhdatpb.listingguard.api.app.settings.AdminOverview;
+import com.thanhdatpb.listingguard.api.app.settings.AdminPeople;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsAccounts;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsAudit;
+import com.thanhdatpb.listingguard.api.app.settings.SettingsCatalogOperations;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsHints;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsRules;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsScreen;
@@ -33,7 +36,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code /app-api/settings}: the projects, the people of a project and its brands (ADR-066) of "Cài đặt". A page the person may not open, and a project they may not
+ * {@code /app-api/settings}: the projects, the people of a project and its brands (ADR-066) of "Cài đặt", and the pages of the menu "Quản trị" that work on the
+ * whole company (ADR-126). A page the person may not open, and a project they may not
  * see, is a 404; a thing they may not do is a 403; a thing the rules refuse is a normal answer that says why.
  */
 @RestController
@@ -55,11 +59,18 @@ class AppApiSettingsController {
     private final ObjectProvider<SettingsWatchlist> watchlistScreens;
     private final ObjectProvider<SettingsKeys> keyScreens;
     private final ObjectProvider<SettingsHints> hintScreens;
+    private final ObjectProvider<AdminOverview> overviewScreens;
+    private final ObjectProvider<AdminPeople> peopleScreens;
+    private final ObjectProvider<SettingsCatalogOperations> catalogScreens;
 
     AppApiSettingsController(AppApiSupport support, ObjectProvider<SettingsScreen> screens, ObjectProvider<SettingsRules> ruleScreens,
                              ObjectProvider<SettingsAccounts> accountScreens, ObjectProvider<SettingsAudit> auditScreens,
                              ObjectProvider<SettingsWatchlist> watchlistScreens, ObjectProvider<SettingsKeys> keyScreens,
-                             ObjectProvider<SettingsHints> hintScreens) {
+                             ObjectProvider<SettingsHints> hintScreens, ObjectProvider<AdminOverview> overviewScreens, ObjectProvider<AdminPeople> peopleScreens,
+                             ObjectProvider<SettingsCatalogOperations> catalogScreens) {
+        this.overviewScreens = overviewScreens;
+        this.peopleScreens = peopleScreens;
+        this.catalogScreens = catalogScreens;
         this.hintScreens = hintScreens;
         this.support = support;
         this.screens = screens;
@@ -124,6 +135,46 @@ class AppApiSettingsController {
             throw support.missing();
         }
         return rules;
+    }
+
+    private AdminPeople people() {
+        AdminPeople people = peopleScreens.getIfAvailable();
+        if (people == null) {
+            throw support.missing();
+        }
+        return people;
+    }
+
+    /** What waits for an OWNER or an ADMIN and what the system checks now (ADR-126). */
+    @GetMapping(path = "/admin", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<SettingsViews.Page>> settingsAdmin(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request) {
+        AdminOverview overview = overviewScreens.getIfAvailable();
+        if (overview == null) {
+            throw support.missing();
+        }
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(overview.page(viewer).orElseThrow(support::missing), request);
+    }
+
+    /** Everybody of the client with their projects (ADR-126). */
+    @GetMapping(path = "/people", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<SettingsViews.Page>> settingsPeople(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                   @RequestParam(required = false) String show, @RequestParam(required = false) String person,
+                                                                   @RequestParam(required = false, defaultValue = "0") int page) {
+        AdminPeople people = people();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(people.page(viewer, show, person, page).orElseThrow(support::missing), request);
+    }
+
+    /** The trademark data in use and the recheck of the listings with it (ADR-126), which stood under the projects before. */
+    @GetMapping(path = "/trademark-data", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<SettingsViews.Page>> settingsTrademarkData(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request) {
+        SettingsCatalogOperations catalog = catalogScreens.getIfAvailable();
+        if (catalog == null) {
+            throw support.missing();
+        }
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(catalog.page(viewer).orElseThrow(support::missing), request);
     }
 
     private SettingsScreen screen() {
@@ -289,6 +340,7 @@ class AppApiSettingsController {
                 : SettingsAudit.handles(page) ? audit().act(viewer, action, values)
                 : SettingsWatchlist.handles(page) ? watchlist().act(viewer, action, values)
                 : SettingsHints.handles(page) ? hints().act(viewer, action, values)
+                : AdminPeople.handles(page) ? people().act(viewer, action, values)
                 : SettingsKeys.handles(page) ? keys().act(viewer, action, values) : screen.act(viewer, page, action, values);
         if ("missing".equals(done.status())) {
             throw support.missing();

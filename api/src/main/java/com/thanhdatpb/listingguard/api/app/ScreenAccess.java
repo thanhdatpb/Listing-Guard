@@ -96,6 +96,7 @@ public class ScreenAccess {
             case REVIEW_QUEUE -> when(listingReview() && !review.getObject().reviewable(viewer.actor(), null).isEmpty());
             case REVIEW_NOTICES -> when(listingReview() && review.getObject().anyRequired(viewer.actor()));
             case PROJECT_STATUS -> when(dashboards() && viewer.has(ProjectRole.LEAD));
+            case ADMIN_HOME, PEOPLE, TRADEMARK_DATA -> allowed(administers(viewer));
             case PROJECTS -> allowed(ProjectService.mayCreate(viewer.actor()));
             case PROJECT_MEMBERS -> allowed(manages(viewer, Operation.MANAGE_MEMBERS));
             case PROJECT_BRANDS -> allowed(manages(viewer, Operation.MANAGE_BRANDS));
@@ -128,6 +129,11 @@ public class ScreenAccess {
     /** Whether "Kiểm thiết kế" exists (ADR-111): its switch is on, so its service is there. */
     public boolean designCheck() {
         return designChecks.getIfAvailable() != null;
+    }
+
+    /** Whether the viewer has the menu "Quản trị" (ADR-126): an OWNER and an ADMIN, who see every project of the client. */
+    public static boolean administers(Viewer viewer) {
+        return viewer.owner() || viewer.admin();
     }
 
     /** Whether the viewer works on designs somewhere, and so sends them: a seller only gets them (ADR-124). */

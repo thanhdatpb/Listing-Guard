@@ -89,6 +89,11 @@ public class DuplicateFinder {
         this.index = index;
     }
 
+    /** Whether contents are compared too, and not titles only. */
+    public boolean comparesContents() {
+        return index != null;
+    }
+
     /** Empty when the person may not see the listing (the caller answers 404, as for any listing of another project). */
     public Optional<Result> find(Actor actor, UUID listingId) {
         Optional<Listing> found = access.listing(actor, listingId);

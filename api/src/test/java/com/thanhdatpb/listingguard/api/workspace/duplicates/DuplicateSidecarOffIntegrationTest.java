@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.thanhdatpb.listingguard.api.app.duplicates.DuplicatesScreen;
 import com.thanhdatpb.listingguard.api.workspace.duplicates.DuplicateFinder.Basis;
 import com.thanhdatpb.listingguard.api.workspace.duplicates.DuplicateFinder.Result;
 import com.thanhdatpb.listingguard.api.workspace.duplicates.DuplicateFinder.State;
@@ -35,12 +36,16 @@ class DuplicateSidecarOffIntegrationTest extends DuplicateTestBase {
     @Autowired
     ObjectProvider<DuplicateWorker> worker;
     @Autowired
+    DuplicatesScreen screen;
+    @Autowired
     MockMvc mvc;
 
     @Test
     void thereIsNoJobAndNoVectorAndTheNearCopiesOfATitleAreStillFound() throws Exception {
         assertThat(index.getIfAvailable()).isNull();
         assertThat(worker.getIfAvailable()).isNull();
+        assertThat(screen.available()).isTrue();
+        assertThat(screen.comparesContents()).isFalse();
         World w = world();
         UUID x = w.listing(w.alphaShop, "X", "Funny cat mug for coffee lovers");
         UUID y = w.listing(w.alphaShop, "Y", "Funny cat mug for coffee lovers!");

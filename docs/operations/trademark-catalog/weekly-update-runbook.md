@@ -1,6 +1,6 @@
 # Cập nhật catalog hằng tuần
 
-Thực hiện tại thư mục repo trên VPS với người vận hành được cấp quyền. Kiểm tra ảnh API và job đang cùng version, dung lượng đĩa và đợt nguồn được phê duyệt. Đặt các tệp daily đã xác minh trong `catalogs/raw/uspto-inbox/daily/`. Dùng [hướng dẫn nguồn ngoại tuyến](../../deploy-oracle.md#8-keep-a-uspto-trademark-catalog-up-to-date-uspto-sync) cho lần nạp backfile đầu tiên. Ghi nhận bản đang phục vụ trong Cài đặt trước khi bắt đầu.
+Thực hiện tại thư mục repo trên VPS với người vận hành được cấp quyền. Kiểm tra ảnh API và job đang cùng version, dung lượng đĩa và đợt nguồn được phê duyệt. Đặt các tệp daily đã xác minh trong `catalogs/raw/uspto-inbox/daily/`. Dùng [hướng dẫn nguồn ngoại tuyến](../../deploy-oracle.md#8-keep-a-uspto-trademark-catalog-up-to-date-uspto-sync) cho lần nạp backfile đầu tiên. Ghi nhận bản đang phục vụ ở **Quản trị → Dữ liệu trademark** trước khi bắt đầu.
 
 ```bash
 ./deploy/oracle/uspto-sync.sh --input-dir=uspto-inbox/daily --dry-run

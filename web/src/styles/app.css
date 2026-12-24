@@ -71,8 +71,6 @@ summary::-webkit-details-marker { display: none; }
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
 }
-.personal-menu { margin: 0; padding: var(--space-2) 0; list-style: none; border-block: 1px solid var(--border); max-height: 50vh; overflow: auto; }
-.personal-menu a { display: block; padding: 6px 0; }
 .personal > summary { display: grid; place-items: center; min-width: 36px; min-height: 36px; border-radius: 50%; background: var(--brand-subtle); color: var(--brand-text); font-weight: 600; }
 .personal-panel { inset-inline-end: 0; top: calc(100% + 8px); display: grid; gap: 8px; padding: 12px; width: min(230px, 75vw); overflow-wrap: anywhere; }
 .personal-panel select { display: block; margin-top: 4px; width: 100%; }

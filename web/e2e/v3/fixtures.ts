@@ -21,6 +21,18 @@ export const trademarkProjects = [
   { id: 'b0000000-0000-4000-8000-000000000003', name: 'Project Gamma', code: 'GAMMA', enabled: true, role: coded('REVIEWER', 'Người duyệt') },
 ];
 
+/** The pages of the administration in the order of the server (ADR-126): their heading, code, address and the keys of their words. */
+export const adminPages: [string | null, string, string, string][] = [
+  [null, 'ADMIN_HOME', '/app/admin', 'admin.nav.home'],
+  ['admin.group.people', 'PEOPLE', '/app/admin/people', 'admin.nav.people'], ['admin.group.people', 'PROJECT_MEMBERS', '/app/projects/members', 'nav.project.members'],
+  ['admin.group.project', 'PROJECTS', '/app/projects', 'admin.nav.projects'], ['admin.group.project', 'PROJECT_BRANDS', '/app/projects/brands', 'nav.project.brands'],
+  ['admin.group.project', 'ACCOUNTS', '/app/projects/accounts', 'nav.ws.accounts'], ['admin.group.project', 'IMPORT', '/app/import', 'app.nav.import'],
+  ['admin.group.rules', 'RULE_PROFILE', '/app/projects/rules', 'admin.nav.rules'], ['admin.group.rules', 'WATCHLIST', '/app/projects/watchlist', 'nav.watchlist'],
+  ['admin.group.rules', 'ERROR_HINTS', '/app/projects/hints', 'app.nav.hints'], ['admin.group.rules', 'QUICK_CHECK', '/app/check', 'nav.ws.quick'],
+  ['admin.group.system', 'TRADEMARK_DATA', '/app/admin/trademark-data', 'admin.nav.trademark'], ['admin.group.system', 'AUDIT', '/app/projects/audit', 'workspace.nav.audit'],
+  ['admin.group.system', 'API_KEYS', '/app/projects/keys', 'nav.keys'],
+];
+
 export function frame(role: Role, locale: 'vi' | 'en' = 'vi') {
   const english = locale === 'en';
   if (role === 'trademark-reviewer') {
@@ -45,9 +57,11 @@ export function frame(role: Role, locale: 'vi' | 'en' = 'vi') {
   const groups = role === 'seller'
     ? [link('LISTINGS', listings, '/app/listings', [4]), link('TRADEMARK', 'Trademark', '/app/trademark', [3]),
       link('PHRASES', english ? 'Keyword check' : 'Kiểm từ khóa', '/app/check/keywords'), link('EXPORT', english ? 'Export' : 'Xuất file', '/app/export')]
+    : role === 'owner' ? [{ ...link('PROJECT_STATUS', english ? 'Overview' : 'Tổng quan', '/app/overview'), under: ['/app/listings', '/app/export'] },
+      link('TRADEMARK', 'Trademark', '/app/trademark', [5]), link('REPORT', english ? 'Reports' : 'Báo cáo', '/app/overview/report'),
+      { ...link('ADMIN', english ? 'Administration' : 'Quản trị', '/app/admin'), tabs: adminPages.map(([, code, href]) => ({ item: coded(code, code), href })) }]
     : [link('PROJECT_STATUS', english ? 'Overview' : 'Tổng quan', '/app/overview'), link('REVIEW', english ? 'Review' : 'Duyệt', '/app/review', [5]), link('LISTINGS', listings, '/app/listings'),
-      link('TRADEMARK', 'Trademark', '/app/trademark', [5]), link('SETTINGS', english ? 'Settings' : 'Cài đặt',
-        role === 'owner' ? '/app/projects' : '/app/projects/accounts')];
+      link('TRADEMARK', 'Trademark', '/app/trademark', [5]), link('SETTINGS', english ? 'Settings' : 'Cài đặt', '/app/projects/accounts')];
   return {
     csrfToken: 'synthetic',
     nav: {
@@ -253,7 +267,8 @@ export const settingsAccounts = {
   ],
 };
 
-export function settingsProjects(locale: 'vi' | 'en') {
+/** The trademark data in use, as the server builds it. */
+export function trademarkData(locale: 'vi' | 'en') {
   const en = locale === 'en';
   const title = en ? 'Trademark catalog operations' : 'Vận hành catalog nhãn hiệu';
   const operations = [
@@ -276,12 +291,11 @@ export function settingsProjects(locale: 'vi' | 'en') {
     [en ? 'Accounts with latest job failed or with row failures' : 'Tài khoản có job mới nhất lỗi hoặc có dòng lỗi', '0'],
   ];
   return {
-    ...settingsAccounts,
-    title: 'Project',
-    intro: en ? 'Manage projects and inspect the catalog.' : 'Quản lý project và kiểm tra catalog.',
-    tabs: settingsAccounts.tabs.map(tab => ({ ...tab, current: tab.href === '/app/projects' })),
+    title: en ? 'Trademark data' : 'Dữ liệu trademark',
+    intro: en ? 'The trademark data in use, and the recheck of listings after each update.' : 'Bản dữ liệu nhãn hiệu đang dùng và việc kiểm lại listing sau mỗi lần cập nhật.',
+    tabs: [], project: null, refresh: 0, projects: [], links: [],
     blocks: [{ ...block('catalog-operations', title),
-      links: [{ label: en ? 'Open audit history' : 'Mở lịch sử audit', href: '/projects/audit', current: false }],
+      links: [{ label: en ? 'Open audit history' : 'Mở lịch sử audit', href: '/app/projects/audit', current: false }],
       tables: [{ id: 'catalog-operations', caption: en ? 'Catalog and re-audit status' : 'Trạng thái catalog và rà lại',
         columns: [{ label: en ? 'Metric' : 'Chỉ số', number: false }, { label: en ? 'Value' : 'Giá trị', number: false }],
         rows: operations.map(row => row.map(text => cell(text))) }] }],
