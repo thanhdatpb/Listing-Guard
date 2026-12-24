@@ -8,6 +8,10 @@ Paths in code formatting are repository-relative. This page includes historical 
 - ADR-043 awaits maintainer approval of labelled examples and catalog policy. ADR-044 has a working experimental API and queue, with the final retention policy awaiting the maintainer.
 - Other Proposed ADRs with implemented work and an explicit approval convention include ADR-008–010, ADR-012–013, ADR-015–016, ADR-018, ADR-022–023, ADR-033–034, ADR-036–037 and ADR-040–041. Consult each ADR for scope and approval conditions. ADR-036 additionally requires the maintainer's measurement.
 
+## The server shows how well the check does (ADR-132, proposed)
+
+- `feature/check-quality`: the block "Chất lượng kiểm" on "Quản trị · Tổng quan" and the page `/app/projects/quality` (OWNER, ADMIN, and a lead for their projects): the share of the audited listings at each level with a warning over half "Cần sửa ngay", the median and 95th percentile time of the last run (`check_millis`, V117), the share of "Báo nhầm", the ten causes that hold back the most listings, one cause with "Cho phép trong dự án" (the existing allowlist, ADR-067) and the written reasons (ADR-127 open question 5). `trademark-setup.sh check` prints the same totals and warns at the same limit. No level changes, no `/api/v1` change. Synthetic data only.
+
 ## Ordinary words of the catalog (ADR-130, proposed)
 
 - `feature/real-catalog-levels`: ruleset `trademark-risk-2026-12i`, **not served yet**: with the real catalog one ordinary word is information, a famous word "Nên xem", a phrase of ordinary words "Nên xem" or "Cần sửa ngay" only where it reads as a brand (`ordinary_words`, `RiskAdjustments`); ten information findings and their total per listing (`InformationFindings`); the reason in VI and EN (`TrademarkSentences`). `scripts/measure-trademark.sh` measures the served ruleset on the labelled sets against a real catalog. The gate fails on this change alone (30 of 301 clean rows "Cần sửa ngay" and 269 "Nên xem", most through the similar search); the next branch meets it. No migration.
