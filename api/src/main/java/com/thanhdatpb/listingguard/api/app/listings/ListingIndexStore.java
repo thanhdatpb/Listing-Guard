@@ -8,8 +8,10 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -184,6 +186,21 @@ public class ListingIndexStore {
                 (org.springframework.jdbc.core.RowCallbackHandler) rs -> found.put(ListingStatus.valueOf(rs.getString("status")),
                         new long[] {rs.getLong("n"), rs.getLong("attention")}), args.toArray());
         return new Counts(found);
+    }
+
+    /** Which of {@code among} the scope and the statuses of a tab keep: the sets the list by cause counts (ADR-125). */
+    public Set<UUID> kept(Scope scope, Collection<ListingStatus> statuses, Collection<UUID> among) {
+        if (among.isEmpty()) {
+            return Set.of();
+        }
+        List<Object> args = new ArrayList<>();
+        String where = where(scope, args) + " AND l.id = ANY (?)";
+        args.add(array(among));
+        if (!statuses.isEmpty()) {
+            where += " AND l.status = ANY (?)";
+            args.add(statuses.stream().map(ListingStatus::name).toArray(String[]::new));
+        }
+        return new HashSet<>(jdbc.queryForList("SELECT l.id" + FROM + where, UUID.class, args.toArray()));
     }
 
     /**

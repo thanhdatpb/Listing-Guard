@@ -31,7 +31,8 @@ import org.springframework.web.context.request.RequestContextHolder;
 
 /**
  * The list of listings (ADR-085) on a client with two seller accounts in one project and a third in another: what each role is shown, the tabs and their counts,
- * the filters a person keeps, the text for a Sheet, the two bulk actions and the cost of a page of 200 rows. Every name is invented.
+ * the filters a person keeps, the text for a Sheet, the two bulk actions, the same list by cause (ADR-125) and the cost of a page of 200 rows. Every name is
+ * invented.
  */
 @Import({com.thanhdatpb.listingguard.api.TestcontainersConfig.class, CountingDataSourceConfig.class})
 @TestPropertySource(properties = {"listing-guard.app.web.enabled=true", "listing-guard.workspace.listing-review.enabled=true"})
@@ -41,6 +42,7 @@ class ListingIndexIntegrationTest extends AppApiTestBase {
     private static final UUID SHOP_TWO = UUID.fromString("00000000-0000-4000-8000-0000000a0002");
     private static final UUID OTHER_SHOP = UUID.fromString("00000000-0000-4000-8000-0000000a0003");
     private static final Path SAMPLE = Path.of("src/test/resources/app-api/listings/seller-vi.json");
+    private static final String CATALOG = "list-by-cause-1";
 
     private static UUID listingId(int n) {
         return UUID.fromString("00000000-0000-4000-8000-0000000b" + String.format("%04d", n));
@@ -72,6 +74,8 @@ class ListingIndexIntegrationTest extends AppApiTestBase {
         jdbc.update("DELETE FROM workspace_template WHERE client_id = ?", CLIENT);
         jdbc.update("DELETE FROM workspace_account WHERE client_id = ?", CLIENT);
         jdbc.update("DELETE FROM workspace_family_pref WHERE client_id = ? AND pref_key LIKE 'families.listings.%'", CLIENT);
+        jdbc.update("DELETE FROM workspace_project_setting WHERE client_id = ?", CLIENT);
+        jdbc.update("DELETE FROM trademark_catalog_version WHERE version = ?", CATALOG);
     }
 
     private void account(UUID id, String marketplace, String name, UUID project) {
@@ -400,6 +404,197 @@ class ListingIndexIntegrationTest extends AppApiTestBase {
         assertThat(view.path("rows")).hasSize(200);
         assertThat(view.path("page").path("totalItems").asInt()).isGreaterThan(260);
         assertThat(view.path("page").path("totalPages").asInt()).isEqualTo(2);
+    }
+
+    // ------------------------------------------------------------------ why a listing needs work, and what comes next (ADR-125)
+
+    private void finding(int n, String pack, String rule, String level, String source, String field, String mark) {
+        jdbc.update("INSERT INTO workspace_listing_finding (client_id, listing_id, position, pack, rule_id, level, source, field, mark, catalog_version, message, first_seen_at) "
+                + "SELECT ?, ?, count(*), ?, ?, ?, ?, ?, ?, ?, 'invented', now() FROM workspace_listing_finding WHERE listing_id = ?", CLIENT, listingId(n), pack, rule,
+                level, source, field, mark, "CATALOG".equals(source) ? CATALOG : null, listingId(n));
+    }
+
+    private void mark(int n, String level, String mark) {
+        finding(n, "trademark-risk", "catalog_exact", level, "CATALOG", "title", mark);
+    }
+
+    /** The mark ZORBLAX in three sets (to fix in two of them), a missing column in a set that waits for the export, a long title, and a set a reviewer sent back. */
+    private void causes() {
+        jdbc.update("INSERT INTO trademark_catalog_version (version, label, source_name, source_reference, source_license, source_date, file_sha256, format_version, filters_json, "
+                + "pack_id, normalization_version, normalization_hash, records_read, records_filtered, records_merged, records_loaded) VALUES (?, 'list', 'synthetic', 'ref', "
+                + "'test', DATE '2026-12-01', repeat('a', 64), 'jsonl-1', '{}', 'trademark-risk', 'normalization-1', repeat('b', 64), 1, 0, 0, 1)", CATALOG);
+        for (int n = 1; n <= 7; n++) {
+            audit(n, 0);
+        }
+        mark(1, "high", "Zorblax");
+        mark(2, "high", "Zorblax");
+        mark(3, "high", "Zorblax");
+        mark(4, "medium", "Zorblax");
+        finding(3, "listing-rules", "title_length", "warning", "RULE", "title", null);
+        finding(6, "template-requirements", "template_required_missing", "error", "RULE", "col:color", null);
+        jdbc.update("UPDATE workspace_listing SET status = 'CHANGES_REQUESTED' WHERE id = ?", listingId(5));
+    }
+
+    private static List<String> titles(JsonNode view) {
+        List<String> titles = new ArrayList<>();
+        view.path("causes").forEach(cause -> titles.add(cause.path("title").asText()));
+        return titles;
+    }
+
+    private static JsonNode row(JsonNode view, String sku) {
+        for (JsonNode row : view.path("rows")) {
+            if (row.path("sku").asText().equals(sku)) {
+                return row;
+            }
+        }
+        throw new AssertionError("no row " + sku);
+    }
+
+    private String next(JsonNode view, String sku) {
+        return row(view, sku).path("action").path("code").asText() + " " + row(view, sku).path("action").path("label").asText();
+    }
+
+    @Test
+    void theNextStepOfARowDealsWithTheCauseItNames() throws Exception {
+        causes();
+        jdbc.update("DELETE FROM workspace_listing_finding WHERE listing_id = ?", listingId(3));
+        JsonNode view = list(user("lead"), "?owner=all&tab=ALL");
+        assertThat(row(view, "T-001").path("issue").path("label").asText()).isEqualTo("Fix now: trademark Zorblax");
+        assertThat(next(view, "T-001")).isEqualTo("FIX See what to fix");
+        assertThat(row(view, "T-006").path("issue").path("code").asText()).as("it cannot be exported").isEqualTo("BLOCKED");
+        assertThat(next(view, "T-006")).as("and the missing column is what holds it back").isEqualTo("FILL Fill the missing column");
+        assertThat(next(view, "T-004")).isEqualTo("LOOK Take a look");
+        assertThat(next(view, "T-005")).isEqualTo("FEEDBACK See feedback");
+        assertThat(next(view, "T-007")).as("live, and nothing found").isEqualTo("OPEN Open");
+        assertThat(next(view, "T-003")).as("a checked draft with nothing left").isEqualTo("SEND Send for review");
+        assertThat(row(view, "T-003").path("action").path("href").asText()).isEqualTo("/app/listings/" + listingId(3));
+
+        jdbc.update("INSERT INTO workspace_project_setting (client_id, project_id, setting_key, value_type, setting_value) VALUES (?, ?, 'review.required', 'BOOLEAN', 'false')",
+                CLIENT, ALPHA);
+        assertThat(next(list(user("lead"), "?owner=all&tab=ALL"), "T-003")).as("nobody reviews this project").isEqualTo("READY Mark ready to export");
+        assertThat(next(list(user("reviewer"), "?owner=all&tab=ALL"), "T-003")).as("a reviewer changes no listing").isEqualTo("OPEN Open");
+        jdbc.update("UPDATE workspace_listing SET content_hash = repeat('c', 64) WHERE id = ?", listingId(3));
+        assertThat(next(list(user("lead"), "?owner=all&tab=ALL"), "T-003")).as("its text was not checked").isEqualTo("OPEN Open");
+    }
+
+    @Test
+    void theListByCauseHasOneRowForEachCauseTheWorstFirstAndLeadsToTheBulkFix() throws Exception {
+        causes();
+        JsonNode view = list(user("lead"), "?owner=all&tab=ALL&view=cause");
+        assertThat(view.path("view").asText()).isEqualTo("cause");
+        assertThat(view.path("views")).extracting(option -> option.path("label").asText()).containsExactly("By listing", "By cause");
+        assertThat(view.path("rows")).isEmpty();
+        assertThat(titles(view)).containsExactly("“Zorblax”", "Required template column is empty (Amazon)", "Open comments of the reviewer", "Title length (Amazon)");
+        JsonNode mark = view.path("causes").get(0);
+        assertThat(mark.path("level").path("label").asText()).isEqualTo("Fix now");
+        assertThat(mark.path("listings").asInt()).as("a parent and its variation are one listing").isEqualTo(3);
+        assertThat(mark.path("count").asText()).isEqualTo("4 rows");
+        assertThat(mark.path("source").asText()).contains("data of").contains("2026");
+        assertThat(mark.path("project").asText()).as("the lead has one project").isEmpty();
+        assertThat(mark.path("covers").isNull()).isTrue();
+        assertThat(view.path("page").path("totalItems").asInt()).isEqualTo(4);
+        assertThat(count(view, "ALL")).as("the tabs still count listings").isEqualTo(6);
+
+        // the bulk fix opens on the same rows
+        String fix = mark.path("action").path("href").asText();
+        assertThat(mark.path("action").path("code").asText()).isEqualTo("BULK");
+        assertThat(fix).startsWith("/app/listings/bulk-fix?project=" + ALPHA + "&kind=MARK&key=C%3Azorblax&scope=all");
+        RequestContextHolder.resetRequestAttributes();
+        JsonNode form = body(mvc.perform(get(java.net.URI.create(fix.replace("/app/listings/bulk-fix", "/app-api/bulk-fix"))).with(signedIn(user("lead")))).andExpect(status().isOk())
+                .andReturn()).path("data");
+        assertThat(form.path("count").asInt()).isEqualTo(4);
+
+        // what a reviewer wrote leads to the listings it was written on
+        String listings = view.path("causes").get(2).path("action").path("href").asText();
+        assertThat(listings).startsWith("/app/listings?issue=FEEDBACK");
+        assertThat(skus(list(user("lead"), listings.substring("/app/listings".length())))).containsExactly("T-005");
+    }
+
+    @Test
+    void theTabAndTheFiltersNarrowTheCausesAndTheRowSaysWhenTheFixCoversMore() throws Exception {
+        causes();
+        JsonNode attention = list(user("lead"), "?owner=all&tab=ATTENTION&view=cause");
+        assertThat(titles(attention)).as("what is only worth a look needs no attention").containsExactly("“Zorblax”", "Required template column is empty (Amazon)",
+                "Open comments of the reviewer");
+        assertThat(attention.path("causes").get(0).path("listings").asInt()).isEqualTo(2);
+        assertThat(attention.path("causes").get(0).path("covers").asText()).contains("3");
+
+        JsonNode shop = list(user("lead"), "?owner=all&tab=ALL&view=cause&account=" + SHOP_TWO);
+        assertThat(titles(shop)).containsExactly("Open comments of the reviewer", "“Zorblax”");
+        JsonNode there = shop.path("causes").get(1);
+        assertThat(there.path("level").path("code").asText()).as("only worth a look in this shop").isEqualTo("WATCH");
+        assertThat(there.path("action").path("href").asText()).endsWith("&account=" + SHOP_TWO);
+        assertThat(there.path("covers").isNull()).as("the fix is of the account too").isTrue();
+        list(user("lead"), "?owner=all&tab=ALL&account=");
+
+        assertThat(titles(list(user("lead"), "?owner=all&tab=ALL&view=cause&issue=TRADEMARK"))).containsExactly("“Zorblax”");
+        assertThat(titles(list(user("lead"), "?owner=all&tab=ALL&view=cause&issue=BLOCKED"))).as("what holds a set back").containsExactly("Required template column is empty (Amazon)");
+        assertThat(titles(list(user("lead"), "?owner=all&tab=ALL&view=cause&issue=all&q=T-006"))).containsExactly("Required template column is empty (Amazon)");
+        JsonNode second = list(user("lead"), "?owner=all&tab=ALL&view=cause&size=3&page=2");
+        assertThat(titles(second)).containsExactly("Title length (Amazon)");
+        assertThat(second.path("page").path("totalPages").asInt()).isEqualTo(2);
+        JsonNode none = list(user("lead"), "?owner=all&tab=LIVE&view=cause");
+        assertThat(none.path("causes")).isEmpty();
+        assertThat(none.path("empty").path("code").asText()).isEqualTo("TAB");
+    }
+
+    @Test
+    void theListIsByListingUntilThePersonAsksAndEachSeesTheCausesOfWhatIsTheirs() throws Exception {
+        causes();
+        JsonNode mine = list(user("seller"), "?tab=ALL&view=cause");
+        JsonNode mark = mine.path("causes").get(0);
+        assertThat(mark.path("listings").asInt()).as("the third set is nobody's").isEqualTo(2);
+        assertThat(mark.path("action").path("code").asText()).isEqualTo("BULK");
+        assertThat(mark.path("action").path("href").asText()).endsWith("&scope=mine");
+        assertThat(mark.path("covers").isNull()).isTrue();
+        assertThat(list(user("seller"), "?tab=ALL").path("view").asText()).as("the way to look is of the address, not kept").isEqualTo("listing");
+        assertThat(list(user("seller"), "?tab=ALL").path("causes")).isEmpty();
+
+        // a seller reads the whole project and fixes their own
+        JsonNode all = list(user("seller"), "?tab=ALL&view=cause&owner=all").path("causes").get(0);
+        assertThat(all.path("listings").asInt()).isEqualTo(3);
+        assertThat(all.path("action").path("code").asText()).isEqualTo("IMPACT");
+        String impact = all.path("action").path("href").asText();
+        assertThat(impact).startsWith("/app/listings/bulk-fix/impact?");
+        RequestContextHolder.resetRequestAttributes();
+        mvc.perform(get(java.net.URI.create(impact.replace("/app/listings/bulk-fix", "/app-api/bulk-fix"))).with(signedIn(user("seller")))).andExpect(status().isOk());
+
+        assertThat(titles(list(user("reviewer"), "?owner=all&tab=ALL&view=cause"))).as("a reviewer sees the comments").containsExactly("Open comments of the reviewer");
+        // an owner sees every project, and the row says which one it is of
+        listing(9, OTHER_SHOP, "T-009", null, "PARENT", "Another team", "DRAFT", null);
+        audit(9, 0);
+        mark(9, "high", "Zorblax");
+        JsonNode owner = list(user("owner"), "?project=all&owner=all&tab=ALL&view=cause");
+        assertThat(owner.path("causes").findValuesAsText("project")).contains("Alpha", "Beta");
+        assertThat(titles(owner).stream().filter("“Zorblax”"::equals)).as("a fix is of one project").hasSize(2);
+        assertThat(titles(list(user("lead"), "?owner=all&tab=ALL&view=cause&q=T-009"))).as("another team's").isEmpty();
+    }
+
+    @Test
+    void aPageOf200CausesCostsAtMost15StatementsAndStaysUnder150Kb() throws Exception {
+        jdbc.update("INSERT INTO workspace_listing (client_id, account_id, template_id, sku, parent_sku, role, title, data, fields, content_hash, status, source) "
+                + "SELECT ?, ?, t.id, 'BULK-' || lpad(g::text, 5, '0'), NULL, 'PARENT', 'Synthetic bulk listing ' || g, '{}'::jsonb, '{}'::jsonb, "
+                + "encode(sha256(convert_to('bulk-' || g, 'UTF8')), 'hex'), 'DRAFT', 'IMPORT' FROM generate_series(1, 260) g, workspace_template t WHERE t.account_id = ?",
+                CLIENT, SHOP_ONE, SHOP_ONE);
+        jdbc.update("INSERT INTO workspace_listing_audit (listing_id, client_id, account_id, state, input_hash, analysis_version, trademark_ran, listing_version, trademark_reason, "
+                + "content_hash) SELECT id, client_id, account_id, 'NEW_RISK', repeat('0', 64), repeat('0', 64), TRUE, version, 'RAN', content_hash FROM workspace_listing "
+                + "WHERE client_id = ? AND sku LIKE 'BULK-%'", CLIENT);
+        jdbc.update("INSERT INTO workspace_listing_finding (client_id, listing_id, position, pack, rule_id, level, source, field, mark, catalog_version, message) SELECT client_id, id, 0, "
+                + "'trademark-risk', 'catalog_exact', 'high', 'CATALOG', 'title', 'Invented mark of ' || sku, 'gone-' || right(sku, 1), 'invented' FROM workspace_listing "
+                + "WHERE client_id = ? AND sku LIKE 'BULK-%'", CLIENT);
+        // a lead has one project; an owner reads every project of the client at once
+        for (String[] who : new String[][] {{"lead", ""}, {"owner", "&project=all"}}) {
+            RequestContextHolder.resetRequestAttributes();
+            var measured = QueryCounter.count(() -> mvc.perform(get("/app-api/listings?tab=ALL&owner=all&size=200&view=cause" + who[1]).with(signedIn(user(who[0]))))
+                    .andExpect(status().isOk()).andReturn());
+            int bytes = measured.result().getResponse().getContentAsByteArray().length;
+            System.out.println("query budget, the list by cause, " + who[0] + ": " + measured.count() + " statements, " + bytes + " bytes");
+            assertThat(measured.count()).as(who[0] + " " + measured.describe()).isBetween(1, 15);
+            assertThat(bytes).as(who[0]).isLessThan(150 * 1024);
+            JsonNode view = body(measured.result()).path("data");
+            assertThat(view.path("causes")).as(who[0]).hasSize(200);
+            assertThat(view.path("page").path("totalItems").asInt()).as(who[0]).isEqualTo(260);
+        }
     }
 
     @Test

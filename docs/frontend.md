@@ -127,6 +127,22 @@ trang sản phẩm của Amazon hoặc Etsy và đánh dấu chỗ cần sửa. 
 - **Kiểm.** `size.mjs` có dòng cho khung: tối đa 60.000 B gzip ngoài các file của khung app. `npm run build` rồi `npm run e2e:v3 -- preview` mở cả hai sàn ở 1280 và 390 px dưới đúng CSP
   của `AppWebPolicy`; đặt `LG_PREVIEW_SHOTS=<thư mục>` để ghi thêm ảnh.
 
+### Việc còn lại, theo nguyên nhân
+
+[ADR-125](adr/ADR-125-what-is-left-by-cause.md): `CausesPanel` (`web/src/screens/listing/causes.tsx`, `GET /app-api/listings/{id}/causes`, `ListingCausesScreen`) đứng cạnh nội dung ở tab
+Nội dung và tab Ảnh. Mỗi thẻ là một nguyên nhân trên mọi dòng và mọi ảnh của bộ. Java gom nhóm (`ListingCauses`), xếp thứ tự, viết câu và chọn việc nên làm; React chỉ vẽ.
+
+- `actions[0]` là việc chính. Mã `REPLACE` và `FILL` gọi `POST /operation` với `op: replace|fill` và `cause`, xem trước rồi đưa vào lưới như chữ đã gõ; `KEEP` gửi `POST /causes/keep`;
+  `ASK` gọi bước `return` của thiết kế ([ADR-124](adr/ADR-124-handing-a-design-to-a-seller.md)); `GOTO`, `PICTURE`, `DESIGN` chỉ dẫn đường. Không mã nào tự lưu chữ.
+- `Beside` là những gì trang Nội dung cho panel mượn: tới ô, lọc dòng, chữ đang gõ, đưa thay đổi vào lưới. Tab Ảnh không truyền `beside`, nên việc trong chữ dẫn về tab Nội dung.
+- `cause.rows` và `place.row` là số thứ tự trong `data.rows` (id của các dòng), để câu trả lời nhỏ khi bộ có nhiều dòng.
+- Trong test của trang listing phải trả lời cả `/causes` (404 là đủ khi ca đó không nói về panel).
+
+### Danh sách theo nguyên nhân
+
+`?view=cause` của `/app/listings` vẽ `causes` của cùng câu trả lời bằng `web/src/screens/listings/causes.tsx`, một chunk chỉ tải khi có người chọn. Bộ lọc, tab và địa chỉ là của danh sách;
+nhóm và tổng phụ không áp dụng. Mỗi dòng dẫn tới Sửa hàng loạt của nguyên nhân đó. Ở danh sách thường, nút của dòng có mã `SEND` hỏi rồi gửi duyệt ngay; mọi mã khác mở `action.href`.
+
 ### Chữ chưa lưu trên tab Nội dung
 
 `web/src/drafts.ts` giữ chữ đã gõ mà chưa lưu, trong bộ nhớ của trang, phía trên các route: đổi tab của cùng listing thì còn, tải lại trang thì mất, và không bao giờ ghi vào

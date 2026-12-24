@@ -102,6 +102,7 @@ class AppListingToolsIntegrationTest extends FamilyBase {
         audit();
         jdbc.update("UPDATE workspace_listing_audit SET error_count = 0, state = 'CLEAN', trademark_reason = 'RAN' WHERE client_id = ?", w.client());
 
+        assertThat(page(w.seller(), set.get(0)).path("can").path("status").asBoolean()).as("nobody reviews this project").isTrue();
         assertThat(answer(w.seller(), set.get(0), "status", status("READY")).path("outcome").asText()).isEqualTo("DONE");
         assertThat(statuses(set)).containsOnly("READY_TO_EXPORT");
         assertThat(page(w.seller(), set.get(0)).path("header").path("status").path("code").asText()).isEqualTo("READY");

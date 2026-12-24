@@ -16,6 +16,7 @@ import com.thanhdatpb.listingguard.api.app.listings.ListingIndexStore.Scope;
 import com.thanhdatpb.listingguard.api.app.listings.ListingIndexView.Account;
 import com.thanhdatpb.listingguard.api.app.listings.ListingIndexView.Action;
 import com.thanhdatpb.listingguard.api.app.listings.ListingIndexView.Bulk;
+import com.thanhdatpb.listingguard.api.app.listings.ListingIndexView.CauseRow;
 import com.thanhdatpb.listingguard.api.app.listings.ListingIndexView.Empty;
 import com.thanhdatpb.listingguard.api.app.listings.ListingIndexView.Filters;
 import com.thanhdatpb.listingguard.api.app.listings.ListingIndexView.Group;
@@ -44,6 +45,9 @@ import com.thanhdatpb.listingguard.api.workspace.queue.QueueModels.Unit;
 import com.thanhdatpb.listingguard.api.workspace.queue.QueueProperties;
 import com.thanhdatpb.listingguard.api.workspace.queue.QueueService;
 import com.thanhdatpb.listingguard.api.workspace.review.ReviewService;
+import com.thanhdatpb.listingguard.api.workspace.review.ReviewTransitions;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -129,6 +133,7 @@ public class ListingIndexScreen {
     private final ObjectProvider<ReviewService> review;
     private final ObjectProvider<QueueProperties> queueProperties;
     private final ScreenAccess screens;
+    private final ListingIndexCauses causes;
     private final ObjectProvider<WorkspaceAudit> audit;
     private final Environment environment;
     private final Clock clock;
@@ -138,7 +143,8 @@ public class ListingIndexScreen {
     public ListingIndexScreen(ListingIndexStore store, ObjectProvider<QueueService> queue, WorkspaceAccess access,
                               ObjectProvider<WorkspaceFamilies> preferences, ObjectProvider<ProjectStore> projects, ConsoleMessages messages,
                               ObjectProvider<CatalogActivations> catalogs, ObjectProvider<ReviewService> review,
-                              ObjectProvider<QueueProperties> queueProperties, ScreenAccess screens, ObjectProvider<WorkspaceAudit> audit, Environment environment, Clock clock) {
+                              ObjectProvider<QueueProperties> queueProperties, ScreenAccess screens, ListingIndexCauses causes, ObjectProvider<WorkspaceAudit> audit,
+                              Environment environment, Clock clock) {
         this.store = store;
         this.queue = queue;
         this.access = access;
@@ -149,6 +155,7 @@ public class ListingIndexScreen {
         this.review = review;
         this.queueProperties = queueProperties;
         this.screens = screens;
+        this.causes = causes;
         this.audit = audit;
         this.environment = environment;
         this.clock = clock;
@@ -160,7 +167,9 @@ public class ListingIndexScreen {
         Loaded loaded = load(viewer, query, query.page(), query.size());
         long total = loaded.page.total();
         return new ListingIndexView(loaded.projectParam, header(viewer, loaded), loaded.strip, loaded.tab, tabs(loaded), filters(viewer, loaded), loaded.rows,
-                Page.of(query.page(), query.size(), total), bulk(viewer, loaded), links(viewer, loaded), empty(loaded, total), loaded.group, groups(loaded));
+                Page.of(query.page(), query.size(), total), bulk(viewer, loaded), links(viewer, loaded), empty(loaded, total), loaded.group, groups(loaded),
+                loaded.byCause ? ListingIndexCauses.VIEW : "listing", !causes.on() ? List.of() : List.of(new Option("listing", messages.get("app.listings.by.listing")),
+                        new Option(ListingIndexCauses.VIEW, messages.get("app.listings.by.cause"))), loaded.causes);
     }
 
     /** Everything one question reads, so the page and the sheet are made of the same sets. */
@@ -184,6 +193,8 @@ public class ListingIndexScreen {
         Scope scope;
         List<UUID> only;
         List<UUID> feedErrors = List.of();
+        boolean byCause;
+        List<CauseRow> causes = List.of();
     }
 
     private Loaded load(Viewer viewer, ListingIndexQuery query, int number, int size) {
@@ -203,6 +214,7 @@ public class ListingIndexScreen {
         }
         loaded.tab = tab(requestedTab, loaded.queueOn);
         loaded.filters = applied(viewer, query, loaded);
+        loaded.byCause = query.byCause() && causes.on();
         if (loaded.projectIds.isEmpty()) {
             loaded.counts = new Counts(Map.of());
             loaded.header = new ListingIndexStore.Header(0, 0, false, List.of());
@@ -228,15 +240,36 @@ public class ListingIndexScreen {
         loaded.header = store.header(actor.clientId(), loaded.projectIds, actor.accountId());
         boolean attentionTab = "ATTENTION".equals(loaded.tab);
         List<UUID> ranked = byCause != null ? (attentionTab ? byCause.stream().filter(needing::contains).toList() : byCause) : needing;
-        loaded.page = store.page(narrowed, TABS.get(loaded.tab), ranked, attentionTab || byCause != null, number, size);
-        loaded.group = "account".equals(query.group()) || "brand".equals(query.group()) ? query.group() : "";
         if (byCause != null || attentionTab) {
             loaded.only = ranked;
+        }
+        loaded.group = "account".equals(query.group()) || "brand".equals(query.group()) ? query.group() : "";
+        if (loaded.byCause) {
+            Set<UUID> sets = store.kept(narrowed, TABS.get(loaded.tab), loaded.only == null ? loaded.attention.keySet() : loaded.only);
+            var found = causes.page(actor, loaded.units, new ListingIndexCauses.Asked(sets, attentionTab, cause(filters.issue()), filters.account(),
+                    "me".equals(filters.owner()), loaded.projectIds.size() == 1 ? loaded.projectIds.iterator().next() : null, commented(loaded)), now, number, size);
+            loaded.causes = found.rows();
+            loaded.page = new PageOf(List.of(), found.total());
+        } else {
+            loaded.page = store.page(narrowed, TABS.get(loaded.tab), ranked, loaded.only != null, number, size);
         }
         loaded.members = members(viewer, loaded);
         loaded.rows = loaded.page.rows().stream().map(row -> row(loaded, row)).toList();
         loaded.strip = strip(loaded, now);
         return loaded;
+    }
+
+    /** The listings a reviewer wrote on, under the filters of the person; the project goes at the end. */
+    private static String commented(Loaded loaded) {
+        Applied filters = loaded.filters;
+        StringBuilder address = new StringBuilder(AppWebRoutes.LISTINGS.path()).append("?issue=").append(Cause.FEEDBACK).append("&tab=").append(loaded.tab)
+                .append("&owner=").append(filters.owner()).append("&account=").append(filters.account() == null ? "" : filters.account());
+        Map<String, String> typed = new LinkedHashMap<>();
+        typed.put("q", filters.q());
+        typed.put("brand", filters.brand());
+        typed.put("store", filters.store());
+        typed.forEach((name, value) -> address.append(value.isEmpty() ? "" : "&" + name + "=" + URLEncoder.encode(value, StandardCharsets.UTF_8)));
+        return address.append("&project=").toString();
     }
 
     private String tab(String requested, boolean queueOn) {
@@ -452,7 +485,7 @@ public class ListingIndexScreen {
         return new Row(row.id().toString(), row.sku(), row.title() == null ? "" : row.title(), row.variants(),
                 new Account(row.accountId().toString(), account == null ? row.accountName() : accountName(account), market), issue,
                 Math.max(0, items.size() - 1), status(row.status()), row.updatedAt() == null ? null : row.updatedAt().truncatedTo(ChronoUnit.SECONDS).toString(),
-                row.updatedAt() == null ? "" : ConsoleDates.dateTime(messages, row.updatedAt()), action(row, attention), level(row.unchecked(), attention), loaded.feedErrors.contains(row.id()));
+                row.updatedAt() == null ? "" : ConsoleDates.dateTime(messages, row.updatedAt()), action(loaded, row, attention), level(row.unchecked(), attention), loaded.feedErrors.contains(row.id()));
     }
 
     /** "Chưa kiểm" before anything an older result said; then "Cần sửa ngay" for a cause to fix now, "Nên xem" for any other, else "Ổn". */
@@ -479,20 +512,30 @@ public class ListingIndexScreen {
         return new Issue(item.cause().name(), label, item.severity().name());
     }
 
-    private Action action(ListingIndexStore.Row row, SetAttention attention) {
-        String id = row.id().toString();
-        String edit = open(row.id());
-        if (attention != null && attention.has(Cause.FEEDBACK)) {
-            // the notes of a reviewer are read on the page of the set: the review page itself is only for who reviews it (ADR-072)
-            return new Action("FEEDBACK", messages.get("app.listings.action.feedback"), edit);
+    /** The next step with a set: what deals with the cause the row names, else what its status waits for. */
+    private Action action(Loaded loaded, ListingIndexStore.Row row, SetAttention attention) {
+        String page = open(row.id());
+        if (attention != null) {
+            // what holds a set back from the export is dealt with by dealing with its cause
+            Item worst = attention.items().stream().filter(item -> item.cause() != Cause.BLOCKED).findFirst().orElseThrow();
+            return switch (worst.cause()) {
+                // the notes of a reviewer are read on the page of the set: the review page itself is only for who reviews it (ADR-072)
+                case FEEDBACK -> new Action("FEEDBACK", messages.get("app.listings.action.feedback"), page);
+                case MISSING -> new Action("FILL", messages.get("app.listings.action.fill"), page);
+                default -> worst.severity() == ListingAttention.Severity.NOW ? new Action("FIX", messages.get("app.listings.action.fix"), page)
+                        : new Action("LOOK", messages.get("app.listings.action.look"), page);
+            };
         }
-        if (attention != null && attention.has(Cause.MISSING)) {
-            return new Action("FILL", messages.get("app.listings.action.fill"), edit);
+        if (row.status() == ListingStatus.READY_TO_EXPORT || row.status() == ListingStatus.APPROVED) {
+            return new Action("EXPORT", messages.get("app.listings.action.export"), setExport() + "?member=" + row.id());
         }
-        if (attention == null && (row.status() == ListingStatus.READY_TO_EXPORT || row.status() == ListingStatus.APPROVED)) {
-            return new Action("EXPORT", messages.get("app.listings.action.export"), setExport() + "?member=" + id);
+        SellerAccount account = loaded.accounts.get(row.accountId());
+        boolean writing = row.status() == ListingStatus.DRAFT || row.status() == ListingStatus.CHANGES_REQUESTED;
+        if (writing && !row.unchecked() && account != null && access.projects().can(loaded.actor, Operation.EDIT, account.projectId(), row.ownerId())) {
+            return review.getIfAvailable() != null && ReviewTransitions.requiredBy(access.projects().storedSettings(loaded.actor, account.projectId()))
+                    ? new Action("SEND", messages.get("app.listings.action.send"), page) : new Action("READY", messages.get("app.listings.action.ready"), page);
         }
-        return new Action("EDIT", messages.get("app.listings.action.edit"), edit);
+        return new Action("OPEN", messages.get("app.listings.action.open"), page);
     }
 
     /** The page of a set or of a listing that stands alone: "Sửa listing" of the app, whichever listing of the set is named. */

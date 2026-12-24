@@ -1868,6 +1868,43 @@
         }
       }
     },
+    "/app-api/listings/{id}/causes/keep" : {
+      "post" : {
+        "tags" : [ "app-api-listing-causes-controller" ],
+        "operationId" : "keepListingCause",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ListingCauseKeep"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/listings/send" : {
       "post" : {
         "tags" : [ "app-api-listings-controller" ],
@@ -5477,6 +5514,13 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "name" : "view",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -5704,6 +5748,33 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AppResponseDesign"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/listings/{id}/causes" : {
+      "get" : {
+        "tags" : [ "app-api-listing-causes-controller" ],
+        "operationId" : "listingCauses",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListingCauses"
                 }
               }
             }
@@ -8272,7 +8343,7 @@
             "type" : "string"
           },
           "column" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "value" : {
             "type" : "string"
@@ -8285,6 +8356,9 @@
           },
           "edit" : {
             "$ref" : "#/components/schemas/ListingEdit"
+          },
+          "cause" : {
+            "type" : [ "string", "null" ]
           }
         }
       },
@@ -8916,12 +8990,6 @@
             "type" : "integer",
             "format" : "int32"
           },
-          "rules" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
           "cells" : {
             "type" : "array",
             "items" : {
@@ -8971,6 +9039,20 @@
             "items" : {
               "type" : "string"
             }
+          }
+        }
+      },
+      "ListingCauseKeep" : {
+        "type" : "object",
+        "properties" : {
+          "cause" : {
+            "type" : "string"
+          },
+          "verdict" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
           }
         }
       },
@@ -13738,6 +13820,42 @@
           }
         }
       },
+      "ListingIndexCause" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "level" : {
+            "$ref" : "#/components/schemas/Coded"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "project" : {
+            "type" : "string"
+          },
+          "listings" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "count" : {
+            "type" : "string"
+          },
+          "statuses" : {
+            "type" : "string"
+          },
+          "action" : {
+            "$ref" : "#/components/schemas/Action"
+          },
+          "covers" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
       "ListingIndexGroup" : {
         "type" : "object",
         "properties" : {
@@ -13814,6 +13932,21 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/ListingIndexGroup"
+            }
+          },
+          "view" : {
+            "type" : "string"
+          },
+          "views" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Option"
+            }
+          },
+          "causes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingIndexCause"
             }
           }
         }
@@ -14001,12 +14134,6 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/ListingPageRow"
-            }
-          },
-          "rules" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/ListingPageRule"
             }
           },
           "can" : {
@@ -14257,33 +14384,6 @@
             "items" : {
               "$ref" : "#/components/schemas/Coded"
             }
-          }
-        }
-      },
-      "ListingPageRule" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string"
-          },
-          "severity" : {
-            "type" : "string"
-          },
-          "levelLabel" : {
-            "type" : "string"
-          },
-          "message" : {
-            "type" : "string"
-          },
-          "rows" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "field" : {
-            "type" : "string"
-          },
-          "template" : {
-            "type" : "boolean"
           }
         }
       },
@@ -15580,6 +15680,206 @@
             "items" : {
               "$ref" : "#/components/schemas/ListingChildColumn"
             }
+          }
+        }
+      },
+      "AppResponseListingCauses" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ListingCauses"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ListingCause" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "level" : {
+            "type" : "string"
+          },
+          "levelLabel" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "where" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : [ "string", "null" ]
+          },
+          "reasons" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingCauseReason"
+            }
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "places" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingCausePlace"
+            }
+          },
+          "morePlaces" : {
+            "type" : [ "string", "null" ]
+          },
+          "actions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingCauseAction"
+            }
+          },
+          "kept" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingCauseKept"
+            }
+          },
+          "done" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ListingCauseAction" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "hint" : {
+            "type" : [ "string", "null" ]
+          },
+          "value" : {
+            "type" : [ "string", "null" ]
+          },
+          "max" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "design" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "ListingCauseKept" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string"
+          },
+          "line" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ListingCausePlace" : {
+        "type" : "object",
+        "properties" : {
+          "row" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "column" : {
+            "type" : [ "string", "null" ]
+          },
+          "start" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "end" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "picture" : {
+            "type" : [ "string", "null" ]
+          },
+          "text" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "ListingCauseReason" : {
+        "type" : "object",
+        "properties" : {
+          "message" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "date" : {
+            "type" : [ "string", "null" ]
+          },
+          "suggestion" : {
+            "type" : [ "string", "null" ]
+          },
+          "link" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "ListingCauses" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string"
+          },
+          "left" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "notes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "canRecheck" : {
+            "type" : "boolean"
+          },
+          "pending" : {
+            "type" : "boolean"
+          },
+          "verdicts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Coded"
+            }
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "causes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListingCause"
+            }
+          },
+          "more" : {
+            "type" : [ "string", "null" ]
           }
         }
       },

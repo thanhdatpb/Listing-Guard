@@ -11,9 +11,10 @@ package com.thanhdatpb.listingguard.api.app.listings;
  * @param brand   the name of a brand; missing or blank is every brand. Not kept from one visit to the next
  * @param store   the name of a store; missing or blank is every store. Not kept from one visit to the next
  * @param group   {@code account} or {@code brand} for the subtotals of each; missing is none
+ * @param view    {@code cause} for a row for each cause instead of each listing (ADR-125); anything else is the list of listings. Not kept from one visit to the next
  */
 public record ListingIndexQuery(String project, String tab, String q, String account, String owner, String issue, int page, int size, String brand, String store,
-                                String group) {
+                                String group, String view) {
 
     public static final int DEFAULT_SIZE = 50;
     public static final int MAX_SIZE = 200;
@@ -21,6 +22,11 @@ public record ListingIndexQuery(String project, String tab, String q, String acc
     public ListingIndexQuery {
         page = Math.max(1, page);
         size = size < 1 ? DEFAULT_SIZE : Math.min(MAX_SIZE, size);
+    }
+
+    /** Whether the list is asked for by cause. */
+    boolean byCause() {
+        return ListingIndexCauses.VIEW.equals(view);
     }
 
     /** Whether the request named any of the three filters that a person keeps from one visit to the next. */

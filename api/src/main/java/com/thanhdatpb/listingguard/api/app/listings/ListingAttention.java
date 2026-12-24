@@ -24,7 +24,7 @@ import java.util.UUID;
  */
 public final class ListingAttention {
 
-    /** The causes a person reads in the column "Cần xử lý", the most urgent first. */
+    /** The causes a person reads in the column "Vì sao cần xử lý", the most urgent first. */
     public enum Cause {
         BLOCKED, TRADEMARK, MISSING, ERROR, FEEDBACK, WATCH
     }
@@ -87,7 +87,8 @@ public final class ListingAttention {
         return found;
     }
 
-    private static Item item(Unit unit, Instant now) {
+    /** What one unit of the queue means for its set; null for work of the review that is not the seller's (waiting, changed, not exported). */
+    static Item item(Unit unit, Instant now) {
         long days = unit.since() == null ? 0 : Math.max(0, Duration.between(unit.since(), now).toDays());
         double score = QueueScoring.score(unit.kind(), unit.high(), Exposure.of(unit.status()), 1, days, unit.children()).total();
         return switch (unit.kind()) {

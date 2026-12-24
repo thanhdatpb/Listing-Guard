@@ -20,7 +20,6 @@ import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Links;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Marketplace;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Risk;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Row;
-import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Rule;
 import com.thanhdatpb.listingguard.api.app.uspto.UsptoCheckView;
 import com.thanhdatpb.listingguard.api.app.uspto.UsptoChecks;
 import com.thanhdatpb.listingguard.api.app.web.AppWebRoutes;
@@ -33,6 +32,7 @@ import com.thanhdatpb.listingguard.api.console.workspace.FindingsPanel;
 import com.thanhdatpb.listingguard.api.console.workspace.WorkspaceAuditViews;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrRecheck;
 import com.thanhdatpb.listingguard.api.workspace.ListingStatusService;
+import com.thanhdatpb.listingguard.api.workspace.ReviewHooks;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceListings;
@@ -97,12 +97,13 @@ public class ListingPageScreen {
     private final Environment environment;
     private final ObjectProvider<com.thanhdatpb.listingguard.api.workspace.alerts.ProjectAlerts> projectAlerts;
     private final ObjectProvider<UsptoChecks> uspto;
+    private final ObjectProvider<ReviewHooks> review;
 
     ListingPageScreen(WorkspaceAccess access, FamilyService families, FamilyPageViews views, WorkspaceListings listings, ListingStatusService statusService,
                       ObjectProvider<AuditStore> audits, ObjectProvider<WorkspaceAuditViews> auditViews, ObjectProvider<DraftChecker> checker,
                       ObjectProvider<EditorViews> editorViews, ObjectProvider<FamilyVariations> variations, ObjectProvider<ListingAssets> assets, ConsoleMessages messages,
                       Environment environment, ObjectProvider<com.thanhdatpb.listingguard.api.workspace.alerts.ProjectAlerts> projectAlerts,
-                      ObjectProvider<UsptoChecks> uspto) {
+                      ObjectProvider<UsptoChecks> uspto, ObjectProvider<ReviewHooks> review) {
         this.access = access;
         this.families = families;
         this.views = views;
@@ -118,6 +119,7 @@ public class ListingPageScreen {
         this.environment = environment;
         this.projectAlerts = projectAlerts;
         this.uspto = uspto;
+        this.review = review;
     }
 
     /** The set a listing is in, or the listing that stands alone as a set of one: what the page is made of. */
@@ -181,7 +183,9 @@ public class ListingPageScreen {
                 line.reason())).toList(), WorkspaceOverrides.REASON_MAX);
         FamilyPageViews.Head counts = page.head();
         Listing parent = family.parent();
-        boolean mayStatus = parent != null && access.canEdit(actor, parent.accountId(), parent.ownerAccountId());
+        // a draft in a project that reviews is sent for review from the panel of the review, so "ready to export", which would only be refused, is not offered
+        boolean mayStatus = parent != null && access.canEdit(actor, parent.accountId(), parent.ownerAccountId())
+                && !(parent.status() == ListingStatus.DRAFT && reviewed(actor, parent.accountId()));
         Can can = new Can(page.anyEditable(), mayStatus, access.canChangeOwner(actor, found.account().id()), access.canOpenGate(actor, found.account().id())
                         && page.verdicts().values().stream().noneMatch(com.thanhdatpb.listingguard.api.workspace.ListingStatusService.Verdict::mandatoryBlock),
                 access.can(actor, Operation.IMPORT, found.account().id(), null), access.can(actor, Operation.EXPORT, found.account().id(), owner),
@@ -194,10 +198,15 @@ public class ListingPageScreen {
         return new ListingPageView(rootId.toString(), found.single() ? "SINGLE" : "SET", family.parentSku() == null ? head.sku() : family.parentSku(),
                 parent == null ? head.title() : parent.title(), header, whole(rows), gate,
                 new Head(counts.children(), counts.clean(), counts.warning(), counts.error() + counts.newRisk(), counts.unchecked(), pending), columns, rows,
-                page.rules().stream().map(rule -> new Rule(rule.id(), rule.severity(), rule.levelLabel(), rule.message(), rule.rows(), rule.field(),
-                        rule.template())).toList(), can, focus, links, found.single() ? marketplace(head) : null, can.owner() ? owners(actor, found.account(), page.emails()) : List.of(),
+                can, focus, links, found.single() ? marketplace(head) : null, can.owner() ? owners(actor, found.account(), page.emails()) : List.of(),
                 found.single() ? List.of() : choices(page),
                 columns.stream().map(Column::key).filter(key -> "title".equals(targets.get(key))).findFirst().orElse(null));
+    }
+
+    /** Whether the listings of this account go to a review before they are exported (ADR-072); read with the grants of the request. */
+    boolean reviewed(Actor actor, UUID accountId) {
+        ReviewHooks hooks = review.getIfAvailable();
+        return hooks != null && hooks.required(actor, accountId);
     }
 
     /** The text printed on the product of each member that has one (ADR-105). */
@@ -256,10 +265,9 @@ public class ListingPageScreen {
 
     Row row(FamilyPageViews.GridRow row, String designText) {
         List<Cell> cells = row.cells().stream().map(cell -> new Cell(cell.name(), cell.value(), cell.mark(), cell.markLabel(), cell.editable())).toList();
-        List<String> rules = row.rules().isBlank() ? List.of() : List.of(row.rules().split(" "));
         ListingStatus status = ListingStatus.valueOf(row.status().toUpperCase(Locale.ROOT));
         return new Row(row.id().toString(), row.sku(), row.parent(), row.title(), ListingLabels.status(messages, status), risk(row.auditCode()), row.version(),
-                row.editable(), row.divergent(), row.stale(), row.otherTemplate(), row.needsExport(), row.errors(), row.warnings(), rules, cells,
+                row.editable(), row.divergent(), row.stale(), row.otherTemplate(), row.needsExport(), row.errors(), row.warnings(), cells,
                 row.findingsHref() != null, false, false, designText, "");
     }
 

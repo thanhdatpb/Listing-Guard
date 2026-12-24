@@ -273,11 +273,11 @@ for (const locale of ['vi', 'en'] as const) {
       const partial = { code: 'PARTIAL', label: copy.partial };
       const none = { code: 'NONE', label: copy.none };
       const rows = [partial, none].map((risk, i) => ({
-        ...fixtures.listingPage.rows[i + 1], risk, errors: 0, warnings: 0, rules: [], hasFindings: false,
+        ...fixtures.listingPage.rows[i + 1], risk, errors: 0, warnings: 0, hasFindings: false,
       }));
       await page.route(url => url.pathname === '/app-api/listings/jrs', route => route.fulfill({ json: { data: {
         ...fixtures.listingPage, risk: partial, rows, head: { children: 2, ok: 0, watch: 0, fix: 0, unchecked: 2, pending: 0 },
-        gate: { active: false, lines: [], reasonMax: fixtures.listingPage.gate.reasonMax }, rules: [],
+        gate: { active: false, lines: [], reasonMax: fixtures.listingPage.gate.reasonMax },
       }, meta: {} } }));
       await page.goto('/app/listings/jrs');
       for (const row of rows) {

@@ -13,7 +13,7 @@ const risk = (code: string, label: string) => ({ code, label });
 const cell = (name: string, value: string, mark: string | null = null, editable = true) => ({ name, value, mark, markLabel: mark ? 'Mark ' + mark : null, editable });
 const row = (id: string, sku: string, extra: object = {}) => ({
   id, sku, parent: false, title: 'Mug ' + sku, status: { code: 'DRAFT', label: 'Draft' }, risk: risk('NONE', 'Not checked'), version: 1, editable: true, divergent: false,
-  stale: false, otherTemplate: false, needsExport: false, errors: 0, warnings: 0, rules: [], hasFindings: true, added: false, stopped: false, designText: '',
+  stale: false, otherTemplate: false, needsExport: false, errors: 0, warnings: 0, hasFindings: true, added: false, stopped: false, designText: '',
   cells: [cell(`v.${id}.item_name`, 'Plain mug ' + sku), cell(`v.${id}.bullet_point1`, 'Holds hot drinks')], ...extra,
 });
 const page = (extra: object = {}) => ({
@@ -25,9 +25,8 @@ const page = (extra: object = {}) => ({
   columns: [{ key: 'item_name', label: 'Title', target: 'Title', multiline: false, extra: false, required: true, requiredTip: 'Template X', options: null, mode: 'chars', limit: 20 },
     { key: 'bullet_point1', label: 'Bullet 1', target: 'Bullet', multiline: true, extra: false, required: false, requiredTip: null, options: null, mode: null, limit: null }],
   rows: [row('p', 'MUG-P', { parent: true }),
-    row('c1', 'MUG-P-01', { risk: risk('FIX', 'Fix now'), rules: ['r1'], cells: [cell('v.c1.item_name', 'Plain mug red', 'severe'), cell('v.c1.bullet_point1', 'Holds hot drinks')] }),
-    row('c2', 'MUG-P-02', { risk: risk('OK', 'OK'), rules: [] })],
-  rules: [{ id: 'r1', severity: 'severe', levelLabel: 'Error', message: 'Title has a banned word', rows: 1, field: 'title', template: false }],
+    row('c1', 'MUG-P-01', { risk: risk('FIX', 'Fix now'), cells: [cell('v.c1.item_name', 'Plain mug red', 'severe'), cell('v.c1.bullet_point1', 'Holds hot drinks')] }),
+    row('c2', 'MUG-P-02', { risk: risk('OK', 'OK') })],
   can: { edit: false, status: false, owner: false, openGate: false, copy: true, export: true, check: false, customize: false, add: false, stop: false, images: false, delete: false }, focus: null,
   links: { back: '/app/listings', export: '/app/export/sets', changes: '/app/export/changes' }, marketplace: null, owners: [], choices: [], titleColumn: 'item_name', ...extra,
 });
@@ -43,7 +42,8 @@ function Where() {
 }
 
 function show(answer: (path: string, init?: RequestInit) => Response, path = '/listings/p') {
-  const fetcher = vi.fn(async (input: string, init?: RequestInit) => answer(String(input), init));
+  // what is left to do has its own test (causes.test.tsx): here the listings are not checked, so there is no panel
+  const fetcher = vi.fn(async (input: string, init?: RequestInit) => String(input).endsWith('/causes') ? json({}, 404) : answer(String(input), init));
   vi.stubGlobal('fetch', fetcher);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return { fetcher, ...render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}>
@@ -65,15 +65,6 @@ it('draws a set as a grid with the words of the checks and no "OK" for what was 
   expect(within(parent).queryByText('OK')).toBeNull();
   expect(screen.getAllByText('Fix now').length).toBeGreaterThan(0);
   expect((await axe(container)).violations).toEqual([]);
-});
-
-it('narrows the rows to the ones that have a finding when the person picks it, and shows all again', async () => {
-  show(() => json(page()));
-  await screen.findByRole('table');
-  fireEvent.click(screen.getByRole('button', { name: /Title has a banned word/ }));
-  expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(2);
-  fireEvent.click(screen.getByRole('button', { name: 'app.listing.rules.all' }));
-  expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(4);
 });
 
 it('reads the findings of a row when it is opened, marks the place and goes to the cell', async () => {
@@ -98,7 +89,7 @@ it('says a result of text that has changed is not a result, never an empty list'
 
 it('draws a listing that stands alone as its fields and reads its findings at once', async () => {
   const { fetcher } = show(path => path.includes('/findings/') ? json(findings())
-    : json(page({ kind: 'SINGLE', rows: [row('p', 'ETSY-1', { parent: true })], rules: [], gate: { active: false, lines: [] } })));
+    : json(page({ kind: 'SINGLE', rows: [row('p', 'ETSY-1', { parent: true })], gate: { active: false, lines: [] } })));
   expect(await screen.findByRole('heading', { level: 2, name: 'app.listing.fields' })).toBeDefined();
   expect(screen.queryByRole('table')).toBeNull();
   expect(await screen.findByText('Banned word')).toBeDefined();
@@ -116,7 +107,7 @@ it('asks the USPTO again about the filing a finding of the row names, and offers
     }
     return path.includes('/findings/')
       ? json(findings({ total: 2, groups: [{ ...group, findings: [{ ...group.findings[0], uspto: filing }, { ...group.findings[0], message: 'Another word' }] }] }))
-      : json(page({ kind: 'SINGLE', rows: [row('p', 'ETSY-1', { parent: true })], rules: [], gate: { active: false, lines: [] } }));
+      : json(page({ kind: 'SINGLE', rows: [row('p', 'ETSY-1', { parent: true })], gate: { active: false, lines: [] } }));
   });
   expect(await screen.findByText('Not checked again')).toBeDefined();
   fireEvent.click(screen.getByRole('button', { name: 'app.uspto.check' }));
@@ -130,7 +121,7 @@ it('asks the USPTO again about the filing a finding of the row names, and offers
 it('marks the new risks of a row as seen, only where the person may change it', async () => {
   const { fetcher } = show((path, init) => init?.method === 'POST' ? json({ outcome: 'DONE', notice: 'Marked.' })
     : path.includes('/findings/') ? json(findings({ newRisk: true }))
-    : json(page({ kind: 'SINGLE', rows: [row('p', 'ETSY-1', { parent: true })], rules: [], gate: { active: false, lines: [] } })));
+    : json(page({ kind: 'SINGLE', rows: [row('p', 'ETSY-1', { parent: true })], gate: { active: false, lines: [] } })));
   fireEvent.click(await screen.findByRole('button', { name: 'app.listing.ack' }));
   await waitFor(() => expect(fetcher.mock.calls.some(call => String(call[0]).endsWith('/findings/p/acknowledge'))).toBe(true));
   expect(await screen.findByText('Marked.')).toBeDefined();
@@ -138,14 +129,14 @@ it('marks the new risks of a row as seen, only where the person may change it', 
 
 it('shows no button to mark the new risks of a row the person may not change', async () => {
   show(path => path.includes('/findings/') ? json(findings({ newRisk: true }))
-    : json(page({ kind: 'SINGLE', rows: [row('p', 'ETSY-1', { parent: true, editable: false })], rules: [], gate: { active: false, lines: [] } })));
+    : json(page({ kind: 'SINGLE', rows: [row('p', 'ETSY-1', { parent: true, editable: false })], gate: { active: false, lines: [] } })));
   expect(await screen.findByText('app.listing.findings.new')).toBeDefined();
   expect(screen.queryByRole('button', { name: 'app.listing.ack' })).toBeNull();
 });
 
 it('j and k open the next and the previous listing of the list the person came from, and nothing while typing', async () => {
   sessionStorage.setItem('lg.list.ids', JSON.stringify(['a', 'p', 'z']));
-  show(path => path.includes('/findings/') ? json(findings()) : json(page({ kind: 'SINGLE', rows: [row('p', 'ETSY-1', { parent: true })], rules: [], gate: { active: false, lines: [] } })));
+  show(path => path.includes('/findings/') ? json(findings()) : json(page({ kind: 'SINGLE', rows: [row('p', 'ETSY-1', { parent: true })], gate: { active: false, lines: [] } })));
   await screen.findByRole('heading', { level: 2, name: 'app.listing.fields' });
   const typing = document.createElement('input');
   document.body.appendChild(typing);
@@ -309,7 +300,7 @@ it('shows a person who may read but not change the text, with no box to type int
 it('saves the marketplace details of a listing that stands alone with the version of its row', async () => {
   const market = { itemId: '', storeName: '', liveStatus: '', liveStatuses: [{ code: 'LIVE', label: 'Live' }, { code: 'DRAFT', label: 'Draft' }] };
   const { fetcher } = show((path, init) => init?.method === 'POST' ? saved({ notice: 'Marketplace saved.' }) : path.includes('/findings/') ? json(findings())
-    : json(page({ kind: 'SINGLE', rows: [row('p', 'ETSY-1', { parent: true, version: 4 })], rules: [], gate: { active: false, lines: [] }, marketplace: market, ...mine })));
+    : json(page({ kind: 'SINGLE', rows: [row('p', 'ETSY-1', { parent: true, version: 4 })], gate: { active: false, lines: [] }, marketplace: market, ...mine })));
   await screen.findByRole('heading', { level: 2, name: 'app.listing.market.title' });
   fireEvent.change(screen.getByLabelText('app.listing.market.item'), { target: { value: '12345' } });
   fireEvent.change(screen.getByLabelText('app.listing.market.status'), { target: { value: 'LIVE' } });
@@ -464,7 +455,7 @@ it('stops the children that were chosen, and takes the stop back, then reads the
 
 it('deletes a listing that stands alone only after it asks again, with the version of its row, and goes to the list', async () => {
   const { fetcher } = show((path, init) => init?.method === 'POST' ? done('The listing was deleted.') : path.includes('/findings/') ? json(findings())
-    : json(page({ kind: 'SINGLE', can: { ...mine.can, delete: true }, rows: [row('p', 'ETSY-1', { parent: true })], rules: [], gate: { active: false, lines: [] } })), '/listings/p');
+    : json(page({ kind: 'SINGLE', can: { ...mine.can, delete: true }, rows: [row('p', 'ETSY-1', { parent: true })], gate: { active: false, lines: [] } })), '/listings/p');
   await screen.findByRole('heading', { level: 2, name: 'app.listing.fields' });
   fireEvent.click(screen.getByRole('button', { name: 'app.listing.delete.do' }));
   expect(body(fetcher, 'delete')).toBeNull();
@@ -493,7 +484,7 @@ it('lets a person type the printed text in a set, beside the title, and saves it
 it('shows the printed text of a listing that stands alone with its help, and a finding leads to it', async () => {
   const printed = findings({ groups: [{ field: 'design_text', label: 'app.listing.design.label', column: '@design', template: false,
     findings: [{ severity: 'severe', level: 'Error', message: 'Mark in the printed text', suggestion: null, mark: 'zorvex', source: 'Rule', rule: 'watchlist', start: 0, end: 6, merged: false }] }] });
-  const single = page({ kind: 'SINGLE', rows: [row('p', 'ETSY-1', { parent: true, designText: 'ZORVEX CLUB' })], rules: [], gate: { active: false, lines: [] }, ...mine });
+  const single = page({ kind: 'SINGLE', rows: [row('p', 'ETSY-1', { parent: true, designText: 'ZORVEX CLUB' })], gate: { active: false, lines: [] }, ...mine });
   const { container } = show(path => path.includes('/findings/') ? json(printed) : json(single));
   const box = await screen.findByRole('textbox', { name: 'app.listing.design.label (ETSY-1)' }) as HTMLTextAreaElement;
   expect(box.value).toBe('ZORVEX CLUB');

@@ -12,6 +12,7 @@ import java.security.NoSuchAlgorithmException;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
@@ -131,6 +132,22 @@ public class ListingAssets {
         }
         return jdbc.query("SELECT " + COLUMNS + " FROM workspace_listing_asset WHERE client_id = ? AND listing_id = ? AND deleted_at IS NULL "
                 + "ORDER BY position, created_at", ASSET, actor.clientId(), listing.id()).stream().map(asset -> withFacts(actor, asset)).toList();
+    }
+
+    /** A picture of one of several listings, for a page about a whole set; {@code read} is false while nobody tried to read the text on it. */
+    public record SetPicture(UUID id, UUID listingId, Kind kind, String sha256, boolean read) {
+    }
+
+    /**
+     * The pictures of these listings, which the caller has just read for the person through {@link WorkspaceAccess}, in the order of each listing. One statement,
+     * none without a listing.
+     */
+    public List<SetPicture> ofListings(Actor actor, Collection<Listing> listings) {
+        UUID[] ids = listings.stream().filter(listing -> readable(actor, listing)).map(Listing::id).toArray(UUID[]::new);
+        return ids.length == 0 ? List.of()
+                : jdbc.query("SELECT id, listing_id, kind, sha256, ocr_status IS NOT NULL AS read FROM workspace_listing_asset WHERE client_id = ? "
+                + "AND listing_id = ANY (?) AND deleted_at IS NULL ORDER BY listing_id, position, created_at", (rs, n) -> new SetPicture(rs.getObject("id", UUID.class),
+                rs.getObject("listing_id", UUID.class), Kind.valueOf(rs.getString("kind")), rs.getString("sha256"), rs.getBoolean("read")), actor.clientId(), ids);
     }
 
     /** A picture kept before its metadata was read (V90) is read once, from its bytes; a picture whose object is gone stays unread. */

@@ -12,6 +12,14 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## What is left to do, by cause (ADR-125)
+
+- The page of a listing has a panel "Còn n việc trước khi gửi duyệt" on "Nội dung" and "Ảnh": one card for each cause in all rows and pictures of the set (the same mark, the same missing column), with the number of places, the level, the reason, the source and the date of the data, the worst first. Each card has one main step: replace a mark in every place, fill a missing column like the other rows, go to the place, keep a "Nên xem" with a reason, or ask the designer for a new version. Changes are shown before and after and only put into the grid; nothing is saved by itself. The summary by rule beside the grid is gone.
+- The list of listings says "Vì sao cần xử lý" and "Việc tiếp theo", and the switch "Theo listing / Theo nguyên nhân" shows the same listings by cause, each leading to the bulk fix (needs the work queue, `LISTING_GUARD_WORKSPACE_QUEUE_ENABLED`). Saved filters and addresses keep working.
+- Repair: in a project that reviews, the page of a draft had no button to send it and offered "Sẵn sàng xuất", which was always refused; a listing sent back before it was ever approved had no "Gửi lại". The page now has "Gửi duyệt" or "Gửi lại", and "Gửi duyệt" in the list sends that row after a question.
+- Repair: the time of a step of a design could be stored a fraction of a microsecond later than it was, so its e-mail was sent one round late.
+- No migration, no new flag, `/api/v1` is unchanged. The internal app API gains the paths `causes` and `causes/keep`, `operation` takes `replace` and `fill` with a cause, and the page of a listing loses `rules`. [ADR-125](../adr/ADR-125-what-is-left-by-cause.md)
+
 ## A checked design goes straight to a seller (ADR-124)
 
 - Part of "Kiểm thiết kế" (off by default, `LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED`): "Gửi bản sửa" sends a corrected picture as the next version of the same design, and "Giao cho seller" gives the newest version to a seller of the project. It opens only when nothing is to be fixed or answered and everything that stays "Nên xem" has a written reason.

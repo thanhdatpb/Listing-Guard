@@ -8,7 +8,8 @@ import { ErrorState } from '../../ui/ErrorState';
 import { Skeleton } from '../../ui/Skeleton';
 import { Tabs } from '../../ui/Tabs';
 import { Toast } from '../../ui/Toast';
-import { UsptoStatus, useUsptoPolling } from '../../ui/UsptoCheck';
+import { usePolling } from '../../ui/polling';
+import { UsptoStatus } from '../../ui/UsptoCheck';
 import { ActionButton } from '../../ui/action';
 import { button, copySheet, field, fill, post } from '../shared';
 import type { Envelope } from '../shared';
@@ -154,7 +155,7 @@ export default function Trademark({ t, csrf }: { t: Translate; csrf: string }) {
     setDraft(term);
     if (term) setRecent(current => ({ ...current, [project]: [term, ...(current[project] ?? []).filter(entry => entry !== term)].slice(0, 5) }));
   };
-  const uspto = useUsptoPolling();
+  const uspto = usePolling();
   const view = useQuery<TrademarkData>({
     queryKey: ['trademark', project, tab, query],
     queryFn: ({ signal }) => request<Envelope<TrademarkData>>('/trademark?' + new URLSearchParams({ project, tab, ...(query ? { q: query } : {}) }), { signal }).then(body => body.data),

@@ -20,7 +20,7 @@ import java.util.List;
  */
 @Schema(name = "ListingPage")
 public record ListingPageView(String id, String kind, String sku, String title, Header header, Risk risk, Gate gate, Head head, List<Column> columns,
-                              List<Row> rows, List<Rule> rules, Can can, String focus, Links links, Marketplace marketplace, List<Coded> owners,
+                              List<Row> rows, Can can, String focus, Links links, Marketplace marketplace, List<Coded> owners,
                               List<ColumnChoice> choices,
                               @Schema(nullable = true) String titleColumn) {
 
@@ -67,23 +67,23 @@ public record ListingPageView(String id, String kind, String sku, String title, 
     }
 
     /**
-     * One row, a listing. {@code version} is the version the page was made from (a save sends it back). {@code rules} are the rules that found something in the
-     * row, the ids of {@link Rule}. {@code cells} are in the order of the columns. {@code added} is a child nobody exported yet, in a set that was exported,
-     * and {@code stopped} a child that was stopped (it stays in the set; nothing is deleted). {@code designText} is the text printed on the product (ADR-105),
-     * empty when there is none. {@code name} is what tells a child from the others when its columns say so ("Red / M"), else empty.
+     * One row, a listing. {@code version} is the version the page was made from (a save sends it back). {@code cells} are in the order of the columns.
+     * {@code added} is a child nobody exported yet, in a set that was exported, and {@code stopped} a child that was stopped (it stays in the set; nothing is
+     * deleted). {@code designText} is the text printed on the product (ADR-105), empty when there is none. {@code name} is what tells a child from the others when
+     * its columns say so ("Red / M"), else empty.
      */
     @Schema(name = "ListingPageRow")
     public record Row(String id, String sku, boolean parent, String title, Coded status, Risk risk, long version, boolean editable, boolean divergent,
-                      boolean stale, boolean otherTemplate, boolean needsExport, int errors, int warnings, List<String> rules, List<Cell> cells,
+                      boolean stale, boolean otherTemplate, boolean needsExport, int errors, int warnings, List<Cell> cells,
                       boolean hasFindings, boolean added, boolean stopped, String designText, String name) {
 
         Row marked(boolean added, boolean stopped) {
-            return new Row(id, sku, parent, title, status, risk, version, editable, divergent, stale, otherTemplate, needsExport, errors, warnings, rules, cells,
+            return new Row(id, sku, parent, title, status, risk, version, editable, divergent, stale, otherTemplate, needsExport, errors, warnings, cells,
                     hasFindings, added, stopped, designText, name);
         }
 
         Row named(String name) {
-            return new Row(id, sku, parent, title, status, risk, version, editable, divergent, stale, otherTemplate, needsExport, errors, warnings, rules, cells,
+            return new Row(id, sku, parent, title, status, risk, version, editable, divergent, stale, otherTemplate, needsExport, errors, warnings, cells,
                     hasFindings, added, stopped, designText, name);
         }
     }
@@ -96,12 +96,11 @@ public record ListingPageView(String id, String kind, String sku, String title, 
     public record Cell(String name, String value, String mark, String markLabel, boolean editable) {
     }
 
-    /** A line of the summary: what was found, in how many rows, and the field it is in. */
-    @Schema(name = "ListingPageRule")
-    public record Rule(String id, String severity, String levelLabel, String message, int rows, String field, boolean template) {
-    }
-
-    /** What the person may do on this page; {@code images} says the pictures of listings are kept, so the way to them is shown, {@code delete} that the person may delete this listing (one that stands alone), and {@code preview} that the tab "Xem trước" is on (ADR-121). */
+    /**
+     * What the person may do on this page. {@code status}: they may move it between a draft and ready to export; not for a draft in a project that reviews, which
+     * is sent for review instead (ADR-072). {@code images}: the pictures of listings are kept, so the way to them is shown. {@code delete}: the person may delete
+     * this listing (one that stands alone). {@code preview}: the tab "Xem trước" is on (ADR-121).
+     */
     @Schema(name = "ListingPageCan")
     public record Can(boolean edit, boolean status, boolean owner, boolean openGate, boolean copy, boolean export, boolean check, boolean customize, boolean add,
                       boolean stop, boolean images, boolean delete, boolean preview) {
@@ -222,10 +221,11 @@ public record ListingPageView(String id, String kind, String sku, String title, 
     /**
      * An operation on a column of the grid: {@code common} puts {@code value} into the column of every child, {@code cell} copies the cell of the row {@code row}
      * into the family and {@code pattern} fills the children from {@code template} ({@code {base} - {color}}). {@code edit} is what was typed, so that the preview
-     * is of the text the grid shows.
+     * is of the text the grid shows. {@code replace} puts {@code value} in the place of the phrase {@code cause} names (ADR-125) in every text it was found in and
+     * {@code fill} puts it into the rows that miss the column the cause names; they have no {@code column}.
      */
     @Schema(name = "ListingOperation")
-    public record Operation(String op, String column, String value, String template, String row, Edit edit) {
+    public record Operation(String op, @Schema(nullable = true) String column, String value, String template, String row, Edit edit, @Schema(nullable = true) String cause) {
     }
 
     /**

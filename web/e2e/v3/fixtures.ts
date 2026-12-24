@@ -80,22 +80,22 @@ export const listings = {
     groups: [{ code: '', label: 'Không nhóm' }, { code: 'account', label: 'Nhóm theo tài khoản' }, { code: 'brand', label: 'Nhóm theo brand' }] },
   group: 'brand', groups: [{ filter: 'Kestrel Lane', label: 'Kestrel Lane', listings: 92, fix: 1, watch: 3, unchecked: 2 }, { filter: '', label: 'Không có brand', listings: 52, fix: 1, watch: 0, unchecked: 4 }],
   rows: [
-    listingRow('jrs', 'JRS-0412', 'Áo jersey crop top nữ', 6, 'Kestrel Lane', 'NOW', 'Cần sửa ngay: trademark SUNVALE', 1, ['LIVE', 'Đang bán'], 'hôm nay 09:15', 'Sửa'),
-    listingRow('mug', 'MUG-1180', 'Cốc sứ in tên theo yêu cầu', 2, 'Northwind Tees', 'NOW', 'Cần sửa ngay: trademark Northpeak', 0, ['LIVE', 'Đang bán'], 'hôm qua', 'Sửa'),
+    listingRow('jrs', 'JRS-0412', 'Áo jersey crop top nữ', 6, 'Kestrel Lane', 'NOW', 'Cần sửa ngay: trademark SUNVALE', 1, ['LIVE', 'Đang bán'], 'hôm nay 09:15', 'Xem chỗ cần sửa'),
+    listingRow('mug', 'MUG-1180', 'Cốc sứ in tên theo yêu cầu', 2, 'Northwind Tees', 'NOW', 'Cần sửa ngay: trademark Northpeak', 0, ['LIVE', 'Đang bán'], 'hôm qua', 'Xem chỗ cần sửa'),
     listingRow('tee', 'TEE-0907', 'Áo thun cotton cổ tròn', 8, 'Kestrel Lane', 'FEEDBACK', 'Người duyệt góp ý 2 chỗ', 0, ['CHANGES_REQUESTED', 'Cần sửa theo góp ý'], 'hôm qua', 'Xem góp ý'),
-    listingRow('hat', 'HAT-0315', 'Mũ lưỡi trai thêu chữ', 3, 'Northwind Tees', 'WATCH', 'Thiếu cột bắt buộc (1 dòng)', 0, ['DRAFT', 'Đang soạn'], '2 ngày trước', 'Điền'),
+    listingRow('hat', 'HAT-0315', 'Mũ lưỡi trai thêu chữ', 3, 'Northwind Tees', 'WATCH', 'Thiếu cột bắt buộc (1 dòng)', 0, ['DRAFT', 'Đang soạn'], '2 ngày trước', 'Điền cột thiếu'),
   ],
   page: { number: 1, size: 50, totalItems: 4, totalPages: 1 },
   bulk: { send: true, assign: false, export: true, copy: true, fix: true, assignees: [], recheck: true },
   links: { create: '/app/listings/new', importFile: '/app/import', export: '/app/export/sets', sheet: '/app-api/listings/export' },
-  empty: { code: 'NONE' },
+  empty: { code: 'NONE' }, view: 'listing', views: [{ code: 'listing', label: 'Theo listing' }, { code: 'cause', label: 'Theo nguyên nhân' }], causes: [] as object[],
 };
 
 const risk = (code: string, label: string) => ({ code, label });
 const title = (color: string, size: string) => `Women's Crop Top Football Jersey, Sunvale Style Mesh Tee - ${color}, Size ${size}`;
 const pageRow = (sku: string, color: string, size: string, price: string, parent = false) => ({
   id: sku, sku, parent, name: parent ? '' : `${color} / ${size}`, title: title(color, size), status: coded('LIVE', 'Đang bán'), risk: risk('FIX', 'Cần sửa ngay'), version: 1, editable: true, divergent: false,
-  stale: false, otherTemplate: false, needsExport: false, errors: 1, warnings: 0, rules: ['AMAZON:title_length'], hasFindings: true, added: false, stopped: false, designText: '',
+  stale: false, otherTemplate: false, needsExport: false, errors: 1, warnings: 0, hasFindings: true, added: false, stopped: false, designText: '',
   cells: [['item_name', title(color, size)], ['color', color], ['size', size], ['price', price]].map(([name, value]) => ({ name, value, mark: null, markLabel: null, editable: true })),
 });
 const column = (key: string, label: string, multiline = false) => ({ key, label, target: label, multiline, extra: false, required: key === 'item_name', requiredTip: null,
@@ -110,9 +110,6 @@ export const listingPage = {
   columns: [column('item_name', 'Title', true), column('color', 'Màu'), column('size', 'Size'), column('price', 'Giá')],
   rows: [{ ...pageRow('JRS-0412', '', '', '', true), id: 'jrs' }, pageRow('JRS-0412-S-RD', 'Red', 'S', '$24.99'), pageRow('JRS-0412-M-RD', 'Red', 'M', '$24.99'), pageRow('JRS-0412-L-RD', 'Red', 'L', '$26.99'),
     pageRow('JRS-0412-S-BK', 'Black', 'S', '$24.99'), pageRow('JRS-0412-M-BK', 'Black', 'M', '$24.99'), pageRow('JRS-0412-L-BK', 'Black', 'L', '$26.99')],
-  rules: [{ id: 'AMAZON:trademark', severity: 'severe', levelLabel: 'Cần sửa ngay', message: "Từ 'Sunvale' ở item_name trùng với nhãn hiệu 'SUNVALE' trong danh mục tham chiếu.", rows: 6, field: 'title', template: false },
-    { id: 'AMAZON:required_fields', severity: 'severe', levelLabel: 'Cần sửa ngay', message: 'Thiếu product_description ở 1 child', rows: 1, field: 'description', template: false },
-    { id: 'AMAZON:trademark_fuzzy', severity: 'caution', levelLabel: 'Nên xem', message: "Cụm 'Sun Vale' ở bullet_point giống nhãn hiệu 'SUNVALE' với độ tương đồng 92%.", rows: 1, field: 'title', template: false }],
   can: { edit: true, status: false, owner: false, openGate: false, copy: true, export: true, check: true, customize: true, add: true, stop: false, images: true, delete: false, preview: true },
   focus: null, links: { back: '/app/listings', export: '/app/export/sets', changes: '/app/export/changes' }, marketplace: null, owners: [], choices: [], titleColumn: 'item_name',
 };

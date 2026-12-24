@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { UsptoCheck } from '../api/client';
-import { UsptoStatus, useUsptoPolling } from './UsptoCheck';
+import { usePolling } from './polling';
+import { UsptoStatus } from './UsptoCheck';
 
 const t = (key: string) => key;
 const filing = (extra: Partial<UsptoCheck> = {}): UsptoCheck => ({
@@ -72,7 +73,7 @@ it('shows the owner and the start of the goods, and the rest of them when it is 
 
 it('reads again every five seconds while a filing is being checked, for two minutes each time', () => {
   vi.useFakeTimers();
-  const next = renderHook(() => useUsptoPolling()).result.current;
+  const next = renderHook(() => usePolling()).result.current;
   expect(next('a', undefined)).toBe(false);
   expect(next('a', true)).toBe(5000);
   vi.advanceTimersByTime(119_999);

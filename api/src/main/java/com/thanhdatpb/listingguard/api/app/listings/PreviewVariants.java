@@ -91,6 +91,11 @@ final class PreviewVariants {
         return new Variants(List.copyOf(groups), names);
     }
 
+    /** The headers of the columns the children of a set differ by, or would. */
+    static Set<String> columns(Family family) {
+        return dimensions(family.children(), theme(family)).stream().map(Dimension::header).collect(Collectors.toSet());
+    }
+
     /** The attribute columns of standard fields as names and values, in the order of the names. */
     static List<Attribute> attributesOf(JsonNode fields) {
         List<Attribute> found = new ArrayList<>();

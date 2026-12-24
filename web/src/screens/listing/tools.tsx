@@ -108,7 +108,7 @@ export function Operations({ page, busy, preview, onPreview, onApply, onCancel, 
   const [row, setRow] = useState(page.rows[0]?.id ?? '');
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    onPreview({ op, column, value, template, row });
+    onPreview({ op, column, value, template, row, cause: null });
   };
   const shown = preview ? preview.changes.slice(0, preview.limit) : [];
   return <details className="files-card listing-ops">
