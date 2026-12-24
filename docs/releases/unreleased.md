@@ -12,6 +12,13 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## Ordinary words of the catalog (ADR-130)
+
+- With the real USPTO catalog nearly every listing is "Cần sửa ngay": live marks such as THE, TO, WASH or 20. The new ruleset `trademark-risk-2026-12i` makes one ordinary word information only, a word that is also a famous brand "Nên xem", and a phrase of ordinary words "Nên xem" or "Cần sửa ngay" only where it reads as a brand. A listing keeps ten information findings and their total.
+- **Not served yet:** the noise reduction still serves `12h`, as the measurement of this change alone leaves too many clean listings with a level (30 of 301 "Cần sửa ngay", 269 "Nên xem") ([ADR-130](../adr/ADR-130-a-mark-made-of-ordinary-words.md)). `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12i.yaml` tries it; without it nothing changes.
+- `scripts/measure-trademark.sh` measures the served ruleset on the labelled sets against a catalog and prints totals only.
+- `riskAdjustments.reason` of `/api/v1` can be `ordinary_word`, `brand_word` or `ordinary_phrase` (additive). No migration.
+
 ## Cues from the whole listing (ADR-129)
 
 - With the noise reduction on (off by default) the trademark check serves `trademark-risk-2026-12h`. The name of a character or a team that is also a word ("Belle", "Giants") is "Cần sửa ngay" when its franchise, owner, league, sport or full name stands anywhere in the listing or design: in the title, the bullets, the description, the tags, the typed text or, for a name on the design, on a picture. The name itself never counts. The typed text now counts for the fields as well, for slogans too.
