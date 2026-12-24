@@ -11,7 +11,14 @@ it is reachable on the Compose network only. All business decisions stay in the 
 | `POST /internal/embed` | `{"texts": [...]}` | `{model, dims: 384, vectors[]}` |
 | `POST /internal/look` | multipart, one part `image` (JPEG or PNG) | `{model, list, objects[{code, score, box}]}`: every object of the list, its best score and where. With `?vectors=true` also `dims` and `parts[{box, vector}]`, the image vector of every part (ADR-118) |
 | `POST /internal/logo` | multipart, one part `image` (JPEG or PNG) | `{model, dims, vector}`: the image vector of one logo, without the empty paper around it (ADR-118) |
-| `GET /health` | | `{ocr: {ready, model}, embed: {ready, model}, look: {ready, model}}` |
+| `GET /health` | | `{ocr: {ready, model}, embed: {ready, model}, look: {ready, model}}`; an engine that is off also says `off: true` |
+
+## Engines
+
+`AI_SIDECAR_ENGINES` names the engines to load, separated by commas: `ocr`, `embed`, `look`. Empty or `all` (the default) loads every one; an unknown
+name stops the start ([ADR-133](../docs/adr/ADR-133-reading-the-text-of-designs-on-an-8-gb-server.md)). An engine that is off is never loaded, its routes answer
+`503` with `{"error": "off"}` and no `Retry-After`, `/health` says `off: true`, and the application does not wait for its answer. `look` also serves the
+logo search.
 
 ## Limits
 
