@@ -13462,6 +13462,12 @@
               "type" : "integer",
               "format" : "int64"
             }
+          },
+          "under" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         }
       },

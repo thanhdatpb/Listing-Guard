@@ -143,28 +143,30 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
   const { pathname } = location;
   const [params, setParams] = useSearchParams();
   const localPath = '/app' + pathname;
-  // a screen owns its address and the addresses under it (the tabs of "Kiểm nhanh")
-  const onPath = (href?: string) => {
+  // a screen owns its address and the addresses under it (the tabs of "Kiểm nhanh"); 0: this address is not one of them, else how much of it is
+  const covers = (href?: string) => {
     // "Kiểm từ khóa" of the menu opens one tab of the check screen, which owns every address under /check
     const base = href?.split('?')[0].replace(/^\/app\/check\/keywords$/, '/app/check');
-    return !!base && (localPath === base || localPath.startsWith(base + '/'));
+    return base && (localPath === base || localPath.startsWith(base + '/')) ? base.length : 0;
   };
-  const screen = groups.flatMap(group => group.tabs ?? []).find(tab => onPath(tab.href));
+  // the entry this page belongs to: the row has one link an entry, and the server names the other addresses that are the entry's; of several the closest holds the page
+  const reach = (group: (typeof groups)[number]) => Math.max(0, ...(group.tabs ?? []).map(tab => covers(tab.href)), ...(group.under ?? []).map(covers));
+  const entry = groups.filter(reach).sort((one, other) => reach(other) - reach(one))[0];
   const Screen = pathname in SCREENS ? SCREENS[pathname as keyof typeof SCREENS] : null;
   // "Duyệt" is open to whoever may review, with or without a tab for it, and the notices have no tab: the server refuses who may not read them
   const set = /^\/review\/([^/]+)$/.exec(pathname)?.[1];
   const reviewing = (pathname === '/review' || !!set);
   const notices = !!nav.screens?.NOTIFICATIONS && pathname === '/notifications';
   // one listing or one set: the page of a listing is under the address of the list, so it is open to whoever has the list in the menu
-  const listing = screen && /^\/listings\/(?!new$|clone$|bulk-fix$)([^/]+)$/.exec(pathname)?.[1];
+  const listing = entry && /^\/listings\/(?!new$|clone$|bulk-fix$)([^/]+)$/.exec(pathname)?.[1];
   // the Customize rows of a set and adding children to it are pages of the set, under its address
-  const children = screen && /^\/listings\/([^/]+)\/(customize|add-children|history|images|preview)$/.exec(pathname)?.[1];
+  const children = entry && /^\/listings\/([^/]+)\/(customize|add-children|history|images|preview)$/.exec(pathname)?.[1];
   // a new listing and a clone are pages of the list too
-  const making = !!screen && /^\/listings\/(new|clone)$/.test(pathname);
+  const making = !!entry && /^\/listings\/(new|clone)$/.test(pathname);
   // the bulk fix: its choice, its preview and its runs are pages of the list too
-  const fixing = !!screen && /^\/listings\/bulk-fix(\/.*)?$/.test(pathname);
+  const fixing = !!entry && /^\/listings\/bulk-fix(\/.*)?$/.test(pathname);
   // the result of one design check is a page of the design check (ADR-111)
-  const designCheck = screen && /^\/design-check\/([^/]+)$/.exec(pathname)?.[1];
+  const designCheck = entry && /^\/design-check\/([^/]+)$/.exec(pathname)?.[1];
   // a person who only checks designs has no project to pick and nothing to search
   const designOnly = !!nav.screens?.DESIGN_ONLY;
   const pages = groups.flatMap(group => group.tabs ?? [])
@@ -203,13 +205,11 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
         <nav className="nav" aria-label={t('app.web.navigation')}>
           {/* the pages of administration stand in the personal menu: the sketches have one row and no chevron */}
           {groups.filter(group => group.item?.code !== 'ADMIN').map(group => {
-            const tabs = group.tabs ?? [];
-            const first = tabs[0];
+            const first = group.tabs?.[0];
             if (!first?.href) return null;
-            const current = tabs.some(tab => onPath(tab.href));
             return (
-              <div key={group.item?.code} className={current ? 'nav-group active' : 'nav-group'}>
-                <Address href={first.href} current={screen === first}>{group.item?.label}
+              <div key={group.item?.code} className={group === entry ? 'nav-group active' : 'nav-group'}>
+                <Address href={first.href} current={group === entry && covers(first.href) > 0}>{group.item?.label}
                   {group.counts?.map((count, index) => count > 0 && <span key={index} className="badge">{count}</span>)}
                 </Address>
               </div>
@@ -226,7 +226,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
             {nav.screens?.NOTIFICATIONS && <Link to="/notifications">{t('app.review.notices.title')}</Link>}
             {groups.filter(group => group.item?.code === 'ADMIN').map(group => <nav key={group.item?.code} aria-label={group.item?.label}>
               <strong>{group.item?.label}</strong>
-              <ul className="personal-menu">{group.tabs?.map(tab => tab.href && <li key={tab.item?.code}><Address href={tab.href} current={screen === tab}>{tab.item?.label}</Address></li>)}</ul>
+              <ul className="personal-menu">{group.tabs?.map(tab => tab.href && <li key={tab.item?.code}><Address href={tab.href} current={covers(tab.href) > 0}>{tab.item?.label}</Address></li>)}</ul>
             </nav>)}
             <label>{t('app.web.language')}
               <select value={nav.locale} onChange={event => {
@@ -250,7 +250,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
               {pathname === '/' && (nav.home?.startsWith('/app/')
                 ? <Navigate replace to={nav.home.slice('/app'.length)} />
                 : <ClassicLanding href={nav.home ?? '/console'} />)}
-              {Screen && screen && <Screen t={t} csrf={frame.csrfToken} designs={!!nav.screens?.DESIGNS_GIVEN} />}
+              {Screen && entry && <Screen t={t} csrf={frame.csrfToken} designs={!!nav.screens?.DESIGNS_GIVEN} />}
               {reviewing && (set
                 ? <Routes><Route path="/review/:id" element={<ReviewSet key={set} t={t} csrf={frame.csrfToken} investigationOnly={trademarkReviewer} />} /></Routes>
                 : <ReviewQueue t={t} csrf={frame.csrfToken} investigationOnly={trademarkReviewer} />)}
@@ -277,7 +277,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
               </Routes>}
               {pathname === '/keywords' && <Navigate replace to={{ pathname: '/check/keywords', search: window.location.search }} />}
               {pathname === '/_styleguide' && (nav.screens?.STYLE_GUIDE ? <StyleGuide t={t} /> : <Status kind="forbidden" t={t} />)}
-              {pathname !== '/' && pathname !== '/_styleguide' && pathname !== '/keywords' && !screen && !reviewing && !notices && <Status kind="missing" t={t} />}
+              {pathname !== '/' && pathname !== '/_styleguide' && pathname !== '/keywords' && !entry && !reviewing && !notices && <Status kind="missing" t={t} />}
             </>}
           </Suspense>
         </ErrorBoundary>

@@ -8,6 +8,12 @@ import { request, translator } from './api/client';
 import { Search } from './Search';
 import type { Frame } from './api/client';
 
+// the shell only has to choose the screen here: what a screen shows has its own tests
+vi.mock('./screens/import', () => ({ default: () => <p>the import</p> }));
+vi.mock('./screens/export/sets', () => ({ default: () => <p>the export of sets</p> }));
+vi.mock('./screens/settings', () => ({ default: () => <p>the settings</p> }));
+vi.mock('./screens/overview/report', () => ({ default: () => <p>the report</p> }));
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -21,10 +27,10 @@ test('the role menu and project come from nav', async () => {
       home: '/app/listings', locale: 'vi', project: 'all', roleLabel: 'Người bán', clientDisplayName: 'Acme Studio', displayName: 'Minh Anh',
       screens: { LISTINGS: true },
       viewer: { email: 'seller@example.test', accountId: 'sample', clientRole: { code: 'MEMBER', label: 'Thành viên' }, projects: [] },
-      groups: [{ item: { code: 'LISTINGS', label: 'Listing' }, counts: [2],
+      groups: [{ item: { code: 'LISTINGS', label: 'Listing' }, counts: [2], under: [],
         tabs: [{ item: { code: 'LISTINGS', label: 'Listing' }, href: '/app/listings' }] },
       // a screen that has no React version yet leads to its page of the console
-      { item: { code: 'REVIEW', label: 'Duyệt' }, counts: [],
+      { item: { code: 'REVIEW', label: 'Duyệt' }, counts: [], under: [],
         tabs: [{ item: { code: 'REVIEW', label: 'Duyệt' }, href: '/app/review' }] }],
     },
   };
@@ -49,6 +55,63 @@ test('the role menu and project come from nav', async () => {
     .toEqual(['Project', 'language']);
   expect(screen.getByRole('option', { name: 'Acme Studio · Toàn bộ project' })).toBeTruthy();
   expect((await axe(container, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
+});
+
+const entry = (code: string, href: string, under: string[] = []) =>
+  ({ item: { code, label: code }, tabs: [{ item: { code, label: code }, href }], counts: [], under });
+
+/** The row as the server gives it: one link an entry, and the addresses that belong to it without one. */
+function shell(path: string, groups: ReturnType<typeof entry>[]) {
+  const frame: Frame = {
+    csrfToken: 'masked',
+    nav: {
+      home: '/app/overview', locale: 'vi', project: 'all', roleLabel: 'Lead', clientDisplayName: 'Acme Studio', displayName: 'Minh Anh', screens: {}, groups,
+      viewer: { email: 'lead@example.test', accountId: 'sample', clientRole: { code: 'MEMBER', label: 'Member' }, projects: [] },
+    },
+  };
+  render(<QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter basename="/app" initialEntries={['/app' + path]}><FrameView frame={frame} t={key => key} /></MemoryRouter>
+  </QueryClientProvider>);
+}
+const current = () => screen.getAllByRole('link').filter(link => link.getAttribute('aria-current') === 'page').map(link => link.textContent);
+const active = () => [...document.querySelectorAll('.nav-group.active')].map(group => group.textContent);
+
+const lead = [entry('PROJECT_STATUS', '/app/overview'), entry('LISTINGS', '/app/listings?project=one', ['/app/import', '/app/export']),
+  entry('SETTINGS', '/app/projects/members?project=one', ['/app/projects'])];
+
+test.each([
+  ['/import', 'the import', 'LISTINGS'],
+  ['/export/sets', 'the export of sets', 'LISTINGS'],
+  ['/projects/brands', 'the settings', 'SETTINGS'],
+  ['/projects', 'the settings', 'SETTINGS'],
+])('%s has no link in the row: it opens and its entry is the current one', async (path, text, code) => {
+  shell(path, lead);
+  expect(await screen.findByText(text)).toBeTruthy();
+  expect(screen.queryByText('app.web.missing')).toBeNull();
+  expect(active()).toEqual([code]);
+  // the link of the entry leads to another page, so it is not said to be this one
+  expect(current()).toEqual([]);
+});
+
+test('a page of the row says it is the current one', async () => {
+  shell('/projects/members', lead);
+  expect(await screen.findByText('the settings')).toBeTruthy();
+  expect(active()).toEqual(['SETTINGS']);
+  expect(current()).toEqual(['SETTINGS']);
+});
+
+test('an address that belongs to no entry is not found', async () => {
+  shell('/export/sets', [entry('LISTINGS', '/app/listings')]);
+  expect(await screen.findByText('app.web.missing')).toBeTruthy();
+  expect(screen.queryByText('the export of sets')).toBeNull();
+  expect(active()).toEqual([]);
+});
+
+test('of two entries that hold an address the closer one is the current one', async () => {
+  shell('/overview/report', [entry('PROJECT_STATUS', '/app/overview'), entry('REPORT', '/app/overview/report')]);
+  expect(await screen.findByText('the report')).toBeTruthy();
+  expect(active()).toEqual(['REPORT']);
+  expect(current()).toEqual(['REPORT']);
 });
 
 test('a missing message displays its key and logs a warning', () => {

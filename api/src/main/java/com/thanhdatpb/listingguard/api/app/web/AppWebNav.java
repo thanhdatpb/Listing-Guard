@@ -20,11 +20,13 @@ import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectRo
 import com.thanhdatpb.listingguard.api.workspace.queue.QueueService;
 import com.thanhdatpb.listingguard.api.workspace.review.ReviewStore;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import org.springframework.beans.factory.ObjectProvider;
@@ -44,7 +46,13 @@ public class AppWebNav {
     public record Link(Coded item, String href) {
     }
 
-    public record Group(Coded item, List<Link> tabs, List<Long> counts) {
+    /**
+     * One entry of the menu. The row draws the first of its {@code tabs} and the search finds them all.
+     *
+     * @param under addresses that belong to the entry without a link of their own, each with what stands below it (the export under the list of a lead): the shell
+     *              opens them and marks the entry. It is no right: the server answers for every page
+     */
+    public record Group(Coded item, List<Link> tabs, List<Long> counts, List<String> under) {
     }
 
     /** {@code displayName} is the name of the account's person (V82), empty when none was given: the shell then writes the e-mail address's first letter. */
@@ -202,7 +210,45 @@ public class AppWebNav {
         if (viewer.admin()) {
             view.nav().groups().stream().filter(group -> group.item().code().equals("ADMIN")).findFirst().ifPresent(group -> menu.add(group(viewer, group, project)));
         }
-        return menu;
+        return placed(menu);
+    }
+
+    /** Leaves an address in one entry only: the one that links to it, else the first that holds it. */
+    private static List<Group> placed(List<Group> menu) {
+        Set<String> taken = new HashSet<>();
+        menu.forEach(group -> group.tabs().forEach(tab -> taken.add(tab.href().split("\\?")[0])));
+        return menu.stream().map(group -> new Group(group.item(), group.tabs(), group.counts(), group.under().stream().filter(taken::add).toList())).toList();
+    }
+
+    /** The pages of the app that are reached from inside an entry: the row has one link an entry, so without this they would not open. */
+    private List<String> under(Viewer viewer, String entry) {
+        return switch (entry) {
+            case LISTINGS -> files(viewer);
+            // an owner has no entry for the listings: the numbers of the overview lead to them
+            case PROJECT_STATUS -> {
+                List<String> pages = new ArrayList<>();
+                if (viewer.owner()) {
+                    pages.add(AppWebRoutes.LISTINGS.path());
+                    pages.addAll(files(viewer));
+                    pages.add(AppWebRoutes.PROJECTS.path());
+                }
+                yield pages;
+            }
+            case SETTINGS -> List.of(AppWebRoutes.PROJECTS.path());
+            default -> List.of();
+        };
+    }
+
+    /** The import of whoever may import and the export of whoever takes listings out: a person who only reviews does not (ADR-080, decision 3). */
+    private List<String> files(Viewer viewer) {
+        List<String> pages = new ArrayList<>();
+        if (screens.open(viewer, ScreenId.IMPORT)) {
+            pages.add(AppWebRoutes.IMPORT.path());
+        }
+        if (viewer.owner() || viewer.admin() || viewer.has(ProjectRole.LEAD) || viewer.has(ProjectRole.SELLER)) {
+            pages.add(AppWebRoutes.EXPORT.path());
+        }
+        return pages;
     }
 
     private static String scoped(String address, String project) {
@@ -235,7 +281,7 @@ public class AppWebNav {
         if (link == null) {
             return null;
         }
-        return new Group(new Coded(entry, link.item().label()), List.of(link), counts(viewer, entry, view));
+        return new Group(new Coded(entry, link.item().label()), List.of(link), counts(viewer, entry, view), under(viewer, entry));
     }
 
     /** The first page of the settings the viewer may open. */
@@ -327,7 +373,11 @@ public class AppWebNav {
             return new Link(item, href);
         }).toList();
         List<Long> counts = group.badges().stream().map(badge -> count(viewer, badge)).filter(Objects::nonNull).toList();
-        return new Group(label(viewer, group.item()), tabs, counts);
+        // an ADMIN who is in no project has no entry for the listings and the board: the pages of administration lead to them
+        List<String> under = new ArrayList<>(List.of(AppWebRoutes.LISTINGS.path()));
+        under.addAll(files(viewer));
+        under.add(AppWebRoutes.OVERVIEW.path());
+        return new Group(label(viewer, group.item()), tabs, counts, under);
     }
 
     private Coded label(Viewer viewer, Coded item) {

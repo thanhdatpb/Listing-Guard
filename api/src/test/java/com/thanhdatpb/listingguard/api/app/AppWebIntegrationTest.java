@@ -128,6 +128,35 @@ class AppWebIntegrationTest extends AppApiTestBase {
         mvc.perform(get("/app-api/nav")).andExpect(status().isUnauthorized());
     }
 
+    /**
+     * The row has one link an entry, so a page that is reached from inside an entry (the import and the export from the list, the brands from the settings) has to be
+     * named with it: without that the shell answered "not found" for pages the server serves.
+     */
+    @Test
+    void aPageWithoutALinkInTheRowBelongsToAnEntry() throws Exception {
+        assertThat(under("lead", "LISTINGS")).containsExactly("/app/export");
+        assertThat(under("lead", "SETTINGS")).containsExactly("/app/projects");
+        assertThat(under("lead", "PROJECT_STATUS")).isEmpty();
+        assertThat(under("owner", "PROJECT_STATUS")).contains("/app/listings", "/app/import", "/app/export");
+        // a seller has an entry of their own for the export and may not import: no address stands in two entries, and none is named that is closed
+        assertThat(under("seller", "LISTINGS")).isEmpty();
+        assertThat(under("reviewer", "LISTINGS")).isEmpty();
+        assertThat(under("admin", "ADMIN")).contains("/app/listings", "/app/export").doesNotContain("/app/import", "/app/projects");
+    }
+
+    private java.util.List<String> under(String who, String entry) throws Exception {
+        RequestContextHolder.resetRequestAttributes();
+        var groups = body(mvc.perform(get("/app-api/nav").param("project", "all").with(signedIn(user(who)))).andExpect(status().isOk()).andReturn()).path("nav").path("groups");
+        for (var group : groups) {
+            if (group.path("item").path("code").asText().equals(entry)) {
+                java.util.List<String> found = new java.util.ArrayList<>();
+                group.path("under").forEach(address -> found.add(address.asText()));
+                return found;
+            }
+        }
+        throw new AssertionError(who + " has no entry " + entry + ": " + groups);
+    }
+
     @Test
     void writesRequireTheMaskedTokenInTheHeader() throws Exception {
         var session = new MockHttpSession();
