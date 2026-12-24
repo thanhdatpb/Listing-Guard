@@ -8,7 +8,7 @@
 
 ## Bật và kiểm tra
 
-Dùng tài khoản OWNER hoặc ADMIN có quyền `MANAGE_PROJECT` trên project. Mở **Cài đặt → Projects**, chọn project, trong **Cài đặt project** đặt **Xác minh nhãn hiệu trước khi đăng** thành **Yêu cầu kiểm tra đầy đủ với catalog**, rồi lưu. Tên khóa là `trademark.verification`, giá trị là `REQUIRE_COMPLETE_CATALOG`. API nội bộ dùng form settings hiện có và kiểm tra quyền trên project.
+Dùng tài khoản OWNER hoặc ADMIN có quyền `MANAGE_PROJECT` trên project. Mở **Quản trị → Tất cả project**, chọn project, trong **Cài đặt project** đặt **Xác minh nhãn hiệu trước khi đăng** thành **Yêu cầu kiểm tra đầy đủ với catalog**, rồi lưu. Tên khóa là `trademark.verification`, giá trị là `REQUIRE_COMPLETE_CATALOG`. API nội bộ dùng form settings hiện có và kiểm tra quyền trên project.
 
 Tại màn hình Listing, lọc theo tài khoản pilot, chọn các listing cần phát hành và dùng thao tác Kiểm tra lại. Các listing cũ, đã duyệt, đã xuất hoặc đang bán có thể cần rà lại. Đợi lượt rà kết thúc. Dùng một listing đủ bằng chứng, một listing chưa kiểm và một family có dòng bị giữ để thử preview rồi kiểm tra nội dung file hoặc clipboard bằng tài khoản đúng vai trò. Kiểm thử Amazon Custom và thao tác gỡ nếu dùng trong pilot.
 

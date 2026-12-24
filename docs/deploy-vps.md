@@ -337,7 +337,7 @@ docker compose --profile prod --profile admin run --rm -v /tmp/projects.csv:/dat
 docker compose --profile prod up -d --no-deps api
 ```
 
-Rồi thêm email vào policy Allow trên Cloudflare. Kiểm: `admin account list acme`. Dùng **ADMIN** cho tác vụ quản trị và **OWNER** cho người theo dõi tổng quan project (xem [mục 13](#13-lỗi-đã-biết)).
+Rồi thêm email vào policy Allow trên Cloudflare. Kiểm: `admin account list acme`, hoặc trong app ở **Quản trị → Mọi người**: bộ lọc "Chưa có project" là người vào được mà chưa thấy listing nào. Dùng **ADMIN** cho tác vụ quản trị và **OWNER** cho người theo dõi tổng quan project (xem [mục 13](#13-lỗi-đã-biết)).
 Gmail bỏ qua phần `+...`: `<tên>+pilot@gmail.com` là một tài khoản riêng trong Listing Guard nhưng mã PIN của Access về hộp thư `<tên>@gmail.com`.
 
 **Xoá:** gỡ email khỏi `.env` và policy Access, xoá tài khoản (`DELETE FROM account WHERE email = 'seller1@example.com';`, khoá ngoại như
@@ -371,7 +371,7 @@ bash $T check                                      # kiểm mọi phần đang b
 ```
 
 `pictures off` tắt luôn `takedowns` và `logos`; sau khi bật lại `pictures` thì bật lại từng phần. `pictures` và `preview` dùng chung kho ảnh: tắt phần này thì kho
-ảnh vẫn bật khi phần kia đang bật. `preview on` cần trang listing của app; thiếu dòng nào trong `.env` thì script nói tên dòng đó. Cách dùng hai phần đó:
+ảnh vẫn bật khi phần kia đang bật. Trong app, **Quản trị → Tổng quan** nói phần kiểm nào đang chạy, đang tắt hay có lỗi, và nhân viên phải tự làm gì khi một phần tắt. `preview on` cần trang listing của app; thiếu dòng nào trong `.env` thì script nói tên dòng đó. Cách dùng hai phần đó:
 [thiết kế đã bị gỡ](taken-down-designs.md), [thư viện logo](logo-gallery.md) (thư viện trống thì `logos on` chỉ báo và vẫn bật).
 
 **Catalog mỗi tháng.** Nhập lại tháng đang dùng không đổi gì: cùng file thì script nói "Catalog này đã có sẵn trong database", thêm `--pin` thì
@@ -512,7 +512,7 @@ Các mục dưới đây ghi lại thay đổi sau lần kiểm tra trên VPS ng
 
 | Lỗi | Cách xử lý hiện tại |
 |---|---|
-| Trang mở đầu cho OWNER | Trong chế độ workspace, OWNER mở Bảng điều hành khi tính năng này đã bật và client có project. Khi bảng chưa bật hoặc chưa có project, OWNER mở danh sách project. Trang mở đầu chỉ trình bày thông tin tổng quan. |
+| Trang mở đầu cho OWNER | Trong chế độ workspace, OWNER mở Bảng điều hành khi tính năng này đã bật và client có project. Khi bảng chưa bật hoặc chưa có project, OWNER mở **Quản trị → Tổng quan**. Trang mở đầu chỉ trình bày thông tin tổng quan. |
 | Thiếu log 403/404 | `/console` và `/app-api` ghi WARN cho 403 và INFO cho 404. Tra theo mã yêu cầu. Log ghi phương thức, mẫu đường dẫn, mã tài khoản, vai trò và lý do ngắn. Đường dẫn chưa khớp route hiện dưới dạng `{unmapped}`. |
 | Lệnh nạp từ thông thường báo `Unknown command` | Dùng lệnh chuẩn ở [mục 9a](#9a-danh-sách-từ-thông-thường-và-adr-082). |
 | Tên client chỉ là slug | V81 thêm `client.display_name` và lấy slug làm giá trị ban đầu. Console và ô chọn project của `/app` dùng tên hiển thị. |

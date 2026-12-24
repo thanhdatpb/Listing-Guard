@@ -609,13 +609,15 @@ Mọi quyết định đi qua một dịch vụ (`ProjectAccess`); quyền đọ
 - **Watchlist**: chọn phạm vi "cả client" hoặc một project. Một lần quét listing của project dùng **phần hợp** của watchlist client và watchlist project (mục trùng thì lấy của client). Đổi watchlist một project chỉ rà lại
   tài khoản của project đó. ADMIN và OWNER đổi watchlist client; LEAD, OWNER và ADMIN đổi watchlist project; người khác chỉ đọc.
 - **Nhập**: chọn project rồi tài khoản (chỉ các tài khoản mình được ghi). Cột brand trong file (ví dụ `brand_name`) khác brand của tài khoản thì **mỗi dòng đó có cảnh báo ở bước xem trước**; dòng vẫn được ghi.
-- **Menu** chỉ hiện việc mình làm được: seller không thấy mục project nào; lead thấy Thành viên, Brand, Tài khoản; OWNER thấy cả Project.
+- **Menu** chỉ hiện việc mình làm được: seller không thấy mục project nào; lead thấy Thành viên, Brand, Tài khoản; OWNER thấy cả Project. Ở `/app`, OWNER và ADMIN có mục **Quản trị** gom mọi trang này
+  ([ADR-126](adr/ADR-126-administration-menu.md)): **Mọi người** là bảng mọi tài khoản của client kèm project, vai trò và số listing phụ trách, lọc được "Chưa có project" và "Đang khóa", và thêm người vào
+  project ngay tại đó.
 
 ### 15.4 Người dùng mới và danh sách email của Cloudflare Access
 
 Trang Thành viên **không tạo người dùng**. Tài khoản console tạo bằng `account import` ([ADR-053](adr/ADR-053-pilot-onboarding-kit.md)), và email phải nằm trong **chính sách Allow của Cloudflare Access** của ứng dụng pilot
 cùng `LISTING_GUARD_CONSOLE_ACCESS_ALLOWED_EMAILS` (hoặc `..._ALLOWED_DOMAINS`). Thứ tự khi thêm một người: (1) thêm email vào chính sách Allow của Cloudflare Access (Zero Trust → Access → Applications → Policies);
-(2) chạy `account import` với `role=MEMBER` (lệnh in danh sách email để dán vào `LISTING_GUARD_CONSOLE_ACCESS_ALLOWED_EMAILS` nếu dùng danh sách riêng); (3) mở **Thành viên** và thêm người đó vào project với vai trò.
+(2) chạy `account import` với `role=MEMBER` (lệnh in danh sách email để dán vào `LISTING_GUARD_CONSOLE_ACCESS_ALLOWED_EMAILS` nếu dùng danh sách riêng); (3) mở **Thành viên** (OWNER và ADMIN: **Quản trị → Mọi người → Chưa có project**) và thêm người đó vào project với vai trò.
 Gỡ một người: gỡ khỏi project (mất quyền xem project ngay), rồi gỡ khỏi chính sách Allow nếu họ nghỉ hẳn; trước đó dùng **Chuyển listing** để giao lại listing họ phụ trách.
 
 ### 15.5 Lệnh admin: thiết lập lần đầu từ CSV

@@ -1,6 +1,6 @@
 # Vận hành catalog nhãn hiệu
 
-Trong **Cài đặt → Project → Vận hành catalog nhãn hiệu**, OWNER và ADMIN xem phiên bản app đang phục vụ, phiên bản ghim nếu có, bản nhập gần nhất, bản kích hoạt gần nhất và ruleset đang dùng. Màn hình chỉ đọc. Số liệu listing và job chỉ lấy từ tài khoản đang bật thuộc project mà người xem được phép truy cập trong tenant. Bộ đếm **đã kiểm** yêu cầu audit đủ phần nhãn hiệu trên catalog đang hiển thị và nội dung, readings ảnh hiện hành. Đây là tiến độ theo catalog. Điều kiện xuất strict còn kiểm bằng chứng, policy, profile, template và watchlist.
+Trong **Quản trị → Dữ liệu trademark** (`/app/admin/trademark-data`), OWNER và ADMIN xem phiên bản app đang phục vụ, phiên bản ghim nếu có, bản nhập gần nhất, bản kích hoạt gần nhất và ruleset đang dùng. Màn hình chỉ đọc. Số liệu listing và job chỉ lấy từ tài khoản đang bật thuộc project mà người xem được phép truy cập trong tenant. Bộ đếm **đã kiểm** yêu cầu audit đủ phần nhãn hiệu trên catalog đang hiển thị và nội dung, readings ảnh hiện hành. Đây là tiến độ theo catalog. Điều kiện xuất strict còn kiểm bằng chứng, policy, profile, template và watchlist.
 
 | Dữ liệu | Cách đọc |
 | --- | --- |

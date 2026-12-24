@@ -37,7 +37,7 @@ On a server with Docker Compose, `scripts/vps/trademark-setup.sh pictures on` se
 | Attach to a listing | No (edits no listing) | Listings they may edit | Yes | No (edits no listing) | Listings they may edit | No |
 | Any other screen or API | No (403) | As before | As before | As before | As before | As before |
 
-A lead, an owner or an admin gives the role in "Cài đặt › Thành viên" (the choice is there only while the flag is on). A person
+A lead gives the role in "Cài đặt › Thành viên project", an owner or an admin in "Quản trị › Mọi người" (the choice is there only while the flag is on). A person
 who is only a designer has no project picker and no search; `/app` opens the design check.
 
 ## Using it

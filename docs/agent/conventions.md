@@ -433,4 +433,6 @@ contract tools and release workflow continue to discover exactly one active base
 `web` builds before `api` in the Maven reactor. `./mvnw -B verify` runs the web checks with managed Node.
 Use `-Pweb-system-node` in Cloud and `-Dskip.web=true` for a Java-only local check.
 Keep business state and permissions in Java, and regenerate the internal contract after changes.
+A new check that can find something on a listing, a design or a file gets a row in `AdminChecks` (ADR-126), with one sentence for staff for every state it can have;
+a new page of administration gets a line in `AdminMenu`.
 See [the frontend guide](../frontend.md) for commands and rollout.
