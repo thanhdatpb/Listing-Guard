@@ -51,6 +51,13 @@ final class GoldenSets {
             return new TrademarkCheckInput(title, List.of(), bullets, description, brand, null, searchTerms, null);
         }
 
+        /** The texts of the fields, as they stand beside the printed text of the same listing. */
+        List<String> texts() {
+            List<String> texts = new ArrayList<>(bullets);
+            texts.addAll(List.of(title, description, searchTerms, brand));
+            return texts;
+        }
+
         TrademarkCheckInput printed() {
             return TrademarkCheckInput.ofTitle(imageText);
         }

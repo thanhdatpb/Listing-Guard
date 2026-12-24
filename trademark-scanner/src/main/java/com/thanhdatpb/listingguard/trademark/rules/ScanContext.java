@@ -84,7 +84,7 @@ public final class ScanContext {
 
     /**
      * @param printed the text is printed on the product, so the ruleset's {@code printed_text} section applies (ADR-114)
-     * @param beside  the other texts of the same listing or design (ADR-122): not scanned, a cue of a phrase may stand there
+     * @param beside  the other texts of the same listing or design (ADR-122): not scanned, a cue of a phrase or a name may stand there
      */
     public static ScanContext create(TrademarkRuleset ruleset, TrademarkCatalog catalog, TextNormalizer normalizer,
                                      CanonicalInput canonical, String productType, Set<Integer> productClasses,

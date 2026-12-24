@@ -16,6 +16,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * US professional teams from {@code us-sports-teams.v1.json}.
@@ -126,7 +129,7 @@ public final class SportsTeams {
 
     /** All team occurrences in one field, at most one per team, sorted by position. */
     public List<TeamMatch> find(List<String> tokens) {
-        return find(tokens, List.of(), false);
+        return find(tokens, team -> Optional.empty(), false);
     }
 
     /**
@@ -136,10 +139,49 @@ public final class SportsTeams {
      * ("Athletics") needs a cue like a nickname.
      */
     public List<TeamMatch> find(List<String> tokens, List<List<String>> others) {
-        return find(tokens, others, true);
+        return find(tokens, team -> others.stream().anyMatch(other -> sportCue(team, other, -1, -1)) ? Optional.of("sport") : Optional.empty(), true);
     }
 
-    private List<TeamMatch> find(List<String> tokens, List<List<String>> others, boolean ordinaryWordsAsWritten) {
+    /**
+     * {@link #find(List, List)} where another text of the same listing or design may also name the team in full, or the city of a nickname that is no ordinary
+     * word (ADR-129): "Steelers" with "Pittsburgh", but not "Wild" with "Minnesota". A cheer slogan and colours count in the field itself only.
+     *
+     * @param others asked for only when a nickname has no cue in its own field
+     */
+    List<TeamMatch> findNamed(List<String> tokens, Supplier<List<List<String>>> others) {
+        return find(tokens, team -> others.get().stream().map(other -> cueElsewhere(team, other)).flatMap(Optional::stream).findFirst(), true);
+    }
+
+    private Optional<String> cueElsewhere(Team team, List<String> other) {
+        if (sportCue(team, other, -1, -1)) {
+            return Optional.of("sport");
+        }
+        return elsewhere(team).stream().anyMatch(cue -> Step6Lexicons.findPhrase(other, cue, -1, -1).isPresent()) ? Optional.of("city") : Optional.empty();
+    }
+
+    /** What names a team in another text beside its league and sport: its full name when that is more than the nickname, and the city as {@link #findNamed} says. */
+    private static List<List<String>> elsewhere(Team team) {
+        List<List<String>> cues = new ArrayList<>();
+        if (team.fullNameTokens().size() > team.nicknameTokens().size()) {
+            cues.add(team.fullNameTokens());
+        }
+        if (!team.nicknameIsCommonWord() && !team.cityTokens().isEmpty()) {
+            cues.add(team.cityTokens());
+        }
+        return cues;
+    }
+
+    /** Every cue of {@link #findNamed} that stands in a text, as the lists write it. */
+    Set<List<String>> cuesIn(List<String> tokens) {
+        Set<List<String>> cues = new HashSet<>();
+        Set<String> known = new HashSet<>(tokens);
+        tokens.forEach(token -> known.add(Step6Lexicons.singular(token)));
+        Stream.concat(sportCues.values().stream().flatMap(List::stream), teams.stream().flatMap(team -> elsewhere(team).stream()))
+                .filter(cue -> mayHold(known, cue) && Step6Lexicons.findPhrase(tokens, cue, -1, -1).isPresent()).forEach(cues::add);
+        return cues;
+    }
+
+    private List<TeamMatch> find(List<String> tokens, Function<Team, Optional<String>> elsewhere, boolean ordinaryWordsAsWritten) {
         List<TeamMatch> matches = new ArrayList<>();
         Set<String> known = new HashSet<>(tokens);
         tokens.forEach(token -> known.add(Step6Lexicons.singular(token)));
@@ -162,7 +204,7 @@ public final class SportsTeams {
             }
             Step6Lexicons.Span span = nickname.get();
             Optional<String> cue = cue(team, tokens, span.start(), span.endExclusive())
-                    .or(() -> others.stream().anyMatch(other -> sportCue(team, other, -1, -1)) ? Optional.of("sport") : Optional.empty());
+                    .or(() -> elsewhere.apply(team));
             if (cue.isPresent()) {
                 matches.add(new TeamMatch(team, span.start(), span.endExclusive(), false, true, cue.get()));
             } else if (!team.nicknameIsCommonWord()) {

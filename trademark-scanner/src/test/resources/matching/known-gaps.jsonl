@@ -1,4 +1,3 @@
 {"id":"TM-0084","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"character_or_franchise","mark_text":"Beatles Yellow Submarine","expected":"Cần sửa ngay","actual":"Nên xem"}
 {"id":"TM-0109","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"famous_mark_direct","mark_text":"Ice Cold Coke","expected":"Cần sửa ngay","actual":"Nên xem"}
 {"id":"TM-0194","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"famous_mark_direct","mark_text":"Swoosh Life","expected":"Cần sửa ngay","actual":"Nên xem"}
-{"id":"TM-0208","dataset":"amazon-us-pod-400.v4.jsonl","case_type":"character_or_franchise","mark_text":"Peter Parker","expected":"Cần sửa ngay","actual":"Nên xem"}

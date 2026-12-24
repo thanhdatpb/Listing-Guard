@@ -27,8 +27,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * The names of the well-known lists in one listing or one picture (ADR-115): characters, US teams, protected event terms and the Wikidata snapshot. Being on a list
@@ -36,7 +39,7 @@ import java.util.function.Supplier;
  * owner are those of {@link Step5bExtension}: this class only joins them.
  *
  * <p>The texts of one call belong together: a name that needs a cue (a character called Belle, a team called Giants) is reported only when its franchise, its owner,
- * another name of the franchise or its sport is named somewhere in them.
+ * another name of the franchise or its sport is named somewhere in them. A ruleset may have the other texts of the listing or design count for that too (ADR-129).
  *
  * <p>A ruleset may also name the list of slogans, product names, fan names and catchphrases (ADR-122). A phrase of it that people also say in ordinary English is
  * reported without a cue too, in a group of its own ({@link Group#PHRASE_ORDINARY_SENSE}), and here only the names of its owner and the cues of its entry count.
@@ -59,8 +62,13 @@ public final class FamousNames {
      * @param name         the name as the list writes it
      * @param detail       the franchise, the league, the event or whose phrase it is; empty for the other groups
      * @param review       the list suggests to look at it, not to fix it
+     * @param instead      how to write the kind of product without the name; empty when the list does not say
      */
-    public record Match(Group group, int text, int start, int endExclusive, String name, String detail, boolean review) {
+    public record Match(Group group, int text, int start, int endExclusive, String name, String detail, boolean review, String instead) {
+
+        Match(Group group, int text, int start, int endExclusive, String name, String detail, boolean review) {
+            this(group, text, start, endExclusive, name, detail, review, "");
+        }
     }
 
     private static final String DIRECTORY = "matching/";
@@ -74,7 +82,7 @@ public final class FamousNames {
     }
 
     /** One way to write an entry of the list of phrases. */
-    private record Phrase(String text, String owner, Group group, boolean needsCue, List<String> tokens, Set<List<String>> cues) {
+    private record Phrase(String text, String owner, Group group, boolean needsCue, List<String> tokens, Set<List<String>> cues, String instead) {
     }
 
     private final SportsTeams teams;
@@ -86,6 +94,8 @@ public final class FamousNames {
     private int longestCharacter;
     /** The first word of a phrase to the phrases that begin with it; empty when the ruleset does not name their list. */
     private final Map<String, List<Phrase>> phrases = new HashMap<>();
+    /** The cues of every character and phrase that needs one. */
+    private final Set<List<String>> everyCue = new LinkedHashSet<>();
 
     public FamousNames(FamousNameSettings settings, NormalizationSettings normalization) {
         TextNormalizer normalizer = new TextNormalizer(normalization);
@@ -94,9 +104,11 @@ public final class FamousNames {
         this.events = EventTerms.shipped(normalizer);
         this.entities = SNAPSHOTS.computeIfAbsent(normalization, key -> FamousEntitySnapshot.loadClasspath(FamousEntitySnapshot.DEFAULT_RESOURCE, normalizer));
         readCharacters(normalizer);
-        if (settings.phrases()) {
+        if (settings.hasPhrases()) {
             readPhrases(normalizer);
         }
+        characters.values().stream().filter(name -> name.needsCue() || name.ordinarySense()).forEach(name -> everyCue.addAll(name.cues()));
+        phrases.values().stream().flatMap(List::stream).filter(Phrase::needsCue).forEach(phrase -> everyCue.addAll(phrase.cues()));
     }
 
     /** SHA-256 of a list in the jar; the line ends of a text list do not count, so a checkout on Windows gives the same value. */
@@ -126,7 +138,7 @@ public final class FamousNames {
     }
 
     private void readCharacters(TextNormalizer normalizer) {
-        JsonNode items = items("characters.v1.json");
+        JsonNode items = items(settings.characters());
         Map<String, Set<List<String>>> byFranchise = new LinkedHashMap<>();
         for (JsonNode item : items) {
             Set<List<String>> cues = byFranchise.computeIfAbsent(item.path("franchise").asText(), franchise -> new LinkedHashSet<>());
@@ -143,6 +155,8 @@ public final class FamousNames {
             List<String> tokens = normalizer.tokenTexts(name);
             String form = String.join(" ", tokens);
             Set<List<String>> cues = new LinkedHashSet<>(byFranchise.get(franchise));
+            // the name itself is no cue, however it is written: "Sonic" of the franchise "Sonic"
+            cues.removeAll(spellings(name, normalizer));
             cues.remove(tokens);
             cues.remove(List.<String>of());
             Name entry = new Name(name, franchise, item.path("ambiguous_common_word").asBoolean(), settings.cueOnly().contains(form), Set.copyOf(cues));
@@ -153,7 +167,7 @@ public final class FamousNames {
     }
 
     private void readPhrases(TextNormalizer normalizer) {
-        for (JsonNode item : items(FamousNameSettings.PHRASES)) {
+        for (JsonNode item : items(settings.phrases())) {
             String text = item.path("text").asText();
             String owner = item.path("owner").asText();
             Group group = Group.valueOf(item.path("group").asText().toUpperCase(Locale.ROOT));
@@ -161,7 +175,7 @@ public final class FamousNames {
             item.path("cues").forEach(cue -> cues.addAll(spellings(cue.asText(), normalizer)));
             for (List<String> tokens : spellings(text, normalizer)) {
                 phrases.computeIfAbsent(tokens.get(0), word -> new ArrayList<>())
-                        .add(new Phrase(text, owner, group, item.path("needs_cue").asBoolean(), tokens, Set.copyOf(cues)));
+                        .add(new Phrase(text, owner, group, item.path("needs_cue").asBoolean(), tokens, Set.copyOf(cues), item.path("instead").asText("")));
             }
         }
     }
@@ -194,7 +208,8 @@ public final class FamousNames {
      * Every name in the texts of one listing or one picture, in the order of the texts. Names of one place are all returned: the caller keeps the highest.
      *
      * @param texts  the normalized tokens of each field
-     * @param beside the tokens of other texts of the same listing or design, asked for only when a phrase needs a cue the texts do not hold; no name is looked for in them
+     * @param beside the tokens of other texts of the same listing or design, asked for only when a name needs a cue the texts do not hold; no name is looked for in them.
+     *               They count for a phrase, and for a character and a team when the ruleset says so ({@link FamousNameSettings#allTexts})
      */
     public List<Match> find(List<List<String>> texts, Supplier<List<List<String>>> beside) {
         List<Match> found = new ArrayList<>();
@@ -206,10 +221,12 @@ public final class FamousNames {
             List<List<String>> others = new ArrayList<>(texts);
             others.remove(text);
             for (int start = 0; start < tokens.size(); start++) {
-                character(texts, text, start, found);
+                character(texts, settings.allTexts() ? beside : List::of, text, start, found);
                 phrase(texts, beside, text, start, found);
             }
-            for (SportsTeams.TeamMatch match : teams.find(tokens, others)) {
+            List<SportsTeams.TeamMatch> named = settings.allTexts()
+                    ? teams.findNamed(tokens, () -> Stream.concat(others.stream(), beside.get().stream()).toList()) : teams.find(tokens, others);
+            for (SportsTeams.TeamMatch match : named) {
                 found.add(new Match(match.cue() ? Group.TEAM : Group.TEAM_NICKNAME, text, match.start(), match.endExclusive(), match.team().fullName(),
                         match.team().league(), false));
             }
@@ -224,7 +241,22 @@ public final class FamousNames {
         return found;
     }
 
-    private void character(List<List<String>> texts, int text, int start, List<Match> found) {
+    /**
+     * The words of these texts that can say whose name one in another text of the same listing is, each as the lists write it, sorted (ADR-129). Given back to
+     * {@link #find} as the texts beside, they decide what the texts themselves would decide. Empty when the ruleset does not read cues from all texts.
+     */
+    public SortedSet<String> cuesIn(List<List<String>> texts) {
+        SortedSet<String> found = new TreeSet<>();
+        if (settings.allTexts()) {
+            for (List<String> tokens : texts) {
+                everyCue.stream().filter(cue -> holds(tokens, cue, -1, -1, false)).forEach(cue -> found.add(String.join(" ", cue)));
+                teams.cuesIn(tokens).forEach(cue -> found.add(String.join(" ", cue)));
+            }
+        }
+        return found;
+    }
+
+    private void character(List<List<String>> texts, Supplier<List<List<String>>> beside, int text, int start, List<Match> found) {
         List<String> tokens = texts.get(text);
         StringBuilder form = new StringBuilder();
         for (int end = start + 1; end <= tokens.size() && end - start <= longestCharacter; end++) {
@@ -233,7 +265,8 @@ public final class FamousNames {
             if (name == null) {
                 continue;
             }
-            boolean cue = !name.needsCue() && !name.ordinarySense() || hasCue(name, texts, text, start, end);
+            boolean cue = !name.needsCue() && !name.ordinarySense() || hasCue(name, texts, text, start, end)
+                    || anyStands(name.cues(), beside.get(), -1, -1, -1, false);
             if (cue || name.ordinarySense()) {
                 found.add(new Match(cue ? Group.CHARACTER : Group.CHARACTER_ORDINARY_SENSE, text, start, end, name.name(), name.franchise(), false));
             }
@@ -247,7 +280,7 @@ public final class FamousNames {
             if (end <= tokens.size() && tokens.subList(start, end).equals(phrase.tokens())) {
                 boolean named = !phrase.needsCue() || anyStands(phrase.cues(), texts, text, start, end, true)
                         || anyStands(phrase.cues(), beside.get(), -1, -1, -1, true);
-                found.add(new Match(named ? phrase.group() : Group.PHRASE_ORDINARY_SENSE, text, start, end, phrase.text(), phrase.owner(), false));
+                found.add(new Match(named ? phrase.group() : Group.PHRASE_ORDINARY_SENSE, text, start, end, phrase.text(), phrase.owner(), false, phrase.instead()));
             }
         }
     }

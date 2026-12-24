@@ -144,7 +144,7 @@ class AdminChecks {
         CompletableFuture<Part> content = ask(duplicates.comparesContents() && embedding != null, () -> embedding.state());
         var famous = rulesets.ruleset().famousName();
         TsdrRecheck recheck = uspto.getIfAvailable();
-        return new Running(listings, plans.includes(viewer.clientId(), Pack.TRADEMARK_RISK), register(viewer), famous != null, famous != null && famous.phrases(),
+        return new Running(listings, plans.includes(viewer.clientId(), Pack.TRADEMARK_RISK), register(viewer), famous != null, famous != null && famous.hasPhrases(),
                 watchlists.inUse(viewer.clientId()), templates.getIfAvailable() != null, running != null && audit.getObject().cloneLeftover(), text.join(),
                 objects.join(), look == null ? LogoSearch.OFF : look.logoSearch(), takedowns.getIfAvailable() != null, duplicates.available(),
                 content.join(), screens.designCheck(), screens.open(viewer, ScreenId.PHRASES),

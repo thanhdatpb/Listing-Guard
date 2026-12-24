@@ -11,6 +11,7 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
@@ -31,7 +32,7 @@ class MessageWordingTest {
         return decomposed.replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT);
     }
 
-    private static List<String> forbiddenIn(String text) {
+    static List<String> forbiddenIn(String text) {
         String folded = fold(text);
         List<String> hits = new ArrayList<>();
         for (Pattern pattern : FORBIDDEN) {
@@ -47,6 +48,7 @@ class MessageWordingTest {
         List<String> texts = new ArrayList<>(ruleTexts(ruleset));
         if (ruleset.famousName() != null) {
             ruleset.famousName().groups().values().forEach(text -> texts.addAll(List.of(text.message(), text.suggestion())));
+            Optional.ofNullable(ruleset.famousName().instead()).ifPresent(texts::add);
         }
         return texts;
     }
@@ -74,7 +76,7 @@ class MessageWordingTest {
     void everyConfiguredTextOfTheRulesetsIsFreeOfForbiddenWording() {
         for (TrademarkRuleset ruleset : List.of(TestRulesets.test(), TestRulesets.shipped(),
                 TrademarkRulesetLoader.loadClasspath(PrintedTextTest.SHIPPED), TrademarkRulesetLoader.loadClasspath(FamousNameTest.SHIPPED),
-                TrademarkRulesetLoader.loadClasspath(PhraseListTest.SHIPPED))) {
+                TrademarkRulesetLoader.loadClasspath(PhraseListTest.SHIPPED), TrademarkRulesetLoader.loadClasspath(NameCueTest.SHIPPED))) {
             for (String text : allTexts(ruleset)) {
                 assertThat(forbiddenIn(text)).as(ruleset.version() + ": " + text).isEmpty();
             }
