@@ -12,6 +12,14 @@ The active OpenAPI and input-schema baselines are v0.10.0 until the v0.11.0 cont
 For each API change, run `./mvnw -B -pl contract-tools verify` and record additive and non-breaking changes from
 `contract-tools/target/contract/compatibility-report.md` (ADR-022).
 
+## A checked design goes straight to a seller (ADR-124)
+
+- Part of "Kiểm thiết kế" (off by default, `LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED`): "Gửi bản sửa" sends a corrected picture as the next version of the same design, and "Giao cho seller" gives the newest version to a seller of the project. It opens only when nothing is to be fixed or answered and everything that stays "Nên xem" has a written reason.
+- Without a machine that reads pictures the designer confirms that the typed text is all the text on the picture; the seller then sees "Người xác nhận, máy chưa đọc" with the name and the time.
+- A seller gets "Thiết kế được giao" in the menu and "Thiết kế mới được giao" on "Listing", sees only the designs that are with them, makes a listing of one or attaches it by SKU, or gives it back with a note. The designer can take it back while no listing uses it. Sellers could not open the design check before.
+- Repair: when the trademark scan of a design failed with an error, the check counted as complete and the design could be "Ổn". It is now "Nên xem" and says that the trademark check did not run in full. A design checked before is not changed until "Kiểm lại".
+- Additive migration V115 (`workspace_design_step` and columns on `workspace_design_check`). The internal app API gains the steps of the hand-over; `/api/v1` is unchanged. No new flag. [ADR-124](../adr/ADR-124-handing-a-design-to-a-seller.md), [guide](../design-check.md#giving-a-design-to-a-seller)
+
 ## Designs in pictures, with numbered marks (ADR-123)
 
 - "Kiểm thiết kế" (off by default, `LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED`) lists the designs with a small picture, one sentence that says why each stands where it does, and one next step. The filters are "Cần sửa", "Cần trả lời", "Đang kiểm", "Ổn" and "Tất cả", with counts; old addresses keep working. Pictures can be dropped on the form.

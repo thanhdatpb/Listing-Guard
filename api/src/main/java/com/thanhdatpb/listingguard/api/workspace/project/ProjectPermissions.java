@@ -127,4 +127,15 @@ public final class ProjectPermissions {
             case SELLER, REVIEWER -> Grant.NO;
         };
     }
+
+    /**
+     * Whether a design may be given to the person in a project (ADR-124): a SELLER of it, and nobody else. It opens the designs that were given to that person and
+     * no other one, so it is no cell of {@link #designChecks}.
+     *
+     * @param role   the person's client role
+     * @param member the person's role in this project, null when they are not in it
+     */
+    public static boolean receivesDesigns(ConsoleRole role, ProjectRole member) {
+        return role != ConsoleRole.TRADEMARK_REVIEWER && member == ProjectRole.SELLER;
+    }
 }

@@ -250,7 +250,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
               {pathname === '/' && (nav.home?.startsWith('/app/')
                 ? <Navigate replace to={nav.home.slice('/app'.length)} />
                 : <ClassicLanding href={nav.home ?? '/console'} />)}
-              {Screen && screen && <Screen t={t} csrf={frame.csrfToken} />}
+              {Screen && screen && <Screen t={t} csrf={frame.csrfToken} designs={!!nav.screens?.DESIGNS_GIVEN} />}
               {reviewing && (set
                 ? <Routes><Route path="/review/:id" element={<ReviewSet key={set} t={t} csrf={frame.csrfToken} investigationOnly={trademarkReviewer} />} /></Routes>
                 : <ReviewQueue t={t} csrf={frame.csrfToken} investigationOnly={trademarkReviewer} />)}

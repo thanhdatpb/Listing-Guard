@@ -308,10 +308,31 @@ public class TrademarkCheckService {
         Normalizer normalizer = normalizers.get(request.marketplace());
         String marketplace = normalizer.marketplace().toUpperCase(Locale.ROOT);
         WatchlistService.Active watchlist = watchlists == null ? WatchlistService.Active.NONE : watchlists.activeFor(clientId, projectId);
+        return scanner(clientId, marketplace, watchlist).scanPrinted(input(normalizer.normalize(request.listing()), null), watchlist.watchlist(), beside);
+    }
+
+    /** The scanner that answers this client on this marketplace now, with this watchlist and no product type. */
+    private TrademarkScanner scanner(UUID clientId, String marketplace, WatchlistService.Active watchlist) {
         var components = watchlist.watchlist().fingerprintComponents();
         return runtime.demoServing(clientId, marketplace, components).map(TrademarkCatalogRuntime.Serving::scanner)
-                .orElseGet(() -> prepare(marketplace, watchlist, components).scanner())
-                .scanPrinted(input(normalizer.normalize(request.listing()), null), watchlist.watchlist(), beside);
+                .orElseGet(() -> prepare(marketplace, watchlist, components).scanner());
+    }
+
+    /**
+     * One catalog and one watchlist for every text of a design that has no listing (ADR-124): each text is scanned as {@link #evaluatePrinted} scans it, and the
+     * watchlists are read once for all of them. Empty when there is nothing to scan with ({@link #available}).
+     *
+     * @throws TrademarkUnavailableException if the catalog cannot answer now
+     * @throws com.thanhdatpb.listingguard.api.plan.PlanNotAllowedException if the client's plan has no {@code trademark-risk} pack
+     */
+    public Optional<VerificationScan> designScan(UUID clientId, UUID projectId, String marketplace) {
+        WatchlistService.Active watchlist = watchlists == null ? WatchlistService.Active.NONE : watchlists.activeFor(clientId, projectId);
+        if (!answers(clientId, () -> !watchlist.watchlist().isEmpty())) {
+            return Optional.empty();
+        }
+        plans.requirePack(clientId, Pack.TRADEMARK_RISK);
+        Normalizer normalizer = normalizers.get(marketplace);
+        return Optional.of(new VerificationScan(normalizer, scanner(clientId, normalizer.marketplace().toUpperCase(Locale.ROOT), watchlist), watchlist));
     }
 
     /** Captures one catalog and one watchlist for all supplemental scans of a strict workspace audit. */
@@ -381,10 +402,7 @@ public class TrademarkCheckService {
         plans.requirePack(clientId, Pack.TRADEMARK_RISK);
         String name = normalizers.get(marketplace).marketplace().toUpperCase(Locale.ROOT);
         WatchlistService.Active watchlist = watchlists == null ? WatchlistService.Active.NONE : watchlists.activeFor(clientId, projectId);
-        var components = watchlist.watchlist().fingerprintComponents();
-        TrademarkScanner scanner = runtime.demoServing(clientId, name, components).map(TrademarkCatalogRuntime.Serving::scanner)
-                .orElseGet(() -> prepare(name, watchlist, components).scanner());
-        return restoreSpaces(scanner, watchlist, joined, splits);
+        return restoreSpaces(scanner(clientId, name, watchlist), watchlist, joined, splits);
     }
 
     private static Set<String> restoreSpaces(TrademarkScanner scanner, WatchlistService.Active watchlist, Set<String> joined, Set<String> splits) {
@@ -421,8 +439,12 @@ public class TrademarkCheckService {
 
     /** The same for a listing of one project (ADR-066): the project's own watchlist also lets a check run without a catalog. */
     public boolean available(UUID clientId, UUID projectId) {
+        return answers(clientId, () -> watchlists != null && !watchlists.activeFor(clientId, projectId).watchlist().isEmpty());
+    }
+
+    private boolean answers(UUID clientId, java.util.function.BooleanSupplier watched) {
         return runtime.demoStatus(clientId).map(status -> status.state() == TrademarkCatalogRuntime.State.READY)
-                .orElseGet(() -> runtime.ready() || runtime.namesWithoutCatalog() || (watchlists != null && !watchlists.activeFor(clientId, projectId).watchlist().isEmpty()));
+                .orElseGet(() -> runtime.ready() || runtime.namesWithoutCatalog() || watched.getAsBoolean());
     }
 
     private TrademarkCheckResult withTsdrStatus(TrademarkCheckResult result) {

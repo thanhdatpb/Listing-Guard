@@ -1992,6 +1992,13 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "name" : "design",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -2704,6 +2711,55 @@
         }
       }
     },
+    "/app-api/design-checks/{id}/versions" : {
+      "post" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "createDesignVersion",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "text",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignCheckAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/design-checks/{id}/uspto-check" : {
       "post" : {
         "tags" : [ "app-api-design-check-controller" ],
@@ -2813,6 +2869,107 @@
         }
       }
     },
+    "/app-api/design-checks/{id}/take-back" : {
+      "post" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "takeDesignBack",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignCheckAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/design-checks/{id}/return" : {
+      "post" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "returnDesign",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DesignReturnBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignCheckAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/design-checks/{id}/reasons" : {
+      "post" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "keepDesignReason",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DesignKeepBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignCheckAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/design-checks/{id}/read" : {
       "post" : {
         "tags" : [ "app-api-design-check-controller" ],
@@ -2897,6 +3054,80 @@
             "format" : "uuid"
           }
         } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignCheckAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/design-checks/{id}/give" : {
+      "post" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "giveDesign",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DesignGiveBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignCheckAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app-api/design-checks/{id}/confirm" : {
+      "post" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "confirmDesignText",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DesignConfirmBody"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -6022,6 +6253,24 @@
         }
       }
     },
+    "/app-api/design-checks/given" : {
+      "get" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "readDesignsGiven",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignsGiven"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/check/reaudit" : {
       "get" : {
         "tags" : [ "app-api-check-reaudit-controller" ],
@@ -8834,6 +9083,9 @@
             "additionalProperties" : {
               "type" : "string"
             }
+          },
+          "design" : {
+            "type" : [ "string", "null" ]
           }
         }
       },
@@ -10180,6 +10432,42 @@
           },
           "listingId" : {
             "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "DesignReturnBody" : {
+        "type" : "object",
+        "properties" : {
+          "note" : {
+            "type" : "string"
+          }
+        }
+      },
+      "DesignKeepBody" : {
+        "type" : "object",
+        "properties" : {
+          "subject" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        }
+      },
+      "DesignGiveBody" : {
+        "type" : "object",
+        "properties" : {
+          "sellerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "DesignConfirmBody" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string"
           }
         }
       },
@@ -15338,6 +15626,21 @@
           },
           "problem" : {
             "type" : "string"
+          },
+          "design" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/ListingNewDesign"
+          }
+        }
+      },
+      "ListingNewDesign" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
           }
         }
       },
@@ -16199,6 +16502,9 @@
           "name" : {
             "type" : "string"
           },
+          "version" : {
+            "type" : [ "string", "null" ]
+          },
           "project" : {
             "type" : [ "string", "null" ]
           },
@@ -16380,6 +16686,9 @@
           "takenDown" : {
             "type" : "null",
             "$ref" : "#/components/schemas/TakenDownMatch"
+          },
+          "handoff" : {
+            "$ref" : "#/components/schemas/DesignHandoff"
           }
         }
       },
@@ -16440,6 +16749,127 @@
           },
           "object" : {
             "type" : [ "string", "null" ]
+          },
+          "keep" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/DesignKeep"
+          }
+        }
+      },
+      "DesignHandoff" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string"
+          },
+          "versions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignVersion"
+            }
+          },
+          "newest" : {
+            "type" : "boolean"
+          },
+          "state" : {
+            "type" : [ "string", "null" ]
+          },
+          "line" : {
+            "type" : [ "string", "null" ]
+          },
+          "note" : {
+            "type" : [ "string", "null" ]
+          },
+          "confirmed" : {
+            "type" : [ "string", "null" ]
+          },
+          "canConfirm" : {
+            "type" : "boolean"
+          },
+          "canKeep" : {
+            "type" : "boolean"
+          },
+          "parts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignKeep"
+            }
+          },
+          "canGive" : {
+            "type" : "boolean"
+          },
+          "left" : {
+            "type" : [ "string", "null" ]
+          },
+          "sellers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignSeller"
+            }
+          },
+          "canRevise" : {
+            "type" : "boolean"
+          },
+          "canTakeBack" : {
+            "type" : "boolean"
+          },
+          "canReturn" : {
+            "type" : "boolean"
+          },
+          "canCreate" : {
+            "type" : "boolean"
+          },
+          "noteMax" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "steps" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "DesignKeep" : {
+        "type" : "object",
+        "properties" : {
+          "subject" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : [ "string", "null" ]
+          },
+          "reason" : {
+            "type" : [ "string", "null" ]
+          },
+          "by" : {
+            "type" : [ "string", "null" ]
+          },
+          "earlier" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "DesignSeller" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "DesignVersion" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
           }
         }
       },
@@ -16478,6 +16908,58 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/DesignCheckCandidate"
+            }
+          }
+        }
+      },
+      "AppResponseDesignsGiven" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DesignsGiven"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "DesignGiven" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "level" : {
+            "type" : "string"
+          },
+          "levelLabel" : {
+            "type" : "string"
+          },
+          "line" : {
+            "type" : "string"
+          },
+          "canUse" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "DesignsGiven" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignGiven"
             }
           }
         }

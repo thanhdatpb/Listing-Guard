@@ -77,6 +77,14 @@ public class ConsoleAccountRoles {
         return emails;
     }
 
+    /** What to call the person of each account of the client, by account id: the name that was given (V82), or the e-mail address without one. */
+    public Map<UUID, String> names(UUID clientId) {
+        Map<UUID, String> names = new HashMap<>();
+        accounts.findByClientIdOrderByEmail(clientId).forEach(account -> names.put(account.getId(),
+                account.getDisplayName() == null || account.getDisplayName().isBlank() ? account.getEmail() : account.getDisplayName().strip()));
+        return names;
+    }
+
     /**
      * Sets the role of an account (the admin job).
      *

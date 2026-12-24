@@ -176,14 +176,41 @@ public class AuditContexts {
     /** The context of a project's accounts (ADR-066): the watchlist is the client's and the project's together. */
     public Context of(UUID clientId, String marketplace, UUID projectId) {
         String code = marketplace.toUpperCase(java.util.Locale.ROOT);
-        String rules = rulesets.find(RulesetConfig.DEFAULT_PACK_ID, code).map(active -> active.config().version()).orElse("none");
+        Served served = served(clientId);
+        WatchlistService.Active watchlist = watchlists.activeFor(clientId, projectId);
+        String watchlistVersion = watchlist.watchlist().isEmpty() ? null : watchlist.watchlist().contentHash();
+        var ruleProfiles = projectId == null ? null : profiles.getIfAvailable();
+        String ruleProfile = ruleProfiles == null ? null : ruleProfiles.token(clientId, projectId);
+        return new Context(code, rulesVersion(code), trademarkRulesets.ruleset().version(), served.version(), watchlistVersion, watchlist.revision(),
+                served.availability(), properties.cloneLeftover() ? clonePack.identity() : null, projectId, ruleProfile,
+                defaultNiceClasses(clientId, projectId), served.activation());
+    }
+
+    /**
+     * The context of a design that has no listing (ADR-111): the project and the catalog served, with no statement. No analysis is kept for a design, so what only
+     * goes into the key of one (the versions of the watchlists and of the rule profile, the default Nice classes, which printed text is never read with) is left out:
+     * neither {@link Context#key()} nor {@link Context#analysisVersion} of it means anything.
+     */
+    public Context ofDesign(UUID clientId, String marketplace, UUID projectId) {
+        String code = marketplace.toUpperCase(java.util.Locale.ROOT);
+        Served served = served(clientId);
+        return new Context(code, rulesVersion(code), trademarkRulesets.ruleset().version(), served.version(), null, 0, served.availability(), null, projectId);
+    }
+
+    private String rulesVersion(String marketplace) {
+        return rulesets.find(RulesetConfig.DEFAULT_PACK_ID, marketplace).map(active -> active.config().version()).orElse("none");
+    }
+
+    /** The catalog the client's checks are served from: its version (null for none), why there is one or none, and its activation (null for the demo's and for none). */
+    private record Served(String version, Context.CatalogAvailability availability, Long activation) {
+    }
+
+    private Served served(UUID clientId) {
         var demo = catalog.demoStatus(clientId);
         var runtime = catalog.operationsView();
         TrademarkCatalogRuntime.Status status = demo.orElseGet(() -> runtime.state() == TrademarkCatalogRuntime.State.READY
                 ? new TrademarkCatalogRuntime.Status(runtime.state(), runtime.servingVersion()) : catalog.status());
-        String catalogVersion = status.state() == TrademarkCatalogRuntime.State.READY ? status.detail() : null;
-        WatchlistService.Active watchlist = watchlists.activeFor(clientId, projectId);
-        String watchlistVersion = watchlist.watchlist().isEmpty() ? null : watchlist.watchlist().contentHash();
+        String version = status.state() == TrademarkCatalogRuntime.State.READY ? status.detail() : null;
         Context.CatalogAvailability availability = switch (status.state()) {
             case READY -> Context.CatalogAvailability.READY;
             // REFUSED is a catalog that is set up and cannot be served; "not evaluated" is a catalog not known yet: both may pass
@@ -191,10 +218,6 @@ public class AuditContexts {
             case DISABLED -> TrademarkCatalogRuntime.NOT_EVALUATED.equals(status.detail()) ? Context.CatalogAvailability.UNAVAILABLE
                     : Context.CatalogAvailability.NOT_CONFIGURED;
         };
-        var ruleProfiles = projectId == null ? null : profiles.getIfAvailable();
-        String ruleProfile = ruleProfiles == null ? null : ruleProfiles.token(clientId, projectId);
-        return new Context(code, rules, trademarkRulesets.ruleset().version(), catalogVersion, watchlistVersion, watchlist.revision(),
-                availability, properties.cloneLeftover() ? clonePack.identity() : null, projectId, ruleProfile,
-                defaultNiceClasses(clientId, projectId), demo.isEmpty() && catalogVersion != null ? runtime.servingActivationId() : null);
+        return new Served(version, availability, demo.isEmpty() && version != null ? runtime.servingActivationId() : null);
     }
 }

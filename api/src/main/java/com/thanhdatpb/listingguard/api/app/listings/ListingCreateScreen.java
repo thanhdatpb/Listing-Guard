@@ -3,12 +3,14 @@ package com.thanhdatpb.listingguard.api.app.listings;
 import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
 import com.thanhdatpb.listingguard.api.app.Coded;
 import com.thanhdatpb.listingguard.api.app.Viewer;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignHandoffScreen;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCreateView.CloneBody;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCreateView.CloneItem;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCreateView.ClonePreview;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCreateView.CloneUnmapped;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCreateView.Made;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCreateView.NewBody;
+import com.thanhdatpb.listingguard.api.app.listings.ListingCreateView.NewDesign;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCreateView.NewField;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCreateView.NewForm;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
@@ -43,6 +45,9 @@ import org.springframework.web.server.ResponseStatusException;
  * shows what it would write before it writes anything. Every rule is the Console's, which this replaces: {@link ListingEditor}, {@code FamilyNew} and
  * {@link ListingCloner} do the work, so the account is locked for the write and the SKU rules, the template mapping and the project's permissions are theirs. A
  * refusal a person can act on is an answer; an account or a listing they may not see is a 404 and one they may not write to a 403.
+ *
+ * <p>A seller can make a listing of a design they were given (ADR-124): the form then has only the accounts of the design's project, and the design is attached to
+ * the listing right after it is made.
  */
 @Service
 @ConditionalOnExpression(AppNavEnabled.EXPRESSION + " && ${listing-guard.workspace.families.enabled:false} && ${listing-guard.workspace.listing-page.enabled:false}")
@@ -53,8 +58,11 @@ public class ListingCreateScreen {
     private final ListingCloner cloner;
     private final ObjectProvider<FamilyNew> familyNew;
     private final ConsoleMessages messages;
+    private final ObjectProvider<DesignHandoffScreen> designs;
 
-    ListingCreateScreen(WorkspaceAccess access, ListingEditor editor, ListingCloner cloner, ObjectProvider<FamilyNew> familyNew, ConsoleMessages messages) {
+    ListingCreateScreen(WorkspaceAccess access, ListingEditor editor, ListingCloner cloner, ObjectProvider<FamilyNew> familyNew, ConsoleMessages messages,
+                        ObjectProvider<DesignHandoffScreen> designs) {
+        this.designs = designs;
         this.access = access;
         this.editor = editor;
         this.cloner = cloner;
@@ -76,18 +84,46 @@ public class ListingCreateScreen {
 
     // ------------------------------------------------------------------ a new listing
 
-    /** The accounts to choose from, or the form of the account asked for; empty for an account the person may not see. */
-    public Optional<NewForm> form(Viewer viewer, String accountId) {
+    /** Whether an id was asked for at all: one that is no id is one nobody has. */
+    private static boolean asked(String id) {
+        return id != null && !id.isBlank();
+    }
+
+    /** A design the person was given, by its id; empty for one that is not with them, and while the design check is off. */
+    private Optional<DesignHandoffScreen.ForListing> design(Viewer viewer, String designId) {
+        UUID id = uuid(designId);
+        DesignHandoffScreen given = designs.getIfAvailable();
+        return id == null || given == null ? Optional.empty() : given.forListing(viewer, id);
+    }
+
+    /**
+     * The accounts to choose from, or the form of the account asked for; empty for an account or a design the person may not see. With a design only the accounts of
+     * its project are there, and the form of an only one comes at once.
+     */
+    public Optional<NewForm> form(Viewer viewer, String accountId, String designId) {
         Actor actor = viewer.actor();
         UUID id = uuid(accountId);
-        if (accountId != null && !accountId.isBlank() && id == null) {
+        if (asked(accountId) && id == null) {
             return Optional.empty();
         }
-        if (id == null) {
-            return Optional.of(new NewForm(access.accounts(actor).stream().filter(SellerAccount::enabled).map(a -> new Coded(a.id().toString(), a.name())).toList(),
-                    null, null, List.of(), List.of(), false, null));
+        DesignHandoffScreen.ForListing given = asked(designId) ? design(viewer, designId).orElse(null) : null;
+        if (asked(designId) && given == null) {
+            return Optional.empty();
         }
-        Optional<SellerAccount> found = access.account(actor, id);
+        NewDesign design = given == null ? null : new NewDesign(given.id(), given.name());
+        if (given != null && given.problem() != null) {
+            return Optional.of(new NewForm(List.of(), null, null, List.of(), List.of(), false, given.problem(), design));
+        }
+        if (id == null) {
+            List<SellerAccount> accounts = access.accounts(actor).stream().filter(SellerAccount::enabled)
+                    .filter(account -> given == null || given.projectId().equals(account.projectId())).toList();
+            if (given == null || accounts.size() != 1) {
+                return Optional.of(new NewForm(accounts.stream().map(a -> new Coded(a.id().toString(), a.name())).toList(), null, null, List.of(), List.of(), false,
+                        null, design));
+            }
+            id = accounts.get(0).id();
+        }
+        Optional<SellerAccount> found = access.account(actor, id).filter(account -> given == null || given.projectId().equals(account.projectId()));
         if (found.isEmpty()) {
             return Optional.empty();
         }
@@ -107,14 +143,17 @@ public class ListingCreateScreen {
         }
         FamilyNew byPattern = familyNew.getIfAvailable();
         return Optional.of(new NewForm(List.of(), new Coded(account.id().toString(), account.name()), market(account.marketplace()), fields, extra,
-                byPattern != null && byPattern.offers(actor, account), problem));
+                byPattern != null && byPattern.offers(actor, account), problem, design));
     }
 
     private NewField field(ListingEditor.Field field) {
         return new NewField(field.key(), field.header(), field.target() == null ? "" : messages.get("workspace.target." + field.target()), field.multiline());
     }
 
-    /** Makes the listing; empty for an account the person may not see. */
+    /**
+     * Makes the listing; empty for an account or a design the person may not see. The design is attached once the listing is there: when that fails the listing stays,
+     * the answer says so and the design is still the person's to attach.
+     */
     public Optional<Made> create(Viewer viewer, NewBody body) {
         if (body == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
@@ -124,6 +163,13 @@ public class ListingCreateScreen {
         Optional<SellerAccount> account = id == null ? Optional.empty() : access.account(actor, id);
         if (account.isEmpty()) {
             return Optional.empty();
+        }
+        DesignHandoffScreen.ForListing given = asked(body.design()) ? design(viewer, body.design()).orElse(null) : null;
+        if (asked(body.design()) && (given == null || !given.projectId().equals(account.get().projectId()))) {
+            return Optional.empty();
+        }
+        if (given != null && given.problem() != null) {
+            return Optional.of(new Made("REJECTED", given.problem(), null, null, 0));
         }
         Map<String, String> typed = new LinkedHashMap<>();
         if (body.values() != null) {
@@ -136,7 +182,8 @@ public class ListingCreateScreen {
         try {
             FamilyNew byPattern = familyNew.getIfAvailable();
             Listing created = byPattern != null ? byPattern.create(actor, account.get().id(), typed) : editor.create(actor, account.get().id(), typed);
-            return Optional.of(new Made("DONE", messages.get("workspace.new.created"), created.id().toString(), account.get().id().toString(), 1));
+            String notice = given == null ? messages.get("workspace.new.created") : designs.getObject().attachNew(viewer, given, created.id());
+            return Optional.of(new Made("DONE", notice, created.id().toString(), account.get().id().toString(), 1));
         } catch (WorkspaceException e) {
             if ("forbidden".equals(e.code())) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN);

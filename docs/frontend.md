@@ -135,13 +135,17 @@ trang sản phẩm của Amazon hoặc Etsy và đánh dấu chỗ cần sửa. 
 
 ## Màn Kiểm thiết kế, và ảnh có đánh số
 
-[ADR-111](adr/ADR-111-design-check-before-listing.md), [ADR-123](adr/ADR-123-pictures-with-numbered-marks.md): `/app/design-check` (danh sách) và `/app/design-check/{id}` (kết quả), mỗi màn một
-route lazy. Java xếp thứ tự, đếm và viết câu (`DesignTasks`); React chỉ vẽ.
+[ADR-111](adr/ADR-111-design-check-before-listing.md), [ADR-123](adr/ADR-123-pictures-with-numbered-marks.md), [ADR-124](adr/ADR-124-handing-a-design-to-a-seller.md): `/app/design-check`
+(danh sách) và `/app/design-check/{id}` (kết quả), mỗi màn một route lazy. Java xếp thứ tự, đếm và viết câu (`DesignTasks`, `DesignHandoffScreen`); React chỉ vẽ.
 
 - `web/src/ui/MarkedPicture.tsx` vẽ ảnh với các khung đánh số (`PictureMark`: số, mức, nhãn, bốn cạnh tính bằng pixel của ảnh). Khung đặt theo phần trăm nên đúng ở mọi cỡ. Bấm số thì tới
   phần tử mà `target(number)` trỏ vào; phần tử đó cần `id` và `tabIndex={-1}`. Tab "Ảnh" của listing dùng cùng phần này.
 - Ảnh trong danh sách lấy từ `GET /app-api/design-checks/{id}/small` (cạnh dài tối đa 320 px, `no-store`), tải khi cuộn tới. Lỗi thì ô ảnh để trống.
-- Bộ lọc nằm trong địa chỉ (`?level=FIX|ANSWER|CHECKING|OK`); `WATCH` và `UNFINISHED` cũ vẫn mở đúng chỗ (`list.ts`).
+- Bộ lọc nằm trong địa chỉ (`?level=FIX|ANSWER|CHECKING|OK|GIVEN`, với seller là `RECEIVED|USED`); `WATCH` và `UNFINISHED` cũ vẫn mở đúng chỗ (`list.ts`).
+- `handoff.tsx` vẽ phần "Giao cho seller" của trang kết quả từ `handoff` trong câu trả lời: các bản, việc còn lại (`left`), lý do giữ lại, xác nhận chữ, giao, lấy lại, gửi trả, nhật ký.
+  Nút nào hiện là do Java quyết (`canGive`, `canTakeBack`, `canReturn`…). Mỗi nút gửi một `POST` tới `/versions`, `/reasons`, `/confirm`, `/give`, `/take-back`, `/return` rồi đọc lại trang.
+- `given.tsx` là hàng "Thiết kế mới được giao" trên màn Listing: chunk lazy riêng, chỉ tải cho người có thể được giao (`nav.screens.DESIGNS_GIVEN`), và không vẽ gì khi chưa có thiết kế nào.
+  `attach.tsx` (tìm listing theo SKU rồi gắn) dùng chung cho hàng này và trang kết quả. "Tạo listing" mở `/app/listings/new?design={id}`.
 
 ## Màn Trademark và Kiểm nhanh
 

@@ -6,6 +6,7 @@ import com.thanhdatpb.listingguard.api.app.ScreenId;
 import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.api.MeScreen;
 import com.thanhdatpb.listingguard.api.app.api.MeView;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignHandoffScreen;
 import com.thanhdatpb.listingguard.api.app.listings.ListingIndexScreen;
 import com.thanhdatpb.listingguard.api.app.listings.ListingPreviewScreen;
 import com.thanhdatpb.listingguard.api.app.trademark.TrademarkScreen;
@@ -79,13 +80,15 @@ public class AppWebNav {
     private final WorkspaceAccess access;
     private final ObjectProvider<TrademarkScreen> trademarks;
     private final ObjectProvider<ListingPreviewScreen> previews;
+    private final ObjectProvider<DesignHandoffScreen> designs;
 
     public AppWebNav(MeScreen me, Environment environment, MessageSource messages, ObjectProvider<QueueService> queue,
                      ObjectProvider<ReviewConsole> review, ObjectProvider<ReviewStore> reviewStore, ClientRepository clients,
                      ObjectProvider<ListingIndexScreen> listings, ScreenAccess screens, WorkspaceAccess access,
-                     ObjectProvider<TrademarkScreen> trademarks, ObjectProvider<ListingPreviewScreen> previews) {
+                     ObjectProvider<TrademarkScreen> trademarks, ObjectProvider<ListingPreviewScreen> previews, ObjectProvider<DesignHandoffScreen> designs) {
         this.trademarks = trademarks;
         this.previews = previews;
+        this.designs = designs;
         this.me = me;
         this.clients = clients;
         this.environment = environment;
@@ -121,6 +124,9 @@ public class AppWebNav {
         flags.put("STYLE_GUIDE", ScreenAccess.appStyleGuide(viewer));
         // ADR-111: the shell of a person who only checks designs has no search and no project picker, which would lead to nothing of theirs
         flags.put("DESIGN_ONLY", viewer.designerOnly());
+        // ADR-124: "Listing" asks for the designs given to the person only when there can be any
+        DesignHandoffScreen given = designs.getIfAvailable();
+        flags.put("DESIGNS_GIVEN", given != null && given.receives(viewer));
         // The notices of the review are for whoever sends as much as for whoever reviews: no tab of a role leads there, the personal menu does.
         ReviewConsole reviewing = review.getIfAvailable();
         flags.put("NOTIFICATIONS", !viewer.trademarkReviewer() && reviewing != null && reviewing.anyRequired(viewer.actor()));
@@ -220,9 +226,10 @@ public class AppWebNav {
                     ? new Link(new Coded(AUDIT, messages.getMessage("workspace.audit.history", null, viewer.locale())),
                             scoped(AppWebRoutes.PROJECTS.path() + "/audit", project)) : null;
             case REPORT -> screens.open(viewer, ScreenId.REPORT) ? report(viewer, entry) : null;
-            // ADR-111: the screen has its own list of projects, so the menu's project is not put on it
+            // ADR-111: the screen has its own list of projects, so the menu's project is not put on it; for a seller it is the designs they were given (ADR-124)
             case DESIGN_CHECK -> screens.open(viewer, ScreenId.DESIGN_CHECK)
-                    ? new Link(new Coded(DESIGN_CHECK, messages.getMessage("app.nav.designcheck", null, viewer.locale())), AppWebRoutes.DESIGN_CHECK.path()) : null;
+                    ? new Link(new Coded(DESIGN_CHECK, messages.getMessage(ScreenAccess.checksDesigns(viewer) ? "app.nav.designcheck" : "app.nav.designs_given", null,
+                            viewer.locale())), AppWebRoutes.DESIGN_CHECK.path()) : null;
             default -> null;
         };
         if (link == null) {
@@ -293,6 +300,11 @@ public class AppWebNav {
             Long now = with(trademarks, screen -> (long) screen.fixNowCount(viewer));
             if (now != null) {
                 counts.add(now);
+            }
+        } else if (DESIGN_CHECK.equals(entry)) {
+            Long waiting = with(designs, screen -> screen.waiting(viewer));
+            if (waiting != null) {
+                counts.add(waiting);
             }
         } else if (REVIEW.equals(entry)) {
             view.nav().groups().stream().filter(group -> group.item().code().equals(REVIEW)).flatMap(group -> group.badges().stream())

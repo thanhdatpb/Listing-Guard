@@ -4,6 +4,7 @@ import com.thanhdatpb.listingguard.api.console.ConsoleRole;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceProperties;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceProperties.EditScope;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.Member;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.Project;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectRole;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Grant;
@@ -326,6 +327,27 @@ public class ProjectAccess {
     public List<DesignScope> designScopes(Actor actor) {
         return grants(actor).projects.values().stream().map(project -> new DesignScope(project, designChecks(actor, project.id())))
                 .filter(scope -> scope.grant() != Grant.NO).toList();
+    }
+
+    /**
+     * Whether designs may be given to the person in the project (ADR-124): they are a SELLER of it now. What was given to somebody who is no longer one is not theirs
+     * to see any more. The cell is {@link ProjectPermissions#receivesDesigns}.
+     */
+    public boolean receivesDesigns(Actor actor, UUID projectId) {
+        Grants grants = grants(actor);
+        return projectId != null && grants.projects.containsKey(projectId)
+                && ProjectPermissions.receivesDesigns(actor.role(), grants.memberships.get(projectId));
+    }
+
+    /** The projects in which designs may be given to the person, in the order of the projects. */
+    public List<Project> receivingProjects(Actor actor) {
+        return grants(actor).projects.values().stream().filter(project -> receivesDesigns(actor, project.id())).toList();
+    }
+
+    /** The people of the project a design may be given to, by e-mail: its sellers who are switched on. The caller has asked whether the person may give one there. */
+    public List<Member> sellers(UUID clientId, UUID projectId) {
+        return store.members(clientId, projectId).stream()
+                .filter(member -> member.enabled() && ProjectPermissions.receivesDesigns(member.consoleRole(), member.role())).toList();
     }
 
     /** The projects in which the person is a DESIGNER (ADR-111). */

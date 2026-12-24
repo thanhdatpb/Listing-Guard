@@ -109,7 +109,10 @@ public class ListingAssets {
     }
 
     private Listing editable(Actor actor, UUID listingId) {
-        Listing listing = visible(actor, listingId);
+        return editable(actor, visible(actor, listingId));
+    }
+
+    private Listing editable(Actor actor, Listing listing) {
         if (!access.canEdit(actor, listing.accountId(), listing.ownerAccountId())) {
             throw new AssetException(AssetException.Reason.FORBIDDEN);
         }
@@ -195,12 +198,13 @@ public class ListingAssets {
      * again, and the listing is audited by itself afterwards, as after any change of its pictures. The same picture already kept as a design of the listing is
      * the one there; if it was never read, it takes the copied reading.
      *
-     * @param status the status of the reading, null when the design was not read yet: the job then reads the copy
-     * @param boxes  where its lines stand, as {@link PictureBoxes} writes them; null for a reading that kept no places
+     * @param listing as the caller has just read it through {@link WorkspaceAccess#listing}: it is not read again
+     * @param status  the status of the reading, null when the design was not read yet: the job then reads the copy
+     * @param boxes   where its lines stand, as {@link PictureBoxes} writes them; null for a reading that kept no places
      * @throws AssetException as {@link #add(Actor, UUID, Kind, byte[])}
      */
-    public Attached attachDesign(Actor actor, UUID listingId, byte[] bytes, String status, String engine, String text, String boxes) {
-        Listing listing = editable(actor, listingId);
+    public Attached attachDesign(Actor actor, Listing listing, byte[] bytes, String status, String engine, String text, String boxes) {
+        editable(actor, listing);
         if (!uploads.tryAcquire()) {
             throw new AssetException(AssetException.Reason.BUSY);
         }

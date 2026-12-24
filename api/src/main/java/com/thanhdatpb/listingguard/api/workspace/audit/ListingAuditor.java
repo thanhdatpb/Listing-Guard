@@ -352,7 +352,7 @@ public class ListingAuditor {
         CustomizationRow custom = null;
         boolean requiredInputsComplete = false;
         try {
-            var supplemental = new Supplemental(env.verification.required(), snapshot);
+            var supplemental = new Supplemental(env.verification.required(), snapshot, null);
             boolean designRead = designFindings(env, listing.designText(), texts, found, supplemental, onThePictures(pictures));
             boolean picturesRead = pictureFindings(env, pictures, found, supplemental, texts.values());
             boolean customRead = true;
@@ -490,18 +490,33 @@ public class ListingAuditor {
     public static final String DESIGN_TEXT_FIELD = "design_text";
 
     /**
-     * The marks in the text printed on the product, by the path of the test of unsaved text (the catalog, both watchlists, the allowlist; nothing stored,
-     * no quota). Printed text is the most brand-like use of a word, so no Nice class lowers it; one ordinary English word is "Nên xem" with a ruleset that
-     * has the section {@code printed_text} (ADR-114). The scanner reads it as a title; the finding and its sentences say {@code design_text}. Puts the text in {@code texts}. Returns false when it could not be checked in full. The text is never logged.
+     * How the texts beside the fields are scanned: {@code strict} asks for a verified scan of each, with the catalog and the watchlist of {@code snapshot}. {@code scans}
+     * is null for a listing. For a design that has no listing (ADR-124) it says whether there is anything to scan with, asked once for all of its texts; no other part
+     * of that check says that a scan failed, so this one does.
      */
-    private record Supplemental(boolean strict, VerificationScan snapshot) {
-        private static final Supplemental LEGACY = new Supplemental(false, null);
+    private record Supplemental(boolean strict, VerificationScan snapshot, Boolean scans) {
+        private static final Supplemental LEGACY = new Supplemental(false, null, null);
+
+        /** Whether a scan that threw means that the trademark part did not run in full. */
+        boolean failureCounts() {
+            return strict || scans != null;
+        }
 
         boolean canVerify() {
             return !strict || snapshot != null;
         }
     }
 
+    /** Whether there is a catalog or a watchlist to scan these texts with. */
+    private boolean scans(Env env, Supplemental supplemental) {
+        return supplemental.scans() != null ? supplemental.scans() : trademarks.available(env.clientId, env.context.projectId());
+    }
+
+    /**
+     * The marks in the text printed on the product, by the path of the test of unsaved text (the catalog, both watchlists, the allowlist; nothing stored,
+     * no quota). Printed text is the most brand-like use of a word, so no Nice class lowers it; one ordinary English word is "Nên xem" with a ruleset that
+     * has the section {@code printed_text} (ADR-114). The scanner reads it as a title; the finding and its sentences say {@code design_text}. Puts the text in {@code texts}. Returns false when it could not be checked in full. The text is never logged.
+     */
     private boolean designFindings(Env env, String designText, Map<String, String> texts, List<NewFinding> found, Supplemental supplemental, List<String> onThePicture) {
         if (designText == null) {
             return true;
@@ -509,7 +524,7 @@ public class ListingAuditor {
         // whose phrase it is may be said in a field of the listing or on a picture (ADR-122)
         List<String> beside = Stream.concat(texts.values().stream(), onThePicture.stream()).toList();
         texts.put(DESIGN_TEXT_FIELD, designText);
-        if (!trademarks.available(env.clientId, env.context.projectId())) {
+        if (!scans(env, supplemental)) {
             return !supplemental.strict();
         }
         com.fasterxml.jackson.databind.node.ObjectNode fields = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
@@ -524,7 +539,7 @@ public class ListingAuditor {
         } catch (PlanNotAllowedException | TrademarkUnavailableException e) {
             // the same failure of the check of the listing already said why the trademark part did not run
             log.debug("No trademark check of the printed text ({})", e.getClass().getSimpleName());
-            return !supplemental.strict();
+            return !supplemental.failureCounts();
         }
     }
 
@@ -590,7 +605,7 @@ public class ListingAuditor {
             return true;
         }
         boolean complete = true;
-        boolean checks = trademarks.available(env.clientId, env.context.projectId());
+        boolean checks = scans(env, supplemental);
         List<String> read = onThePictures(pictures);
         for (int i = 0; i < pictures.items().size(); i++) {
             AuditStore.Picture picture = pictures.items().get(i);
@@ -613,7 +628,7 @@ public class ListingAuditor {
                 around.addAll(beside);
                 complete &= scanPicture(env, picture.id(), text, found, supplemental, around);
             } catch (PlanNotAllowedException | TrademarkUnavailableException e) {
-                complete &= !supplemental.strict();
+                complete &= !supplemental.failureCounts();
                 log.debug("No trademark check of the text on a picture ({})", e.getClass().getSimpleName());
             }
         }
@@ -725,16 +740,17 @@ public class ListingAuditor {
      * verification.
      */
     public Env designEnv(UUID clientId, Marketplace marketplace, Context context) {
-        RuleProfiles ruleProfiles = context.ruleProfile() == null || context.projectId() == null ? null : profiles.getIfAvailable();
+        RuleProfiles ruleProfiles = context.projectId() == null ? null : profiles.getIfAvailable();
         RuleProfiles.View profile = ruleProfiles == null ? null : ruleProfiles.view(clientId, context.projectId());
         return new Env(clientId, null, marketplace, null, Set.of(), context, Map::of, profile, null, new StrictTrademarkVerification.AuditInput(false, null));
     }
 
     /**
-     * What the check of a design found (ADR-111): the findings, worst first, and whether it is complete. A check is not complete when the trademark part did not
-     * run in full (no catalog served, a scan that was not complete) or the picture was not read in full; a design whose check is not complete is never "Ổn".
+     * What the check of a design found (ADR-111): the findings, worst first, whether the trademark part ran in full over the texts there are ({@code false} when no
+     * catalog is served or a scan was not complete) and whether the check is complete, for which the picture must also have been read in full. A design whose check
+     * is not complete is never "Ổn".
      */
-    public record DesignDraft(List<NewFinding> findings, boolean complete) {
+    public record DesignDraft(List<NewFinding> findings, boolean trademarkRan, boolean complete) {
     }
 
     /**
@@ -747,14 +763,25 @@ public class ListingAuditor {
     public DesignDraft checkDesign(Env env, String typedText, UUID pictureId, String pictureStatus, String pictureText) {
         Map<String, String> texts = new LinkedHashMap<>();
         List<NewFinding> found = new ArrayList<>();
-        boolean typed = designFindings(env, typedText, texts, found, Supplemental.LEGACY, List.of(ImageText.plain(pictureText)));
-        boolean picture = pictureFindings(env, new AuditStore.Pictures(null, List.of(new AuditStore.Picture(pictureId, pictureStatus, pictureText))), found,
-                Supplemental.LEGACY, texts.values());
+        Supplemental design = ofDesign(env);
+        boolean typed = designFindings(env, typedText, texts, found, design, List.of(ImageText.plain(pictureText)));
+        boolean picture = pictureFindings(env, new AuditStore.Pictures(null, List.of(new AuditStore.Picture(pictureId, pictureStatus, pictureText))), found, design,
+                texts.values());
         boolean read = pictureStatus != null && !pictureStatus.equals(ImageText.Status.FAILED.name()) && !pictureStatus.equals(ImageText.Status.INCOMPLETE.name());
         // without a served catalog only the watchlists were asked: a listing in that case is not clean either (TrademarkReason.WATCHLIST_ONLY)
-        boolean served = trademarks.available(env.clientId, env.context.projectId()) && env.context.catalogVersion() != null;
+        boolean served = design.scans() && env.context.catalogVersion() != null;
         List<NewFinding> kept = found.stream().sorted(Comparator.comparingInt((NewFinding f) -> -f.level().weight())).limit(properties.maxFindings()).toList();
-        return new DesignDraft(kept, typed && picture && read && served);
+        return new DesignDraft(kept, typed && picture && served, typed && picture && served && read);
+    }
+
+    private Supplemental ofDesign(Env env) {
+        try {
+            VerificationScan scan = trademarks.designScan(env.clientId, env.context.projectId(), env.marketplace.name()).orElse(null);
+            return new Supplemental(false, scan, scan != null);
+        } catch (PlanNotAllowedException | TrademarkUnavailableException e) {
+            // a text that has to be scanned meets the same again and says so; a design without any text needs no scan
+            return new Supplemental(false, null, true);
+        }
     }
 
     /** A finding of the scanner as the rules of the workspace take it. */

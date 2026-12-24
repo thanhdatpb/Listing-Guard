@@ -72,9 +72,29 @@
 .design-check-steps { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
 .design-check-steps a { min-height: 24px; }
 
+/* between a designer and a seller (ADR-124): where a version stands, the reasons, the forms that are folded away, and the line on "Listing" */
+.design-check-steps a[aria-current] { color: var(--ink); font-weight: 600; text-decoration: none; }
+.design-place { display: grid; gap: var(--space-2); justify-items: start; }
+.design-place :is(p, blockquote), .design-keep p { margin: 0; }
+.design-place blockquote { padding: var(--space-2) var(--space-3); border-left: 3px solid var(--control-border); white-space: pre-wrap; overflow-wrap: anywhere; }
+.design-place a { text-decoration: underline; }
+.design-keep { display: grid; gap: var(--space-2); justify-items: start; padding-top: var(--space-2); border-top: 1px dashed var(--border); overflow-wrap: anywhere; }
+.design-keep .files-field { width: 100%; }
+.design-sure { display: flex; gap: var(--space-2); align-items: center; min-height: 24px; }
+/* no grid: a folded one would keep a gap below its line */
+.design-fold { display: block; }
+.design-fold > summary { min-height: 24px; cursor: pointer; font-weight: 600; }
+.design-fold > form { display: grid; gap: var(--space-3); margin-top: var(--space-3); }
+.design-fold > form p { margin: 0; }
+.design-history { margin: var(--space-3) 0 0; padding-left: 1.4em; overflow-wrap: anywhere; }
+.design-given .btn { grid-column: auto; }
+.design-given-actions { grid-column: 1 / -1; }
+.design-given-attach { grid-column: 1 / -1; display: grid; gap: var(--space-2); }
+
 @media (min-width: 640px) {
   .design-list > li { grid-template-columns: 6rem minmax(0, 1fr) auto; }
   .design-list .btn { grid-column: auto; justify-self: end; }
+  .design-given-actions { grid-column: auto; }
 }
 @media (min-width: 900px) {
   .design-check-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

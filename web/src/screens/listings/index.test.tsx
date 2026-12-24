@@ -44,9 +44,9 @@ function serve(answer: (url: string) => ListingIndex, extra?: (url: string, init
   }));
 }
 
-function show(initial = '/listings') {
+function show(initial = '/listings', designs?: boolean) {
   return render(<QueryClientProvider client={new QueryClient()}>
-    <MemoryRouter initialEntries={[initial]}><Listings t={t} csrf="masked" /></MemoryRouter>
+    <MemoryRouter initialEntries={[initial]}><Listings t={t} csrf="masked" designs={designs} /></MemoryRouter>
   </QueryClientProvider>);
 }
 
@@ -67,6 +67,19 @@ test('shows the Amazon error badge and sends the report filter', async () => {
   expect(await screen.findByText('app.feed.filter')).toBeTruthy();
   fireEvent.change(screen.getByLabelText('app.listings.filter.issue'), { target: { value: 'AMAZON_ERROR' } });
   await waitFor(() => expect(fetched.some(call => call.url.includes('issue=AMAZON_ERROR'))).toBe(true));
+});
+
+test('asks for the designs given to a seller only when there can be any, and does not wait for them', async () => {
+  const given = { count: 1, label: 'Thiết kế mới được giao (1)', items: [{ id: 'c1', name: 'Spring mug', level: 'OK', levelLabel: 'Ổn', line: 'Mai giao cho bạn', canUse: true }] };
+  serve(() => view(), url => url === '/app-api/design-checks/given' ? Response.json({ data: given }) : undefined);
+  show('/listings', true);
+  expect(await screen.findByRole('link', { name: 'app.designcheck.create: Spring mug' })).toBeTruthy();
+  expect(screen.getByText('SKU-1 có Demomark trong title')).toBeTruthy();
+  cleanup();
+  serve(() => view());
+  show();
+  await screen.findByText('SKU-1 có Demomark trong title');
+  expect(fetched.some(call => call.url.includes('design-checks'))).toBe(false);
 });
 
 test('draws what the server decided: the strip, the tabs with counts, the first issue and the others', async () => {

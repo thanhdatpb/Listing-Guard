@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
+import DesignsGivenLine from './given';
 import DesignCheckScreen from './index';
 import DesignCheckResult from './page';
 
@@ -11,7 +12,8 @@ const t = (key: string) => key;
 const json = (data: unknown, status = 200) => new Response(JSON.stringify({ data }), { status, headers: { 'Content-Type': 'application/json' } });
 
 function Where() {
-  return <output data-testid="where">{useLocation().pathname}</output>;
+  const place = useLocation();
+  return <><output data-testid="where">{place.pathname}</output><output data-testid="search">{place.search}</output></>;
 }
 
 function show(element: ReactElement, path: string, answer: (path: string, init?: RequestInit) => Response) {
@@ -22,6 +24,7 @@ function show(element: ReactElement, path: string, answer: (path: string, init?:
     <Routes>
       <Route path="/design-check" element={element} />
       <Route path="/design-check/:id" element={element} />
+      <Route path="*" element={element} />
     </Routes><Where /></MemoryRouter></QueryClientProvider>) };
 }
 
@@ -41,14 +44,18 @@ const list = (extra: object = {}) => ({
 });
 
 const words = (number: number, title: string, level = 'FIX', reasons: object[] = [{ message: 'Trùng nhãn', source: 'Danh mục', date: 'dữ liệu ngày 20/12/2026', suggestion: null, link: null }]) => ({
-  number, kind: 'WORDS', level, levelLabel: level === 'FIX' ? 'Cần sửa ngay' : 'Nên xem', title, question: false, where: 'Chữ trên ảnh', reasons, object: null });
+  number, kind: 'WORDS', level, levelLabel: level === 'FIX' ? 'Cần sửa ngay' : 'Nên xem', title, question: false, where: 'Chữ trên ảnh', reasons, object: null, keep: null });
 const mark = (number: number, left: number, top: number, right: number, bottom: number, level = 'FIX') => ({ number, level, label: number + ': mark', left, top, right, bottom });
+const handed = (extra: object = {}) => ({
+  label: 'Bản 1', versions: [{ id: 'c1', label: 'Bản 1' }], newest: true, state: null, line: null, note: null, confirmed: null, canConfirm: false, canKeep: false, parts: [],
+  canGive: false, left: null, sellers: [], canRevise: false, canTakeBack: false, canReturn: false, canCreate: false, noteMax: 500, steps: [], ...extra,
+});
 const page = (extra: object = {}) => ({
   id: 'c1', name: 'Spring mug', projectId: 'p1', project: 'Alpha', marketplace: 'ETSY', level: 'WATCH', levelLabel: 'Nên xem', complete: false,
   notes: ['Chưa đọc hết chữ trên ảnh'], readStatus: 'UNREAD', readLabel: 'Chưa đọc', readFull: false, lines: [], typedText: null,
   heading: 'Chưa kiểm đủ: hãy tự xem ảnh', tasks: [], marks: [], clear: { label: 'Chữ đã đọc và chữ đã gõ', notes: [], objects: [] },
   width: 60, height: 40, kilobytes: 1, createdAt: '22/12/2026 10:00', checkedAt: '22/12/2026 10:00', uploader: null, pending: false, objects: null,
-  canRecheck: true, canReadAgain: false, canAttach: false, ...extra,
+  canRecheck: true, canReadAgain: false, canAttach: false, handoff: handed(), ...extra,
 });
 
 it('lists the checks with their pictures, always says what can be missed and sends a design', async () => {
@@ -245,7 +252,7 @@ it('goes from one result to the one before and after it, within what the person 
 });
 
 it('says when no project is open to send to and shows who sent what to whoever sees every check', async () => {
-  show(<DesignCheckScreen t={t} csrf="token" />, '/design-check', () => json(list({ canUpload: false, projects: [],
+  show(<DesignCheckScreen t={t} csrf="token" />, '/design-check', () => json(list({ canUpload: false, projects: [{ id: 'p1', name: 'Alpha', enabled: false, everyone: true }],
     items: [{ ...list().items[0], project: 'Alpha', uploader: 'designer@example.test' }] })));
   expect(await screen.findByText('app.designcheck.upload.none')).toBeDefined();
   expect(screen.getByText('22/12/2026 10:00 · Alpha · designer@example.test')).toBeDefined();
@@ -434,4 +441,334 @@ it('says that the design is like one that was taken down, and a lead records a t
   expect(await screen.findByText('recorded')).toBeDefined();
   const sent = fetcher.mock.calls.find(call => String(call[0]).endsWith('/design-checks/c1/takedowns'));
   expect(JSON.parse(String((sent?.[1] as RequestInit).body))).toEqual({ reason: 'COPYRIGHT', date: '2026-12-20', marketplace: 'ETSY', note: '', pictures: null });
+});
+
+// ------------------------------------------------------------------ between a designer and a seller (ADR-124)
+
+/** What was sent to a path that ends like this, as an object. */
+const sentTo = (fetcher: ReturnType<typeof show>['fetcher'], end: string) =>
+  fetcher.mock.calls.filter(call => String(call[0]).endsWith(end) && call[1]?.method === 'POST').map(call => JSON.parse(String(call[1]?.body)) as unknown);
+
+const keep = (extra: object = {}) => ({ subject: 'words:brin', label: null, reason: null, by: null, earlier: null, ...extra });
+
+it('shows what is still to do before a seller can have the design, and then the sellers to choose from', async () => {
+  const left = 'Trước khi giao còn phải: ghi lý do cho 1 chỗ';
+  let given = false;
+  let reason: string | null = null;
+  const { fetcher, container } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', (path, init) => {
+    if (init?.method === 'POST') {
+      if (path.endsWith('/reasons')) reason = (JSON.parse(String(init.body)) as { reason: string }).reason;
+      if (path.endsWith('/give')) given = true;
+      return json({ outcome: 'DONE', notice: 'saved', id: 'c1', listingId: null });
+    }
+    if (path.endsWith('/design-checks')) return json(list());
+    return json(page({ tasks: [{ ...words(1, 'Brin', 'WATCH'), keep: keep({ reason, by: reason && 'mai@example.test, 23/12/2026 10:00' }) }],
+      handoff: handed({ canKeep: !given, canGive: !given, left: reason ? null : left, sellers: reason && !given ? [{ id: 's1', name: 'Mai (mai@example.test)' }, { id: 's2', name: 'An' }] : [],
+        state: given ? 'GIVEN' : null, line: given ? 'Đã giao cho An, 23/12/2026 10:01' : null, canTakeBack: given }) }));
+  });
+  expect(await screen.findByText(left)).toBeDefined();
+  expect(screen.queryByLabelText('app.designcheck.give.seller')).toBeNull();
+  expect((await axe(container)).violations).toEqual([]);
+
+  const save = screen.getByRole('button', { name: 'app.designcheck.keep.submit: Brin' }) as HTMLButtonElement;
+  expect(save.disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText('app.designcheck.keep.label: Brin'), { target: { value: 'An old word' } });
+  fireEvent.click(save);
+  const kept = (await screen.findByText('mai@example.test, 23/12/2026 10:00')).closest('div');
+  expect(kept?.textContent).toContain('An old word');
+  await waitFor(() => expect(document.activeElement, 'the focus stays where the form was').toBe(kept));
+  expect(sentTo(fetcher, '/design-checks/c1/reasons')).toEqual([{ subject: 'words:brin', reason: 'An old word' }]);
+  expect(screen.getByText('mai@example.test, 23/12/2026 10:00')).toBeDefined();
+  // a reason can be written anew
+  fireEvent.click(screen.getByRole('button', { name: 'app.designcheck.keep.change: Brin' }));
+  const again = screen.getByLabelText('app.designcheck.keep.label: Brin') as HTMLTextAreaElement;
+  expect(again.value).toBe('An old word');
+  expect(document.activeElement).toBe(again);
+  expect((screen.getByRole('button', { name: 'app.designcheck.keep.submit: Brin' }) as HTMLButtonElement).disabled, 'nothing new to keep').toBe(true);
+
+  const give = screen.getByRole('button', { name: 'app.designcheck.give.submit' }) as HTMLButtonElement;
+  expect(give.disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText('app.designcheck.give.seller'), { target: { value: 's2' } });
+  expect((await axe(container)).violations).toEqual([]);
+  fireEvent.click(give);
+  expect(await screen.findByText('Đã giao cho An, 23/12/2026 10:01')).toBeDefined();
+  expect(sentTo(fetcher, '/design-checks/c1/give')).toEqual([{ sellerId: 's2' }]);
+  // with the seller nothing of it is changed any more
+  expect(screen.queryByRole('button', { name: /^app\.designcheck\.keep\.change/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'app.designcheck.takeback' }));
+  await waitFor(() => expect(sentTo(fetcher, '/design-checks/c1/take-back')).toEqual([{}]));
+});
+
+it('chooses the only seller by itself and says when a project has none', async () => {
+  show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', () => json(page({ handoff: handed({ canGive: true, sellers: [{ id: 's1', name: 'Mai' }] }) })));
+  expect(((await screen.findByLabelText('app.designcheck.give.seller')) as HTMLSelectElement).value).toBe('s1');
+  expect((screen.getByRole('button', { name: 'app.designcheck.give.submit' }) as HTMLButtonElement).disabled).toBe(false);
+  cleanup();
+  show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', () => json(page({ handoff: handed({ canGive: true }) })));
+  expect(await screen.findByText('app.designcheck.give.none')).toBeDefined();
+});
+
+it('lets a person take over the reason of an earlier version, and write one for a part that did not run', async () => {
+  const { fetcher, container } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', (_, init) =>
+    init?.method === 'POST' ? json({ outcome: 'DONE', notice: 'saved', id: 'c1', listingId: null })
+      : json(page({ tasks: [{ ...words(1, 'Brin', 'WATCH'), keep: keep({ earlier: 'Our own word' }) }],
+        handoff: handed({ canKeep: true, parts: [keep({ subject: 'part:trademark', label: 'Phần kiểm nhãn hiệu chưa chạy đủ' })] }) })));
+  fireEvent.click(await screen.findByRole('button', { name: 'app.designcheck.keep.take: Brin' }));
+  expect((screen.getByLabelText('app.designcheck.keep.label: Brin') as HTMLTextAreaElement).value).toBe('Our own word');
+  expect(screen.getByText('Phần kiểm nhãn hiệu chưa chạy đủ')).toBeDefined();
+  expect(screen.getByText('app.designcheck.keep.parts.why')).toBeDefined();
+  fireEvent.change(screen.getByLabelText('app.designcheck.keep.label: Phần kiểm nhãn hiệu chưa chạy đủ'), { target: { value: 'Looked up by hand' } });
+  expect((await axe(container)).violations).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: 'app.designcheck.keep.submit: Phần kiểm nhãn hiệu chưa chạy đủ' }));
+  await waitFor(() => expect(sentTo(fetcher, '/design-checks/c1/reasons')).toEqual([{ subject: 'part:trademark', reason: 'Looked up by hand' }]));
+});
+
+it('asks a person to look before they vouch for the text, and again when they change it', async () => {
+  const { fetcher, container } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', (path, init) =>
+    init?.method === 'POST' ? json({ outcome: 'DONE', notice: 'saved', id: 'c1', listingId: null })
+      : path.endsWith('/design-checks') ? json(list()) : json(page({ typedText: 'HAPPY', handoff: handed({ canConfirm: true, canGive: true, left: 'left' }) })));
+  const send = await screen.findByRole('button', { name: 'app.designcheck.confirm.submit' }) as HTMLButtonElement;
+  expect(send.disabled).toBe(true);
+  const sure = screen.getByLabelText('app.designcheck.confirm.sure') as HTMLInputElement;
+  fireEvent.click(sure);
+  expect(send.disabled).toBe(false);
+  const text = screen.getByRole('textbox', { name: 'app.designcheck.upload.text' }) as HTMLTextAreaElement;
+  expect([text.value, text.maxLength]).toEqual(['HAPPY', 2000]);
+  fireEvent.change(text, { target: { value: 'HAPPY DAYS' } });
+  expect(sure.checked).toBe(false);
+  fireEvent.click(sure);
+  expect((await axe(container)).violations).toEqual([]);
+  fireEvent.click(send);
+  await waitFor(() => expect(sentTo(fetcher, '/design-checks/c1/confirm')).toEqual([{ text: 'HAPPY DAYS' }]));
+});
+
+it('keeps the text a person types about an unread picture when the check changes meanwhile', async () => {
+  let late = false;
+  show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', (path, init) => {
+    if (init?.method === 'POST') {
+      late = true;
+      return json({ outcome: 'DONE', notice: 'saved', id: 'c1', listingId: null });
+    }
+    if (path.endsWith('/design-checks')) return json(list());
+    // the reading failed after all: the check is a new one, what is saved of its text is not
+    return json(page({ checkedAt: late ? '22/12/2026 10:20' : '22/12/2026 10:00', readStatus: late ? 'FAILED' : 'UNREAD', handoff: handed({ canConfirm: true, canRevise: true }) }));
+  });
+  const text = (await screen.findAllByRole('textbox', { name: 'app.designcheck.upload.text' }))[0] as HTMLTextAreaElement;
+  fireEvent.change(text, { target: { value: 'SPRING IS HERE' } });
+  fireEvent.click(screen.getByRole('button', { name: 'app.designcheck.recheck' }));
+  await waitFor(() => expect(screen.getByText('app.designcheck.checked_at')).toBeDefined());
+  await waitFor(() => expect(screen.getByText('saved')).toBeDefined());
+  expect(text.isConnected).toBe(true);
+  expect(text.value).toBe('SPRING IS HERE');
+});
+
+it('offers the text a person vouched for with the next version', async () => {
+  let typed: string | null = null;
+  show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', (path, init) => {
+    if (init?.method === 'POST') {
+      typed = (JSON.parse(String(init.body)) as { text: string }).text;
+      return json({ outcome: 'DONE', notice: 'saved', id: 'c1', listingId: null });
+    }
+    return path.endsWith('/design-checks') ? json(list()) : json(page({ typedText: typed, handoff: handed({ canConfirm: true, canRevise: true, confirmed: typed && 'Mai, 10:20' }) }));
+  });
+  const boxes = () => screen.getAllByRole('textbox', { name: 'app.designcheck.upload.text' }) as HTMLTextAreaElement[];
+  await screen.findByRole('button', { name: 'app.designcheck.confirm.submit' });
+  fireEvent.change(boxes()[0], { target: { value: 'SPRING IS HERE' } });
+  fireEvent.click(screen.getByLabelText('app.designcheck.confirm.sure'));
+  fireEvent.click(screen.getByRole('button', { name: 'app.designcheck.confirm.submit' }));
+  await waitFor(() => expect(boxes()[1].value).toBe('SPRING IS HERE'));
+  expect((screen.getByLabelText('app.designcheck.confirm.sure') as HTMLInputElement).checked).toBe(false);
+});
+
+it('reads the page again when somebody else did something with the design, and offers no more than there is', async () => {
+  let back = false;
+  const { fetcher } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', (path, init) => {
+    if (init?.method === 'POST') {
+      back = true;
+      return json({}, 403);
+    }
+    if (path.endsWith('/design-checks')) return json(list());
+    return json(page({ handoff: handed(back ? { state: 'RETURNED', line: 'Mai gửi trả', note: 'Chữ bị cắt' } : { state: 'GIVEN', line: 'Đã giao cho Mai', canTakeBack: true }) }));
+  });
+  fireEvent.click(await screen.findByRole('button', { name: 'app.designcheck.takeback' }));
+  expect(await screen.findByText('Chữ bị cắt')).toBeDefined();
+  expect(screen.queryByRole('button', { name: 'app.designcheck.takeback' })).toBeNull();
+  expect(sentTo(fetcher, '/design-checks/c1/take-back')).toHaveLength(1);
+  cleanup();
+
+  // a seller whose design was taken back meanwhile
+  let gone = false;
+  show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', (path, init) => {
+    if (init?.method === 'POST') gone = true;
+    return path.endsWith('/design-checks') ? json(list()) : gone ? json({}, 404) : json(page({ handoff: handed({ state: 'GIVEN', line: 'Mai giao cho bạn', canReturn: true }) }));
+  });
+  fireEvent.change(await screen.findByLabelText('app.designcheck.return.note'), { target: { value: 'Chữ bị cắt' } });
+  fireEvent.click(screen.getByRole('button', { name: 'app.designcheck.return.submit' }));
+  expect(await screen.findByText('app.designcheck.missing')).toBeDefined();
+});
+
+it('leaves a person where they are when a large picture arrives after they went on', async () => {
+  let arrived: (response: Response) => void = () => undefined;
+  // as in the app, the list is another screen than the page of a design
+  function Pages() {
+    const { pathname } = useLocation();
+    return pathname === '/design-check' ? <p>the list</p> : <DesignCheckResult key={pathname} t={t} csrf="token" />;
+  }
+  const { fetcher } = show(<Pages />, '/design-check/c1', () => json(page({ handoff: handed({ canRevise: true }) })));
+  const input = await screen.findByLabelText('app.designcheck.revise.file');
+  fetcher.mockImplementation((_: string, init?: RequestInit) => init?.method === 'POST' ? new Promise<Response>(resolve => { arrived = resolve; }) : Promise.resolve(json(page())));
+  fireEvent.change(input, { target: { files: [file('a.png')] } });
+  fireEvent.submit(input.closest('form')!);
+  await waitFor(() => expect(fetcher.mock.calls.some(call => call[1]?.method === 'POST')).toBe(true));
+  fireEvent.click(screen.getByRole('link', { name: 'app.designcheck.back' }));
+  await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/design-check'));
+  arrived(json({ outcome: 'DONE', notice: 'version sent', id: 'c2', listingId: null }));
+  await new Promise(resolve => setTimeout(resolve, 20));
+  expect(screen.getByTestId('where').textContent).toBe('/design-check');
+});
+
+it('sends a new version of a design and goes to its page', async () => {
+  const two = [{ id: 'c2', label: 'Bản 2' }, { id: 'c1', label: 'Bản 1' }];
+  const { fetcher } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1?level=FIX', (path, init) =>
+    init?.method === 'POST' ? json({ outcome: 'DONE', notice: 'version sent', id: 'c2', listingId: null })
+      : path.endsWith('/c2') ? json(page({ id: 'c2', handoff: handed({ label: 'Bản 2', versions: two, canRevise: true }) }))
+        : json(page({ level: 'FIX', levelLabel: 'Cần sửa ngay', typedText: 'HAPPY', handoff: handed({ state: 'RETURNED', line: 'Mai gửi trả', note: 'Chữ bị cắt', canRevise: true }) })));
+  const fold = (await screen.findByText('app.designcheck.revise.heading')).closest('details') as HTMLDetailsElement;
+  expect(fold.open).toBe(true);
+  expect(screen.getByText('Chữ bị cắt').tagName).toBe('BLOCKQUOTE');
+  const send = screen.getByRole('button', { name: 'app.designcheck.upload.submit' }) as HTMLButtonElement;
+  expect(send.disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText('app.designcheck.revise.file'), { target: { files: [file('secret name.png')] } });
+  expect(send.disabled).toBe(false);
+  fireEvent.submit(send.closest('form')!);
+  await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/design-check/c2'));
+  expect(screen.getByTestId('search').textContent).toBe('?level=FIX');
+  const body = fetcher.mock.calls.find(call => String(call[0]).endsWith('/design-checks/c1/versions'))?.[1]?.body as FormData;
+  expect([body.get('text'), (body.get('file') as File).name]).toEqual(['HAPPY', 'design']);
+  expect(await screen.findByRole('heading', { level: 1, name: 'Spring mug · Bản 2' })).toBeDefined();
+  expect(screen.getByRole('link', { name: 'Bản 2' }).getAttribute('aria-current')).toBe('page');
+  expect(screen.getByRole('link', { name: 'Bản 1' }).getAttribute('href')).toBe('/design-check/c1?level=FIX');
+});
+
+it('says why a new version was not taken and keeps what was typed', async () => {
+  show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', (_, init) =>
+    init?.method === 'POST' ? json({ outcome: 'REJECTED', notice: 'Hãy lấy lại trước', id: null, listingId: null }) : json(page({ handoff: handed({ canRevise: true }) })));
+  const text = await screen.findByLabelText('app.designcheck.upload.text') as HTMLTextAreaElement;
+  fireEvent.change(text, { target: { value: 'NEW WORDS' } });
+  fireEvent.change(screen.getByLabelText('app.designcheck.revise.file'), { target: { files: [file('a.png')] } });
+  fireEvent.submit(text.closest('form')!);
+  expect((await screen.findByRole('alert')).textContent).toBe('Hãy lấy lại trước');
+  expect(text.value).toBe('NEW WORDS');
+  expect(screen.getByTestId('where').textContent).toBe('/design-check/c1');
+});
+
+it('tells a seller with an older version that a newer one is being made, and leads nowhere', async () => {
+  show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', () => json(page({ canRecheck: false,
+    handoff: handed({ newest: false, state: 'USED', line: 'Mai giao cho bạn', versions: [{ id: 'c1', label: 'Bản 1' }] }) })));
+  expect(await screen.findByText('app.designcheck.old.seller')).toBeDefined();
+  expect(screen.queryByText('app.designcheck.old')).toBeNull();
+  expect(screen.queryByRole('link', { name: 'app.designcheck.old.open' })).toBeNull();
+});
+
+it('leads from an older version to the newest and offers nothing on it', async () => {
+  const { container } = show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', () => json(page({ canRecheck: false,
+    handoff: handed({ newest: false, versions: [{ id: 'c2', label: 'Bản 2' }, { id: 'c1', label: 'Bản 1' }], steps: ['Bản 1: Mai gửi, 22/12/2026', 'Bản 2: Mai gửi, 23/12/2026'] }) })));
+  expect((await screen.findByRole('link', { name: 'app.designcheck.old.open' })).getAttribute('href')).toBe('/design-check/c2');
+  expect(screen.queryByRole('button')).toBeNull();
+  expect(screen.getByText('app.designcheck.history').closest('details')?.querySelectorAll('li')).toHaveLength(2);
+  expect((await axe(container)).violations).toEqual([]);
+});
+
+it('gives the seller a listing to make, a listing to attach to and the way back with a note', async () => {
+  const { fetcher, container } = show(<><DesignCheckResult t={t} csrf="token" /></>, '/design-check/c1', (path, init) =>
+    init?.method === 'POST' ? json({ outcome: 'DONE', notice: 'went back', id: 'c1', listingId: null }) : path.endsWith('/design-checks') ? json(list())
+      : json(page({ canRecheck: false, canAttach: true, tasks: [{ ...words(1, 'Brin', 'WATCH'), keep: keep({ reason: 'An old word', by: 'mai, 23/12' }) }],
+        handoff: handed({ state: 'GIVEN', line: 'Mai giao cho bạn', confirmed: 'Người xác nhận, máy chưa đọc: Mai', canReturn: true, canCreate: true }) })));
+  expect((await screen.findByRole('link', { name: 'app.designcheck.create' })).getAttribute('href')).toBe('/listings/new?design=c1');
+  expect(screen.getByLabelText('app.designcheck.attach.sku')).toBeDefined();
+  expect(screen.getByText('Người xác nhận, máy chưa đọc: Mai')).toBeDefined();
+  expect(screen.getByText(/An old word/)).toBeDefined();
+  expect(screen.queryByRole('button', { name: /^app\.designcheck\.keep\.change/ })).toBeNull();
+  expect((await axe(container)).violations).toEqual([]);
+  fireEvent.change(screen.getByLabelText('app.designcheck.return.note'), { target: { value: 'Chữ bị cắt' } });
+  fireEvent.click(screen.getByRole('button', { name: 'app.designcheck.return.submit' }));
+  await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/design-check'));
+  expect(sentTo(fetcher, '/design-checks/c1/return')).toEqual([{ note: 'Chữ bị cắt' }]);
+});
+
+it('shows a seller who has to give the design back only that', async () => {
+  show(<DesignCheckResult t={t} csrf="token" />, '/design-check/c1', () => json(page({ level: 'FIX', levelLabel: 'Cần sửa ngay', canRecheck: false,
+    handoff: handed({ state: 'GIVEN', line: 'Mai giao cho bạn', left: 'Hãy gửi trả cho designer.', canReturn: true }) })));
+  expect(await screen.findByText('Hãy gửi trả cho designer.')).toBeDefined();
+  expect(screen.queryByRole('link', { name: 'app.designcheck.create' })).toBeNull();
+  expect(screen.queryByLabelText('app.designcheck.attach.sku')).toBeNull();
+  expect(screen.getByRole('button', { name: 'app.designcheck.return.submit' })).toBeDefined();
+});
+
+it('is the list of the designs a seller was given for whoever sends none', async () => {
+  const received = { ...row('c1', 'Spring mug', 'RECEIVED', 'Dùng cho listing'), version: 'Bản 2' };
+  const answer = list({ projects: [], canUpload: false, items: [received], filters: [filter('RECEIVED', 'Mới được giao', 1), filter('USED', 'Đã dùng', 0), filter('ALL', 'Tất cả', 1)] });
+  const { container } = show(<DesignCheckScreen t={t} csrf="token" />, '/design-check?level=RECEIVED', () => json(answer));
+  expect(await screen.findByRole('heading', { level: 1, name: 'app.nav.designs_given' })).toBeDefined();
+  expect(screen.getByText('app.designcheck.sub.given')).toBeDefined();
+  expect(screen.queryByText('app.designcheck.upload.none')).toBeNull();
+  expect(screen.getByRole('tab', { name: 'Mới được giao 1' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByText(/Bản 2/)).toBeDefined();
+  expect(screen.getByRole('link', { name: 'Dùng cho listing: Spring mug' }).getAttribute('href')).toBe('/design-check/c1?level=RECEIVED');
+  expect((await axe(container)).violations).toEqual([]);
+  cleanup();
+  // a choice this person does not have shows everything
+  show(<DesignCheckScreen t={t} csrf="token" />, '/design-check?level=ANSWER', () => json(answer));
+  expect((await screen.findByRole('tab', { name: 'Tất cả 1' })).getAttribute('aria-selected')).toBe('true');
+  cleanup();
+  show(<DesignCheckScreen t={t} csrf="token" />, '/design-check', () => json({ ...answer, items: [] }));
+  expect(await screen.findByText('app.designcheck.list.empty.given')).toBeDefined();
+});
+
+const given = (extra: object = {}) => ({ count: 1, label: 'Thiết kế mới được giao (1)', items: [{ id: 'c1', name: 'Spring mug', level: 'OK', levelLabel: 'Ổn',
+  line: 'Mai giao cho bạn, 23/12/2026 10:00', canUse: true }], ...extra });
+
+it('shows a seller on "Listing" the designs that are new for them, with a listing to make or to attach to', async () => {
+  let used = false;
+  const { fetcher, container } = show(<DesignsGivenLine t={t} csrf="token" />, '/listings', (path, init) => {
+    if (init?.method === 'POST') {
+      used = true;
+      return json({ outcome: 'DONE', notice: 'attached', id: 'c1', listingId: 'l1' });
+    }
+    if (path.includes('/listings?')) return json({ items: [{ listingId: 'l1', sku: 'DC-2', account: 'Alpha Shop', marketplace: 'ETSY' }] });
+    return json(used ? given({ count: 0, label: '', items: [] }) : given());
+  });
+  expect(await screen.findByRole('heading', { level: 2, name: 'Thiết kế mới được giao (1)' })).toBeDefined();
+  expect(container.querySelector('img')?.getAttribute('src')).toBe('/app-api/design-checks/c1/small');
+  expect(screen.getByRole('link', { name: 'app.designcheck.create: Spring mug' }).getAttribute('href')).toBe('/listings/new?design=c1');
+  expect(screen.getByRole('link', { name: 'app.designcheck.given.open: Spring mug' }).getAttribute('href')).toBe('/design-check/c1');
+  expect(screen.queryByRole('link', { name: 'app.designcheck.given.all' })).toBeNull();
+  const existing = screen.getByRole('button', { name: 'app.designcheck.existing: Spring mug' });
+  expect(existing.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(existing);
+  expect(existing.getAttribute('aria-expanded')).toBe('true');
+  fireEvent.change(screen.getByLabelText('app.designcheck.attach.sku'), { target: { value: 'DC-2' } });
+  expect((await axe(container)).violations).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: 'app.designcheck.attach.find' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'app.designcheck.attach.submit' }));
+  // the design is used, so its line goes; what happened stays to be read
+  expect((await screen.findByText('attached')).getAttribute('role')).toBe('status');
+  await waitFor(() => expect(screen.queryByRole('heading', { level: 2 })).toBeNull());
+  expect(sentTo(fetcher, '/design-checks/c1/attach')).toEqual([{ listingId: 'l1' }]);
+});
+
+it('draws nothing on "Listing" without a design or when the request fails, and only the way back for one that needs fixing', async () => {
+  const none = show(<DesignsGivenLine t={t} csrf="token" />, '/listings', () => json(given({ count: 0, label: '', items: [] })));
+  await waitFor(() => expect(none.fetcher).toHaveBeenCalled());
+  expect(none.container.querySelector('section')).toBeNull();
+  cleanup();
+  const failed = show(<DesignsGivenLine t={t} csrf="token" />, '/listings', () => json({}, 500));
+  await waitFor(() => expect(failed.fetcher).toHaveBeenCalled());
+  expect(failed.container.querySelector('section')).toBeNull();
+  cleanup();
+  show(<DesignsGivenLine t={t} csrf="token" />, '/listings', () => json(given({ count: 5, items: [{ ...given().items[0], level: 'FIX', levelLabel: 'Cần sửa ngay', canUse: false }] })));
+  expect(await screen.findByRole('link', { name: 'app.designcheck.given.open: Spring mug' })).toBeDefined();
+  expect(screen.queryByRole('link', { name: /^app\.designcheck\.create/ })).toBeNull();
+  expect(screen.queryByRole('button')).toBeNull();
+  expect(screen.getByRole('link', { name: 'app.designcheck.given.all' }).getAttribute('href')).toBe('/design-check');
 });

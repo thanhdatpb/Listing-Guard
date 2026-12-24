@@ -4,12 +4,15 @@ import { get } from '../shared';
 
 export type Row = DesignCheckList['items'][number];
 
-/** Where a design stands (ADR-123): something to fix, something to answer or to look at, still at work, or nothing left. */
-const STEPS = ['FIX', 'ANSWER', 'CHECKING', 'OK'];
+/**
+ * Where a design stands (ADR-123): something to fix, something to answer or to look at, still at work, nothing left, or with a seller (ADR-124); and for the seller,
+ * just given to them, or used in a listing.
+ */
+const STEPS = ['FIX', 'ANSWER', 'CHECKING', 'OK', 'GIVEN', 'RECEIVED', 'USED'];
 /** The words of the list before it counted steps (ADR-120): an address somebody kept still leads to the same designs, or nearly. */
 const BEFORE: Record<string, string> = { WATCH: 'ANSWER', UNFINISHED: 'CHECKING' };
 
-/** The choice of the list an address names; a word that is no choice stands for all of them. */
+/** The choice of the list an address names; a word that is no choice stands for all of them. One the person does not have shows nothing, so the list asks. */
 export const chosen = (params: URLSearchParams) => {
   const word = params.get('level') ?? '';
   const code = BEFORE[word] ?? word;
