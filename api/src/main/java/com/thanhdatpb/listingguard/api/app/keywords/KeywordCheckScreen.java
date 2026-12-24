@@ -19,6 +19,7 @@ import com.thanhdatpb.listingguard.api.app.keywords.KeywordCheckView.Reported;
 import com.thanhdatpb.listingguard.api.app.keywords.KeywordCheckView.Result;
 import com.thanhdatpb.listingguard.api.app.keywords.KeywordCheckView.Summary;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
+import com.thanhdatpb.listingguard.api.console.workspace.TrademarkSentences;
 import com.thanhdatpb.listingguard.api.console.bulk.BulkExport;
 import com.thanhdatpb.listingguard.api.console.bulk.DelimitedText;
 import com.thanhdatpb.listingguard.api.console.phrase.PhraseConsoleResults;
@@ -111,12 +112,14 @@ public class KeywordCheckScreen {
     private final JdbcTemplate jdbc;
     private final PhraseCheckHistory history;
     private final ObjectProvider<PhraseUsage> usage;
+    private final TrademarkSentences sentences;
     /** The product type of each kept result, so a sheet gives the reasons the screen did. Bounded like the results. */
     private final Map<UUID, String> types = new LinkedHashMap<>();
 
     public KeywordCheckScreen(PhraseScreeningService service, PhraseScreeningProperties properties, TrademarkRulesets rulesets, PhraseConsoleResults results,
                               FindingFeedbackService feedback, TrademarkCatalogRuntime runtime, ConsoleMessages messages, Environment environment,
-                              JdbcTemplate jdbc, PhraseCheckHistory history, ObjectProvider<PhraseUsage> usage) {
+                              JdbcTemplate jdbc, PhraseCheckHistory history, ObjectProvider<PhraseUsage> usage, TrademarkSentences sentences) {
+        this.sentences = sentences;
         this.history = history;
         this.usage = usage;
         this.service = service;
@@ -338,6 +341,10 @@ public class KeywordCheckScreen {
                 case WORD_ORDER_VARIANT -> messages.get(locale, "app.check.reason.word-order");
                 case CONTEXT -> messages.ruleExplanation(locale, finding.ruleId());
             };
+        }
+        // ADR-130: a finding lower because of its words says why, in place of how it matched
+        if (finding.source() == Source.CATALOG) {
+            base = sentences.fresh(locale, finding.mark(), TrademarkSentences.codes(finding.riskAdjustments()), finding.risk()).orElse(base);
         }
         return classes.isEmpty() ? base : base + messages.get(locale, "app.check.reason.class", classes.stream().map(String::valueOf).collect(Collectors.joining(", ")));
     }

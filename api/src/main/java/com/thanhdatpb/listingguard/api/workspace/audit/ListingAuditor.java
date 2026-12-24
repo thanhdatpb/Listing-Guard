@@ -65,6 +65,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -89,7 +90,7 @@ public class ListingAuditor {
 
     private static final Logger log = LoggerFactory.getLogger(ListingAuditor.class);
     private static final String RULES_PACK = "listing-rules";
-    private static final String TRADEMARK_PACK = "trademark-risk";
+    static final String TRADEMARK_PACK = "trademark-risk";
 
     public enum Outcome {
         /** the stored result already says what a new audit would */
@@ -384,7 +385,7 @@ public class ListingAuditor {
                 nothingNewlyNew ? prior.map(StoredAudit::alertedAt).orElse(null) : null,
                 fresh == 0 || nothingNewlyNew ? prior.map(StoredAudit::ackAt).orElse(null) : null, trademarkReason,
                 env.profile == null ? null : env.profile.version(), env.requirements == null ? null : env.requirements.version(), pictures.readingsHash(), false);
-        List<NewFinding> kept = findings.stream().sorted(Comparator.comparingInt((NewFinding f) -> -f.level().weight())).limit(properties.maxFindings()).toList();
+        List<NewFinding> kept = kept(findings, () -> store.marksSpokenOf(env.clientId, listing.id()));
         if (prior.isPresent() && prior.get().inputHash().equals(inputHash)) {
             // the last moment at which the check an old verdict was given on is there to say what the verdict is about (ADR-127)
             store.fingerprintVerdicts(env.clientId, listing.id());
@@ -466,8 +467,7 @@ public class ListingAuditor {
                 reason = trademarkRan ? TrademarkReason.RAN : served ? TrademarkReason.INCOMPLETE
                         : env.context.catalogAvailability() == Context.CatalogAvailability.UNAVAILABLE ? TrademarkReason.UNAVAILABLE : TrademarkReason.WATCHLIST_ONLY;
                 for (TrademarkFinding finding : result.findings()) {
-                    boolean lowered = finding.evidence().riskAdjustments().stream().anyMatch(a -> loweredByListing(a.reason().code()));
-                    acceptTrademark(env, hit(finding, finding.evidence().field(), lowered), result.catalogVersion(), texts, found);
+                    acceptTrademark(env, hit(finding, finding.evidence().field()), result.catalogVersion(), texts, found);
                 }
             } catch (PlanNotAllowedException e) {
                 reason = TrademarkReason.NO_PLAN;
@@ -481,7 +481,7 @@ public class ListingAuditor {
             reason = TrademarkReason.INCOMPLETE;
             trademarkRan = false;
         }
-        List<NewFinding> kept = found.stream().sorted(Comparator.comparingInt((NewFinding f) -> -f.level().weight())).limit(properties.maxFindings()).toList();
+        List<NewFinding> kept = kept(found, Set::of);
         boolean[] mergedKept = mergedAway(kept);
         int errors = count(kept, mergedKept, 3);
         int warnings = count(kept, mergedKept, 2);
@@ -537,7 +537,7 @@ public class ListingAuditor {
         try {
             TrademarkResult result = printedScan(env, supplemental, fields, beside);
             for (TrademarkFinding finding : result.findings()) {
-                Hit hit = hit(finding, DESIGN_TEXT_FIELD, false);
+                Hit hit = hit(finding, DESIGN_TEXT_FIELD);
                 acceptTrademark(env, hit.saying(onDesign(finding.message()), onDesign(finding.suggestion())), result.catalogVersion(), texts, found);
             }
             return supplemental.strict() ? supplemental.canVerify() && verifiedScan(env, result) : result.catalogVersion() == null || result.completeness() == Completeness.COMPLETE;
@@ -576,7 +576,7 @@ public class ListingAuditor {
             TrademarkResult result = snapshot.scan(new CheckRequest(env.marketplace.name(), fields), null);
             complete &= verifiedScan(env, result);
             for (TrademarkFinding finding : result.findings()) {
-                acceptTrademark(env, hit(finding, "amazon_custom", false), result.catalogVersion(), Map.of(), found);
+                acceptTrademark(env, hit(finding, "amazon_custom"), result.catalogVersion(), Map.of(), found);
             }
         }
         return complete;
@@ -658,7 +658,7 @@ public class ListingAuditor {
         TrademarkResult result = printedScan(env, supplemental, fields, beside);
         List<NewFinding> here = new ArrayList<>();
         for (TrademarkFinding finding : result.findings()) {
-            acceptTrademark(env, hit(finding, IMAGE_OCR_FIELD, false), result.catalogVersion(), Map.of(IMAGE_OCR_FIELD, scanned), here);
+            acceptTrademark(env, hit(finding, IMAGE_OCR_FIELD), result.catalogVersion(), Map.of(IMAGE_OCR_FIELD, scanned), here);
         }
         // one finding a mark and picture, the worst: a mark written without its spaces is also near to itself
         Set<String> said = new HashSet<>();
@@ -775,8 +775,7 @@ public class ListingAuditor {
         boolean read = pictureStatus != null && !pictureStatus.equals(ImageText.Status.FAILED.name()) && !pictureStatus.equals(ImageText.Status.INCOMPLETE.name());
         // without a served catalog only the watchlists were asked: a listing in that case is not clean either (TrademarkReason.WATCHLIST_ONLY)
         boolean served = design.scans() && env.context.catalogVersion() != null;
-        List<NewFinding> kept = found.stream().sorted(Comparator.comparingInt((NewFinding f) -> -f.level().weight())).limit(properties.maxFindings()).toList();
-        return new DesignDraft(kept, typed && picture && served, typed && picture && served && read);
+        return new DesignDraft(kept(found, Set::of), typed && picture && served, typed && picture && served && read);
     }
 
     private Supplemental ofDesign(Env env) {
@@ -790,8 +789,9 @@ public class ListingAuditor {
     }
 
     /** A finding of the scanner as the rules of the workspace take it. */
-    private static Hit hit(TrademarkFinding finding, String field, boolean lowered) {
+    private static Hit hit(TrademarkFinding finding, String field) {
         Evidence evidence = finding.evidence();
+        boolean lowered = evidence.riskAdjustments().stream().anyMatch(a -> loweredToInformation(a.reason().code()));
         WatchlistMatch watchlist = evidence.watchlist();
         UUID entry = null;
         if (watchlist != null) {
@@ -963,7 +963,7 @@ public class ListingAuditor {
             UUID entry = finding.watchlistEntry() == null ? null : finding.watchlistEntry().entryId();
             acceptTrademark(env, new Hit(finding.ruleId(), finding.risk(), Source.valueOf(finding.source().name()), finding.field(), finding.start(),
                     finding.end(), finding.mark(), mark, serial, entry, url, finding.message(), finding.suggestion(),
-                    finding.riskAdjustments().stream().anyMatch(a -> loweredByListing(a.reason()))), result.catalogVersion(), texts, found);
+                    finding.riskAdjustments().stream().anyMatch(a -> loweredToInformation(a.reason()))), result.catalogVersion(), texts, found);
         }
     }
 
@@ -976,9 +976,22 @@ public class ListingAuditor {
         }
     }
 
-    /** The two reasons of ADR-082 that lower a finding because of what the listing is. */
-    private static boolean loweredByListing(String reason) {
-        return AdjustmentReason.COMMON_WORD.code().equals(reason) || AdjustmentReason.OUTSIDE_PRODUCT_CLASSES.code().equals(reason);
+    /** The reasons that make a LOW finding information rather than nothing: what the listing is (ADR-082) or what the words are (ADR-130). */
+    public static boolean loweredToInformation(String reason) {
+        return AdjustmentReason.COMMON_WORD.code().equals(reason) || AdjustmentReason.OUTSIDE_PRODUCT_CLASSES.code().equals(reason)
+                || AdjustmentReason.ORDINARY_WORD.code().equals(reason) || AdjustmentReason.ORDINARY_PHRASE.code().equals(reason);
+    }
+
+    /** What an audit keeps of what it found: the information findings capped (ADR-130), then the worst first and at most {@code max-findings}. */
+    private List<NewFinding> kept(List<NewFinding> found, Supplier<Set<String>> spokenOf) {
+        List<NewFinding> capped = found;
+        OptionalInt examples = trademarks.informationExamples();
+        if (examples.isPresent() && found.stream().filter(f -> f.level() == Level.INFO && TRADEMARK_PACK.equals(f.pack())).count() > examples.getAsInt()) {
+            Set<String> names = spokenOf.get();
+            capped = InformationFindings.capped(found, examples.getAsInt(), mark -> names.contains("A:" + normalizer.normalizeMark(mark))
+                    || names.contains("C:" + mark.toLowerCase(java.util.Locale.ROOT)));
+        }
+        return capped.stream().sorted(Comparator.comparingInt((NewFinding f) -> -f.level().weight())).limit(properties.maxFindings()).toList();
     }
 
     /** What the audit and the test of unsaved text both do with a trademark finding: HIGH and MEDIUM only, the project's allowlist, the span in the stored text. */

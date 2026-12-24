@@ -27,6 +27,7 @@ import java.util.regex.Pattern;
  * @param sourceLinks    the optional {@code source_links} section; {@link SourceLinks#NONE} when absent
  * @param printed        the optional {@code printed_text} section; {@link PrintedText#NONE} when absent
  * @param famousName     the optional rule {@code famous_name}; null when the ruleset does not declare it
+ * @param ordinaryWords  the optional {@code ordinary_words} section; {@link OrdinaryWords#NONE} when absent
  */
 public record TrademarkRuleset(
         String packId,
@@ -47,7 +48,7 @@ public record TrademarkRuleset(
         ProductClasses productClasses,
         GenericWords genericWords,
         SourceLinks sourceLinks, CatalogCalibration calibration, NoiseReduction noise,
-        RiskScorerConfig riskScorer, PrintedText printed, FamousNameSettings famousName) {
+        RiskScorerConfig riskScorer, PrintedText printed, FamousNameSettings famousName, OrdinaryWords ordinaryWords) {
 
     public static final String PACK_ID = "trademark-risk";
 
@@ -69,7 +70,7 @@ public record TrademarkRuleset(
                             NoiseReduction noise, RiskScorerConfig riskScorer) {
         this(packId, version, checkedAt, contentHash, disclaimer, normalization, matching, lexicon, ruleOrder,
                 catalogExact, catalogPhrase, catalogFuzzy, geoSport, colorContainsMark, pureColor, productClasses,
-                genericWords, sourceLinks, calibration, noise, riskScorer, PrintedText.NONE, null);
+                genericWords, sourceLinks, calibration, noise, riskScorer, PrintedText.NONE, null, OrdinaryWords.NONE);
     }
 
     public TrademarkRuleset(String packId, String version, LocalDate checkedAt, String contentHash, String disclaimer,
@@ -104,7 +105,7 @@ public record TrademarkRuleset(
         return new TrademarkRuleset(packId, version, checkedAt, contentHash, disclaimer, normalization, matching, lexicon,
                 ruleOrder, catalogExact, catalogPhrase, catalogFuzzy, geoSport, colorContainsMark, pureColor, productClasses,
                 genericWords, sourceLinks, calibration, noise.withWords(words), riskScorer,
-                printed, famousName);
+                printed, famousName, ordinaryWords);
     }
 
     /**

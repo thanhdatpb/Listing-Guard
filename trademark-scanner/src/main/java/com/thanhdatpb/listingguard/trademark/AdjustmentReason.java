@@ -20,6 +20,15 @@ public enum AdjustmentReason {
      */
     PRODUCT_TYPE_WORD("product_type_word"),
 
+    /** The mark is one ordinary word, such as a word of English, a name or a number (ADR-130): it says nothing about a brand by itself. */
+    ORDINARY_WORD("ordinary_word"),
+
+    /** The mark is one word that is both an English word and a known brand (ADR-130): "Nên xem". */
+    BRAND_WORD("brand_word"),
+
+    /** The mark is a phrase of ordinary words (ADR-130): its level depends on where it stands and how many words say something. */
+    ORDINARY_PHRASE("ordinary_phrase"),
+
     CATALOG_WEAK_EXACT("catalog_weak_exact"),
     CATALOG_ORDINARY_EXACT("catalog_ordinary_exact"),
 

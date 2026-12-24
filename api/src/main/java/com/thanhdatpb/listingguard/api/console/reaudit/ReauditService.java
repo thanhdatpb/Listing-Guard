@@ -5,6 +5,7 @@ import com.thanhdatpb.listingguard.api.check.CheckRequest;
 import com.thanhdatpb.listingguard.api.check.CheckResult;
 import com.thanhdatpb.listingguard.api.check.CheckService;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
+import com.thanhdatpb.listingguard.api.console.workspace.TrademarkSentences;
 import com.thanhdatpb.listingguard.api.console.PilotMetrics;
 import com.thanhdatpb.listingguard.api.console.editor.EditorCost;
 import com.thanhdatpb.listingguard.api.console.editor.EditorMarketplace;
@@ -113,10 +114,12 @@ public class ReauditService {
     private final ConsoleMessages messages;
     private final Clock clock;
     private final PilotMetrics pilotMetrics;
+    private final TrademarkSentences sentences;
 
     public ReauditService(CheckService checks, TrademarkCheckService trademarks, TrademarkCatalogRuntime catalog,
                           TrademarkRulesets rulesets, PlanService plans, ReauditStore store, ReauditBaselines baselines,
-                          ConsoleMessages messages, Clock clock, PilotMetrics pilotMetrics) {
+                          ConsoleMessages messages, Clock clock, PilotMetrics pilotMetrics, TrademarkSentences sentences) {
+        this.sentences = sentences;
         this.checks = checks;
         this.trademarks = trademarks;
         this.catalog = catalog;
@@ -284,8 +287,10 @@ public class ReauditService {
                 String normalized = finding.source() == FindingSource.CATALOG && finding.mark() != null
                         ? normalizer.normalizeMark(finding.mark()) : null;
                 UUID entry = finding.watchlistEntry() == null ? null : finding.watchlistEntry().entryId();
+                String message = sentences.fresh(finding.mark(), TrademarkSentences.codes(finding.riskAdjustments()), finding.risk())
+                        .orElse(finding.message());
                 found.add(new Found(Pack.TRADEMARK_RISK.id(), finding.ruleId(), finding.source().name(), finding.field(),
-                        finding.mark(), normalized, entry, level, messages.trademarkOwnerCount(finding.message(), finding.ownerCountSameMark()),
+                        finding.mark(), normalized, entry, level, messages.trademarkOwnerCount(message, finding.ownerCountSameMark()),
                         finding.suggestion(), finding.catalogCalibrated()));
             }
             return result.completeness() == Completeness.COMPLETE ? result.riskLevel().name() : null;

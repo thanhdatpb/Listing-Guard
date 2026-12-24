@@ -159,7 +159,7 @@ export default function ListingCheck({ t, csrf }: { t: Translate; csrf: string }
 
   const detail = (row: QuickCheckListingRow) => <div className="grid gap-3 border-t border-border p-3">
     {row.findings.map((finding, index) => <div key={index} className="grid gap-1">
-      <p className="m-0"><strong>{levelWord(finding.level, t)}</strong> · {finding.field} · {finding.message}</p>
+      <p className="m-0"><strong>{levelWord(finding.level, t)}</strong> · {finding.field && `${finding.field} · `}{finding.message}</p>
       {finding.evidence && <p className="m-0 text-ink-muted">{finding.evidence}</p>}
       {finding.explanation && <p className="m-0 text-ink-muted">{finding.explanation}
         {finding.explanationUrl && <> · <a href={finding.explanationUrl} target="_blank" rel="noreferrer noopener">{t('app.check.lmore')}</a></>}</p>}

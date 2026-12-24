@@ -157,3 +157,30 @@ tường minh, và operator xác nhận kết nối đúng database được ủ
   prevalence hoặc dùng một accuracy gộp để thay release gate.
 - Bài test `RealCatalogEvalTest` chạy PostgreSQL với bốn mark bịa đặt để kiểm thử quy trình; kết quả đó không phải
   “golden benchmark against a real catalog”.
+
+## 7. Đo ruleset đang phục vụ (ADR-130)
+
+`ServedRulesetEval` chạy **ruleset đang phục vụ** (không phải `Step5Scorer`) trên ba bộ golden, must-catch và hai
+bộ held-out, mỗi hàng được kiểm như server kiểm một listing đã lưu: trường của listing với Nice Class của sản phẩm
+nói trong title, chữ in trên sản phẩm như chữ đọc trên ảnh. Kết quả chỉ có tổng: mức theo nhãn, số phát hiện mỗi
+listing, p50 và p95 thời gian, số dạng từ gửi sang khớp mờ. Không in nhãn hiệu, serial hay chủ sở hữu; bộ held-out
+chỉ có tổng.
+
+Trên máy phát triển có Docker, một lệnh làm tất cả (PostgreSQL tạm có giới hạn bộ nhớ, import bằng job
+`trademark-import`, xóa container khi xong):
+
+```bash
+scripts/measure-trademark.sh --catalog=catalogs/raw/hf-uspto-2026-10.jsonl --report=target/measure/report.md
+```
+
+Trên VPS, dùng lại gói ở mục 1 (đã gồm `ServedRulesetEval`) và role `lg_eval` của mục 2, thêm quyền đọc danh sách
+từ của giảm nhiễu:
+
+```sql
+GRANT SELECT ON TABLE common_english_words TO lg_eval;
+```
+
+Chạy lệnh `docker run` ở mục 4 với class
+`com.thanhdatpb.listingguard.trademark.evalreal.ServedRulesetEval`, thêm `-e LG_EVAL_TIMED` (số listing đo từng cái,
+mặc định 100) và nếu cần `-e LG_EVAL_THROUGHPUT=1000`. Muốn đo ruleset khác, thêm
+`-e LG_EVAL_RULESET=rulesets/<file>.yaml`.

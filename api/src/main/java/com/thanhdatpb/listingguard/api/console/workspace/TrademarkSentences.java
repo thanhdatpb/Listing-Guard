@@ -1,0 +1,85 @@
+package com.thanhdatpb.listingguard.api.console.workspace;
+
+import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
+import com.thanhdatpb.listingguard.api.trademark.TrademarkCheckResult;
+import com.thanhdatpb.listingguard.api.trademark.TrademarkRulesets;
+import com.thanhdatpb.listingguard.api.workspace.audit.InformationFindings;
+import com.thanhdatpb.listingguard.trademark.AdjustmentReason;
+import com.thanhdatpb.listingguard.trademark.RiskLevel;
+import com.thanhdatpb.listingguard.trademark.config.OrdinaryWords;
+import com.thanhdatpb.listingguard.trademark.config.Templates;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.stereotype.Component;
+
+/**
+ * Why a trademark finding is lower because of its words, in the language of the request (ADR-130). A stored finding keeps the sentence of the ruleset in
+ * Vietnamese and no reason code, so the reason is read from that sentence: the note of the served ruleset that it holds. A finding of an earlier ruleset holds
+ * none, and then its stored sentence is shown as before.
+ */
+@Component
+@ConditionalOnProperty(prefix = "listing-guard.console", name = "enabled", havingValue = "true")
+public class TrademarkSentences {
+
+    private final ConsoleMessages messages;
+    private final TrademarkRulesets rulesets;
+
+    public TrademarkSentences(ConsoleMessages messages, TrademarkRulesets rulesets) {
+        this.messages = messages;
+        this.rulesets = rulesets;
+    }
+
+    /** The sentence of a stored finding that says how many information findings there are, or why it is lower; empty for any other. */
+    public Optional<String> stored(String ruleId, String message, String mark, String about) {
+        if (InformationFindings.TOTAL_RULE.equals(ruleId)) {
+            return Optional.of(messages.get("workspace.trademark.information_total", about));
+        }
+        OrdinaryWords words = rulesets.ruleset().ordinaryWords();
+        if (!words.declared() || message == null || mark == null) {
+            return Optional.empty();
+        }
+        OrdinaryWords.Notes notes = words.notes();
+        for (Note note : List.of(new Note("ordinary_word", notes.word()), new Note("ordinary_word_alone", notes.wordAlone()),
+                new Note("brand_word", notes.brandWord()), new Note("ordinary_phrase", notes.phrase()),
+                new Note("ordinary_phrase_info", notes.phraseInformation()))) {
+            if (message.contains(Templates.fill(note.text(), Map.of("mark", mark)))) {
+                return Optional.of(why(note.key(), mark));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * The sentence of a finding of a check that was just run, whose reason codes are at hand; empty when the words did not lower it.
+     *
+     * @param level the level of the finding, which tells the two cases of a code apart
+     */
+    public Optional<String> fresh(String mark, List<String> reasons, RiskLevel level) {
+        return fresh(LocaleContextHolder.getLocale(), mark, reasons, level);
+    }
+
+    /** {@link #fresh(String, List, RiskLevel)} in the language a screen was asked in. */
+    public Optional<String> fresh(Locale locale, String mark, List<String> reasons, RiskLevel level) {
+        boolean information = level == RiskLevel.LOW;
+        String key = reasons.contains(AdjustmentReason.BRAND_WORD.code()) ? "brand_word"
+                : reasons.contains(AdjustmentReason.ORDINARY_WORD.code()) ? information ? "ordinary_word" : "ordinary_word_alone"
+                : reasons.contains(AdjustmentReason.ORDINARY_PHRASE.code()) ? information ? "ordinary_phrase_info" : "ordinary_phrase" : null;
+        return Optional.ofNullable(key).map(found -> messages.get(locale, "workspace.trademark.why." + found, mark));
+    }
+
+    /** The reason codes of the adjustments of a finding as a check gives it back. */
+    public static List<String> codes(List<TrademarkCheckResult.RiskAdjustmentView> adjustments) {
+        return adjustments.stream().map(TrademarkCheckResult.RiskAdjustmentView::reason).toList();
+    }
+
+    private String why(String key, String mark) {
+        return messages.get("workspace.trademark.why." + key, mark);
+    }
+
+    private record Note(String key, String text) {
+    }
+}

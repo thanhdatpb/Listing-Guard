@@ -78,8 +78,12 @@ public class WorkspaceAuditViews {
     private final ObjectProvider<RuleCatalog> catalog;
     private final ObjectProvider<FindingSources> sources;
 
+    /** Why a trademark finding is lower because of its words (ADR-130), in the language of the request. */
+    private final TrademarkSentences sentences;
+
     public WorkspaceAuditViews(AuditStore store, ConsoleMessages messages, ObjectProvider<RuleProfiles> profiles, ObjectProvider<RuleCatalog> catalog,
-                               ObjectProvider<FindingSources> sources) {
+                               ObjectProvider<FindingSources> sources, TrademarkSentences sentences) {
+        this.sentences = sentences;
         this.store = store;
         this.messages = messages;
         this.profiles = profiles;
@@ -283,8 +287,14 @@ public class WorkspaceAuditViews {
 
     // ------------------------------------------------------------------ the findings of the template's requirements (ADR-071 §6)
 
-    /** The sentence of a finding in the language of the request: the text of a finding of the template's pack is made from its facts, any other is the stored text. */
+    /**
+     * The sentence of a finding in the language of the request: the text of a finding of the template's pack is made from its facts, that of a trademark finding the
+     * words lowered is its reason, any other is the stored text.
+     */
     public String text(StoredFinding f) {
+        if (RuleCatalog.TRADEMARK_PACK.equals(f.pack())) {
+            return sentences.stored(f.ruleId(), f.message(), f.mark(), f.about()).orElse(f.message());
+        }
         if (ListingAuditor.PICTURE_PACK.equals(f.pack())) {
             // the note of a picture nobody has read says why when reading is not turned on
             boolean off = !readingOn && ListingAuditor.PICTURE_UNREAD.equals(f.ruleId());
