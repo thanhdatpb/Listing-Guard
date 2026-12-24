@@ -14,6 +14,7 @@
 #   trademark-setup.sh takedowns on|off          thiết kế đã bị gỡ (docs/taken-down-designs.md); cần kho ảnh: designs on hoặc preview on
 #   trademark-setup.sh pictures on|off           mọi phần của designs on, thêm AI sidecar đọc chữ và tìm vật thể trong ảnh (cần 12 GB RAM);
 #                                                off chỉ tắt những gì cần sidecar
+#   trademark-setup.sh pictures text             như pictures on nhưng chỉ đọc chữ, không tìm vật thể và logo (cần 8 GB RAM)
 #   trademark-setup.sh logos on|off              so ảnh với thư viện logo (docs/logo-gallery.md); cần pictures on
 #   trademark-setup.sh check                     kiểm mọi phần đang bật và in số liệu chất lượng kiểm (chỉ đọc); có lỗi thì trả mã 1
 #   --yes                                        không hỏi lại
@@ -39,6 +40,9 @@ POLL=${LG_POLL:-5}
 SMOKE_KEY_FILE=${LG_SMOKE_KEY_FILE:-$HOME/.lg-smoke-key}
 MEMINFO=${LG_MEMINFO:-/proc/meminfo}
 RAM_NEEDED=12000000000
+# chỉ đọc chữ (ADR-133): trần RAM của sidecar và RAM máy tối thiểu, đo ở docs/ocr-and-embedding-measurement.md
+TEXT_RAM_NEEDED=7500000000
+TEXT_MEM=2g
 BY_HAND='Người gửi thiết kế phải gõ hết chữ trên ảnh và xác nhận "Đây là tất cả chữ trên ảnh", rồi tự nhìn ảnh tìm logo, nhân vật và sản phẩm.'
 SCOWL=scowl-2020.12.07
 SCOWL_URL=https://downloads.sourceforge.net/project/wordlist/SCOWL/2020.12.07/$SCOWL.tar.gz
@@ -474,47 +478,84 @@ wait_sidecar() {
   return 1
 }
 
+text_only() { [[ $(envget AI_SIDECAR_ENGINES) == ocr ]]; }
+ram_total() { awk '/^MemTotal:/ {printf "%.0f", $2 * 1024}' "$MEMINFO"; }
+
+# $1: RAM máy cần (byte), $2: câu nói cần bao nhiêu. Thiếu RAM hoặc thiếu phần phải bật sẵn thì dừng, chưa đổi gì.
+pictures_needs() {
+  local total missing=() key
+  total=$(ram_total)
+  (( ${total:-0} >= $1 )) || die "Máy có $(( ${total:-0} / 1000000000 )) GB RAM, $2 Kiểm thiết kế không cần sidecar: chạy trademark-setup.sh designs on. Chưa đổi gì."
+  for key in LISTING_GUARD_CONSOLE_ENABLED LISTING_GUARD_WORKSPACE_ENABLED LISTING_GUARD_WORKSPACE_AUDIT_ENABLED LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED; do
+    is_on "$key" || missing+=("$key")
+  done
+  (( ${#missing[@]} == 0 )) || die "Kiểm thiết kế cần kho listing, kiểm tra nền và project. Đang tắt: ${missing[*]}. Chưa đổi gì."
+}
+
+# Sidecar theo .env chưa bị sửa: như trước lệnh này, hoặc dừng nếu trước đó không dùng.
+restore_sidecar() {
+  if [[ -n $(envget LISTING_GUARD_AI_SIDECAR_BASE_URL) ]]; then dc --profile ai up -d --no-deps ai-sidecar >/dev/null 2>&1 || true
+  else dc --profile ai stop ai-sidecar >/dev/null 2>&1 || true; fi
+}
+
+# $1: phần sidecar nạp, $2: trần RAM của nó, $3: câu nói của change_env, còn lại: KEY=VALUE. Dựng sidecar của commit này, chạy nó với $1 và $2, rồi mới sửa .env.
+pictures_start() {
+  local engines=$1 memory=$2 what=$3 folder; shift 3
+  local changes=(LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=true LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED=true "LISTING_GUARD_AI_SIDECAR_BASE_URL=$SIDECAR_URL" "$@")
+  folder=$(envget LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY)
+  [[ -n $folder ]] || changes+=(LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY=/data/assets)
+  echo "  Lần dựng đầu tải vài GB thư viện và mô hình, mất 10 đến 30 phút, và cần khoảng 10 GB đĩa (còn trống $(df -Pk "$REPO" | awk 'NR==2 {print int($4/1048576)}') GB)."
+  confirm "Làm bây giờ?"
+  dc --profile ai build ai-sidecar || die "Không dựng được sidecar. .env chưa bị sửa."
+  (export AI_SIDECAR_ENGINES="$engines" AI_SIDECAR_MEM_LIMIT="$memory"; dc --profile ai up -d --no-deps ai-sidecar >/dev/null 2>&1) \
+    || { restore_sidecar; die "Không chạy được sidecar. .env chưa bị sửa."; }
+  wait_sidecar || { restore_sidecar
+    die "Sidecar chưa sẵn sàng sau ${SIDECAR_TIMEOUT} giây. .env chưa bị sửa. Xem: docker compose --profile prod --profile ai logs --tail=100 ai-sidecar"; }
+  # API không lên thì sidecar cũng về như trước lệnh này
+  if ! (YES=1; change_env "$what" "${changes[@]}"); then restore_sidecar; exit 1; fi
+}
+
 cmd_pictures() {
   # hai phần cần sidecar; kiểm thiết kế thì không, nên off không tắt nó
   local flags=(LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED)
+  local confirm_text=LISTING_GUARD_WORKSPACE_DESIGN_CHECK_CONFIRM_READ_TEXT changes memory
   case ${1:-} in
     on)
-      local total missing=() key folder was started=0
-      total=$(awk '/^MemTotal:/ {printf "%.0f", $2 * 1024}' "$MEMINFO")
-      (( ${total:-0} >= RAM_NEEDED )) || die "Máy có $(( ${total:-0} / 1000000000 )) GB RAM, AI sidecar cần 12 GB. Kiểm thiết kế không cần sidecar: chạy trademark-setup.sh designs on. Chưa đổi gì."
-      for key in LISTING_GUARD_CONSOLE_ENABLED LISTING_GUARD_WORKSPACE_ENABLED LISTING_GUARD_WORKSPACE_AUDIT_ENABLED LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED; do
-        is_on "$key" || missing+=("$key")
-      done
-      (( ${#missing[@]} == 0 )) || die "Kiểm thiết kế cần kho listing, kiểm tra nền và project. Đang tắt: ${missing[*]}. Chưa đổi gì."
-      folder=$(envget LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY)
-      local changes=(LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=true LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED=true "LISTING_GUARD_AI_SIDECAR_BASE_URL=$SIDECAR_URL"
-        "${flags[@]/%/=true}")
-      [[ -n $folder ]] || changes+=(LISTING_GUARD_WORKSPACE_ASSETS_DIRECTORY=/data/assets)
+      pictures_needs "$RAM_NEEDED" 'AI sidecar đầy đủ cần 12 GB (chỉ đọc chữ: trademark-setup.sh pictures text, từ 8 GB).'
+      memory=$(envget AI_SIDECAR_MEM_LIMIT)
+      [[ -n $memory && $memory != "$TEXT_MEM" ]] || memory=3g
+      changes=("${flags[@]/%/=true}")
+      # những dòng pictures text đã thêm thì đổi lại
+      [[ -z $(envget AI_SIDECAR_ENGINES) ]] || changes+=(AI_SIDECAR_ENGINES=all)
+      [[ $(envget AI_SIDECAR_MEM_LIMIT) != "$TEXT_MEM" ]] || changes+=(AI_SIDECAR_MEM_LIMIT=3g)
+      [[ -z $(envget "$confirm_text") ]] || changes+=("$confirm_text=false")
       say "Sẽ dựng và chạy AI sidecar trên máy này (đọc chữ và tìm vật thể trong ảnh; chỉ mạng nội bộ), rồi bật kho ảnh, kiểm thiết kế và vật thể."
-      echo "  Lần dựng đầu tải vài GB thư viện và mô hình, mất 10 đến 30 phút, và cần khoảng 10 GB đĩa (còn trống $(df -Pk "$REPO" | awk 'NR==2 {print int($4/1048576)}') GB)."
       echo "  Độ nhạy của phần tìm vật thể trên thiết kế thật chưa được đo."
-      confirm "Làm bây giờ?"
-      was=$(sidecar_health)
-      if [[ $was != healthy ]]; then
-        dc --profile ai build ai-sidecar || die "Không dựng được sidecar. .env chưa bị sửa."
-        dc --profile ai up -d --no-deps ai-sidecar >/dev/null 2>&1 || die "Không chạy được sidecar. .env chưa bị sửa."
-        started=1
-        wait_sidecar || { dc --profile ai stop ai-sidecar >/dev/null 2>&1 || true
-          die "Sidecar chưa sẵn sàng sau ${SIDECAR_TIMEOUT} giây, đã dừng nó. .env chưa bị sửa. Xem: docker compose --profile prod --profile ai logs --tail=100 ai-sidecar"; }
+      pictures_start all "$memory" "Bật kho ảnh, kiểm thiết kế và vật thể trong ảnh." "${changes[@]}" ;;
+    text)
+      pictures_needs "$TEXT_RAM_NEEDED" 'đọc chữ trong ảnh cần 8 GB.'
+      say "Sẽ dựng và chạy AI sidecar trên máy này chỉ để đọc chữ trong ảnh (chỉ mạng nội bộ, trần RAM $TEXT_MEM), rồi bật kho ảnh và kiểm thiết kế."
+      echo "  Vật thể, nhân vật và logo trong ảnh KHÔNG được kiểm: người gửi thiết kế phải xem ảnh và xác nhận chữ máy đọc."
+      # trần mặc định của PostgreSQL là 4 GB: cùng API và sidecar thì quá 8 GB
+      local db=$(envget POSTGRES_MEM_LIMIT); db=${db,,}
+      if (( $(ram_total) < RAM_NEEDED )) && [[ -z $db || $db =~ ^(([4-9]|[1-9][0-9]+)g|([4-9][0-9]{3}|[1-9][0-9]{4,})m)$ ]]; then
+        echo "  PostgreSQL đang được dùng tới ${db:-4g}. Máy 8 GB nên đặt POSTGRES_MEM_LIMIT=3g trong .env (docs/deploy-vps.md, mục 1); lệnh này không sửa database."
       fi
-      # API không lên thì sidecar vừa mở cũng dừng: mọi thứ về như trước lệnh này
-      if ! (YES=1; change_env "Bật kho ảnh, kiểm thiết kế và vật thể trong ảnh." "${changes[@]}"); then
-        (( started )) && { dc --profile ai stop ai-sidecar >/dev/null 2>&1 || true; }
-        exit 1
-      fi ;;
+      pictures_start ocr "$TEXT_MEM" "Bật đọc chữ trên ảnh; tắt tìm vật thể và thư viện logo." \
+        LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS=true LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED=false LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED=false \
+        "$confirm_text=true" AI_SIDECAR_ENGINES=ocr "AI_SIDECAR_MEM_LIMIT=$TEXT_MEM" ;;
     off)
       # chỉ những gì cần sidecar; thư viện logo so bằng phần tìm vật thể nên tắt cùng một lần. Kiểm thiết kế, thiết kế đã bị gỡ và kho ảnh giữ nguyên
-      change_env "Tắt đọc chữ và tìm vật thể trong ảnh, thư viện logo và AI sidecar. Kho ảnh, kiểm thiết kế và thiết kế đã bị gỡ giữ nguyên như đang bật hay tắt. Kết quả đã có được giữ lại." \
-        "${flags[@]/%/=false}" LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED=false LISTING_GUARD_AI_SIDECAR_BASE_URL=
+      changes=("${flags[@]/%/=false}" LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED=false LISTING_GUARD_AI_SIDECAR_BASE_URL=)
+      [[ -z $(envget "$confirm_text") ]] || changes+=("$confirm_text=false")
+      # sidecar trở về mặc định: bản cũ hơn không hiểu AI_SIDECAR_ENGINES, nạp cả mô hình vật thể dưới trần của "chỉ đọc chữ" thì hết RAM
+      [[ -z $(envget AI_SIDECAR_ENGINES) ]] || changes+=(AI_SIDECAR_ENGINES=all)
+      [[ $(envget AI_SIDECAR_MEM_LIMIT) != "$TEXT_MEM" ]] || changes+=(AI_SIDECAR_MEM_LIMIT=3g)
+      change_env "Tắt đọc chữ và tìm vật thể trong ảnh, thư viện logo và AI sidecar. Kho ảnh, kiểm thiết kế và thiết kế đã bị gỡ giữ nguyên như đang bật hay tắt. Kết quả đã có được giữ lại." "${changes[@]}"
       dc --profile ai stop ai-sidecar >/dev/null 2>&1 || true
       echo "  Đã dừng sidecar. pictures on không bật lại thư viện logo: chạy logos on nếu cần."
       if is_on LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED; then echo "  Kiểm thiết kế vẫn chạy, máy không đọc ảnh nữa. $BY_HAND Tắt: designs off."; fi ;;
-    *) die "Dùng: trademark-setup.sh pictures on|off" ;;
+    *) die "Dùng: trademark-setup.sh pictures on|text|off" ;;
   esac
 }
 
@@ -574,7 +615,7 @@ cmd_status() {
   echo "  Kiểm thiết kế          : $(on_off LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED)"
   echo "  Vật thể trong ảnh      : $(on_off LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED)"
   echo "  Hai cột chữ trên ảnh   : $(on_off LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS)"
-  if [[ -n $(envget LISTING_GUARD_AI_SIDECAR_BASE_URL) ]]; then echo "  AI sidecar             : bật, $( [[ $(sidecar_health) == healthy ]] && echo 'sẵn sàng' || echo 'CHƯA sẵn sàng')"
+  if [[ -n $(envget LISTING_GUARD_AI_SIDECAR_BASE_URL) ]]; then echo "  AI sidecar             : bật, $( [[ $(sidecar_health) == healthy ]] && echo 'sẵn sàng' || echo 'CHƯA sẵn sàng')$(text_only && echo ', chỉ đọc chữ')"
   else echo "  AI sidecar             : tắt"; fi
   echo "  Thiết kế đã bị gỡ      : $(on_off LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED)"
   logos=$(logos_loaded)
@@ -630,12 +671,13 @@ cmd_check() {
     if [[ -z $(envget LISTING_GUARD_AI_SIDECAR_BASE_URL) ]]; then report WARN 'Kho ảnh bật nhưng không có sidecar: ảnh không được đọc chữ'
     elif [[ $(sidecar_health) == healthy ]]; then report PASS 'AI sidecar sẵn sàng'
     else report FAIL 'AI sidecar chưa sẵn sàng'; fi
-  else report WARN 'Kho ảnh tắt (trademark-setup.sh designs on hoặc preview on; pictures on khi máy có 12 GB RAM)'; fi
+  else report WARN 'Kho ảnh tắt (trademark-setup.sh designs on hoặc preview on; pictures text từ 8 GB RAM, pictures on từ 12 GB)'; fi
   if ! is_on LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED; then report WARN 'Kiểm thiết kế tắt (trademark-setup.sh designs on)'
   elif [[ -n $(designs_missing) ]]; then report FAIL "Kiểm thiết kế bật nhưng không chạy được, .env còn thiếu: $(designs_missing)"
   elif ! is_on LISTING_GUARD_WORKSPACE_ASSETS_ENABLED; then report FAIL 'Kiểm thiết kế bật nhưng kho ảnh tắt: API không khởi động được'
   elif [[ -z $(envget LISTING_GUARD_AI_SIDECAR_BASE_URL) ]]; then report WARN "Kiểm thiết kế bật, không có AI sidecar. $BY_HAND"
   elif [[ $(sidecar_health) != healthy ]]; then report WARN "Kiểm thiết kế bật, AI sidecar chưa sẵn sàng. Tới lúc đó: $BY_HAND"
+  elif text_only; then report PASS 'Kiểm thiết kế bật, máy chỉ đọc chữ trên ảnh: vật thể và logo không được kiểm, người gửi xác nhận chữ máy đọc'
   else report PASS 'Kiểm thiết kế bật, máy đọc chữ trên ảnh'; fi
   if ! is_on LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED; then report WARN 'Phần thiết kế đã bị gỡ tắt (trademark-setup.sh takedowns on)'
   elif is_on LISTING_GUARD_WORKSPACE_ASSETS_ENABLED; then report PASS 'Phần thiết kế đã bị gỡ bật'
@@ -662,7 +704,7 @@ args=()
 for a in "$@"; do if [[ $a == --yes ]]; then YES=1; else args+=("$a"); fi; done
 set -- "${args[@]+"${args[@]}"}"
 cmd=${1:-}; shift || true
-[[ $cmd =~ ^(status|words|catalog|noise|designs|pictures|takedowns|logos|preview|check)$ ]] || { sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[[ $cmd =~ ^(status|words|catalog|noise|designs|pictures|takedowns|logos|preview|check)$ ]] || { sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 [[ -r $REPO/.env ]] || die "Không đọc được .env trong repo."
 cd "$REPO"
 mkdir -p "$STATE"; chmod 700 "$STATE"
