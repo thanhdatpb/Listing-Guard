@@ -60,6 +60,7 @@ jobs:
           bash scripts/vps/trademark-readiness-test.sh
           bash scripts/vps/trademark-setup-test.sh
           bash scripts/vps/measure-designs-test.sh
+          bash scripts/vps/measure-listings-test.sh
           bash scripts/vps/lg-update-test.sh
 
       - name: Conflict audit regression tests

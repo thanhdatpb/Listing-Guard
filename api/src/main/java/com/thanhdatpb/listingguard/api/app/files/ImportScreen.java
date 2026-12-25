@@ -1,6 +1,7 @@
 package com.thanhdatpb.listingguard.api.app.files;
 
 import com.thanhdatpb.listingguard.api.app.web.AppWebRoutes;
+import com.thanhdatpb.listingguard.api.ruleset.ActiveRulesets;
 import com.thanhdatpb.listingguard.api.console.ConsoleAccountRoles;
 import com.thanhdatpb.listingguard.api.console.ConsoleDates;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
@@ -21,8 +22,13 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceTemplates;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingStatus;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.TemplateKind;
+import com.thanhdatpb.listingguard.api.workspace.profile.RuleCatalog;
+import com.thanhdatpb.listingguard.api.workspace.profile.RuleLevel;
+import com.thanhdatpb.listingguard.api.workspace.profile.RuleProfiles;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectAccess;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Operation;
+import com.thanhdatpb.listingguard.ruleengine.config.RuleSettings;
+import com.thanhdatpb.listingguard.ruleengine.etsy.RequiredFieldsRule;
 import com.thanhdatpb.listingguard.workspace.sheets.HeaderGuess;
 import com.thanhdatpb.listingguard.workspace.sheets.SheetFormat;
 import com.thanhdatpb.listingguard.workspace.sheets.SheetGrid;
@@ -38,6 +44,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
@@ -70,11 +77,13 @@ public class ImportScreen {
     private final ConsoleMode consoleMode;
     private final ObjectProvider<ReviewConsole> review;
     private final Environment environment;
+    private final ActiveRulesets rulesets;
+    private final ObjectProvider<RuleProfiles> profiles;
 
     ImportScreen(WorkspaceAccess access, WorkspaceAccounts accounts, ImportStages stages, ListingImportService imports,
                  TemplateService templates, ConsoleAccountRoles roles, ConsoleMessages messages, WorkspaceProperties properties,
                  StandardTargets targets, ConsoleMode consoleMode, ObjectProvider<ReviewConsole> review,
-                 Environment environment) {
+                 Environment environment, ActiveRulesets rulesets, ObjectProvider<RuleProfiles> profiles) {
         this.access = access;
         this.accounts = accounts;
         this.stages = stages;
@@ -87,6 +96,8 @@ public class ImportScreen {
         this.consoleMode = consoleMode;
         this.review = review;
         this.environment = environment;
+        this.rulesets = rulesets;
+        this.profiles = profiles;
     }
 
     private static boolean template(String mode) {
@@ -268,12 +279,47 @@ public class ImportScreen {
                 parents.contains(e.sku()))).toList();
         // ADR-066: rows whose own brand differs from the brand of the account; a warning, the rows are still written
         var warnings = issues(plan.warnings());
+        // ADR-137: first among the notes, so it is read before the button that writes
+        List<String> notes = new ArrayList<>();
+        missingRequired(actor, params, plan).ifPresent(notes::add);
+        notes.addAll(notes(params.kind(), plan));
         return new ImportViews.Plan(kindLabel(params.kind()),
                 messages.get("workspace.template.action." + lower(plan.templateAction())), plan.counts().rows(), plan.counts().created(),
                 plan.counts().updated(), plan.counts().unchanged(), plan.counts().errors(),
                 plan.blocking() == null ? null : messages.get("workspace.error." + plan.blocking()), plan.canWrite(), issues(plan.issues()),
                 Math.max(0, plan.issues().size() - ISSUES_SHOWN), warnings, Math.max(0, plan.warningCount() - warnings.size()), edited,
-                notes(params.kind(), plan));
+                notes);
+    }
+
+    /**
+     * The required fields that no column holds (ADR-137): every listing written without one is "Cần sửa ngay" for it, so the preview names them and says
+     * how many listings that is, before anything is written. It never blocks. Only Etsy: its template has a fixed list of fields, all of them checked. An
+     * Amazon field without a column is left out of the check (ADR-052).
+     */
+    private Optional<String> missingRequired(Actor actor, ImportModels.Params params, ImportModels.Plan plan) {
+        if (params.kind() != TemplateKind.ETSY_FIELDS) {
+            return Optional.empty();
+        }
+        long written = plan.counts().created() + plan.counts().updated()
+                + plan.edited().stream().filter(ImportModels.EditedRow::overwrite).count();
+        SellerAccount account = access.account(actor, params.accountId()).orElseThrow(() -> new WorkspaceException("account.unknown"));
+        String marketplace = account.marketplace().name();
+        RuleSettings required = rulesets.get(marketplace).config().rule(RequiredFieldsRule.ID);
+        if (written == 0 || !required.enabled()) {
+            return Optional.empty();
+        }
+        // the level the listing will carry: the ruleset's, unless the project's rule profile says another (ADR-067)
+        RuleLevel level = RuleLevel.of(required.severity());
+        RuleProfiles ruleProfiles = account.projectId() == null ? null : profiles.getIfAvailable();
+        if (ruleProfiles != null) {
+            level = ruleProfiles.viewForDisplay(actor.clientId(), account.projectId())
+                    .level(RuleCatalog.LISTING_PACK, marketplace, RequiredFieldsRule.ID).orElse(level);
+        }
+        Set<String> mapped = new HashSet<>(params.targets().values());
+        String names = required.stringListParam("fields").stream().filter(field -> !mapped.contains(field))
+                .map(field -> messages.get("workspace.target." + field)).collect(Collectors.joining(", "));
+        return level != RuleLevel.ERROR || names.isEmpty() ? Optional.empty()
+                : Optional.of(messages.get("workspace.preview.required.missing", names, String.valueOf(written)));
     }
 
     /** What else the preview says: cells left out, personalizations without a listing, field names that changed since the template. */

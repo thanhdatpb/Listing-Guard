@@ -48,8 +48,8 @@ public class QualityStore {
     public record Cause(String key, String mark, String pack, String ruleId, boolean watched, boolean brandName, long listings) {
     }
 
-    /** A listing held back by one cause. */
-    public record Held(UUID listingId, String sku, String title, String account, long total) {
+    /** A listing held back by one cause. {@code wrong}: somebody answered "Báo nhầm" to what holds it, in the check that is stored now. */
+    public record Held(UUID listingId, String sku, String title, String account, boolean wrong, long total) {
     }
 
     /**
@@ -116,6 +116,44 @@ public class QualityStore {
                 client, scope.everything(), scope.ids(), client, client, scope.everything(), scope.ids(), client, client);
     }
 
+    /**
+     * How the listings of one project stand for each part of the check (ADR-137): the trademark check apart from the missing fields and the rules, which is every
+     * other pack. Only listings with a whole answer, as {@link Totals#judged}: {@code judged} of them, and how many each part holds at "Cần sửa ngay" and at
+     * "Nên xem". The same listing may be held by both.
+     */
+    public record Parts(UUID projectId, long judged, long trademarkFix, long trademarkWatch, long rulesFix, long rulesWatch) {
+    }
+
+    private static final String PARTS = """
+            WITH scoped AS (
+                SELECT l.id, a.project_id, l.content_hash, l.readings_hash FROM workspace_listing l
+                JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id
+                WHERE l.client_id = ? AND l.deleted_at IS NULL AND l.discontinued_at IS NULL AND (? OR a.project_id = ANY (?))),
+            whole AS (
+                SELECT s.id, s.project_id FROM scoped s JOIN workspace_listing_audit au ON au.listing_id = s.id AND au.client_id = ?
+                WHERE au.trademark_reason IS NOT NULL AND au.trademark_reason NOT IN ('UNAVAILABLE', 'INCOMPLETE')
+                    AND au.content_hash IS NOT DISTINCT FROM s.content_hash AND au.readings_hash IS NOT DISTINCT FROM s.readings_hash),
+            found AS (
+                SELECT f.listing_id,
+                    bool_or(f.pack = 'trademark-risk' AND f.level IN ('error', 'high')) AS trademark_fix,
+                    bool_or(f.pack = 'trademark-risk' AND f.level IN ('warning', 'medium')) AS trademark_watch,
+                    bool_or(f.pack <> 'trademark-risk' AND f.level IN ('error', 'high')) AS rules_fix,
+                    bool_or(f.pack <> 'trademark-risk' AND f.level IN ('warning', 'medium')) AS rules_watch
+                FROM workspace_listing_finding f JOIN whole w ON w.id = f.listing_id WHERE f.client_id = ? GROUP BY f.listing_id)
+            SELECT w.project_id, count(*) AS judged,
+                count(*) FILTER (WHERE n.trademark_fix) AS trademark_fix,
+                count(*) FILTER (WHERE n.trademark_watch AND NOT n.trademark_fix) AS trademark_watch,
+                count(*) FILTER (WHERE n.rules_fix) AS rules_fix,
+                count(*) FILTER (WHERE n.rules_watch AND NOT n.rules_fix) AS rules_watch
+            FROM whole w LEFT JOIN found n ON n.listing_id = w.id
+            GROUP BY w.project_id""";
+
+    public List<Parts> parts(Scope scope) {
+        UUID client = scope.clientId();
+        return jdbc.query(PARTS, (rs, n) -> new Parts(rs.getObject("project_id", UUID.class), rs.getLong("judged"), rs.getLong("trademark_fix"),
+                rs.getLong("trademark_watch"), rs.getLong("rules_fix"), rs.getLong("rules_watch")), client, scope.everything(), scope.ids(), client, client);
+    }
+
     /** A finding of the brand field that the list of ignored marks of a project silences. */
     private static final String BRAND_NAME = "bool_or(field = 'brand' AND (source = 'CATALOG' OR rule_id = 'famous_name'))";
 
@@ -152,14 +190,30 @@ public class QualityStore {
         return arguments;
     }
 
+    /** A "Báo nhầm" at the place of this finding, given on the very check that is stored (as {@link #REASONS} matches one). */
+    private static final String ANSWERED_WRONG = """
+             EXISTS (SELECT 1 FROM workspace_finding_verdict v JOIN workspace_listing_audit au ON au.listing_id = v.listing_id AND au.client_id = v.client_id
+                    AND au.input_hash = v.input_hash AND au.analysis_version = v.analysis_version
+                WHERE v.client_id = f.client_id AND v.listing_id = f.listing_id AND v.pack_id = f.pack AND v.rule_id = f.rule_id AND v.finding_position = f.position
+                    AND v.verdict = 'FALSE_POSITIVE')""";
+
     /** The first listings a cause holds back, by SKU; each row says how many there are in all. */
     public List<Held> held(Scope scope, String mark, String pack, String rule, int limit) {
-        String sql = "SELECT id, sku, title, account, count(*) OVER () AS total FROM (SELECT DISTINCT l.id, l.sku, l.title, a.name AS account "
-                + "FROM workspace_listing_finding f " + LISTINGS + of(mark) + ") x ORDER BY sku, id LIMIT ?";
+        String sql = "SELECT id, sku, title, account, bool_or(wrong) AS wrong, count(*) OVER () AS total FROM (SELECT l.id, l.sku, l.title, a.name AS account, "
+                + ANSWERED_WRONG + " AS wrong FROM workspace_listing_finding f " + LISTINGS + of(mark)
+                + ") x GROUP BY id, sku, title, account ORDER BY sku, id LIMIT ?";
         List<Object> arguments = arguments(scope, mark, pack, rule);
         arguments.add(limit);
         return jdbc.query(sql, (rs, n) -> new Held(rs.getObject("id", UUID.class), rs.getString("sku"), rs.getString("title"), rs.getString("account"),
-                rs.getLong("total")), arguments.toArray());
+                rs.getBoolean("wrong"), rs.getLong("total")), arguments.toArray());
+    }
+
+    /** Where in the stored check of one listing the findings of a cause stand; empty when the listing is not one of the scope or the cause does not hold it. */
+    public List<Integer> positions(Scope scope, String mark, String pack, String rule, UUID listingId) {
+        String sql = "SELECT f.position FROM workspace_listing_finding f " + LISTINGS + of(mark) + " AND l.id = ? ORDER BY f.position";
+        List<Object> arguments = arguments(scope, mark, pack, rule);
+        arguments.add(listingId);
+        return jdbc.queryForList(sql, Integer.class, arguments.toArray());
     }
 
     /** The projects a cause stands in, the one with the most listings first. */

@@ -92,6 +92,8 @@ Chạy lại cùng file **không nhân đôi** và không đổi phiên bản li
 
 Giới hạn mặc định: 10.000 dòng, 20 MB, 1.500 cột. File có mật khẩu hoặc mã hóa, file `.xls` cũ, file hỏng, file quá lớn và zip bomb bị từ chối với lý do. Công thức được đọc theo giá trị đã lưu trong ô, không tính lại.
 
+File Etsy không có cột nào được ghép vào một trường bắt buộc: bước xem trước nêu tên các trường và số listing sẽ bị "Cần sửa ngay" vì thiếu (listing tạo mới, cập nhật hoặc ghi đè), trước khi ghi gì; không chặn. Project có hồ sơ rule hạ hoặc tắt rule đó thì không có cảnh báo ([ADR-137](adr/ADR-137-clearer-import-and-quality-screens.md)).
+
 ## 6. Trang của Console
 
 - **Danh sách listing**: lọc theo tài khoản, sàn, trạng thái, người phụ trách; tìm theo SKU hoặc tiêu đề; listing con nằm dưới listing cha; phân trang 50 dòng. Cột *Kiểm tra* là **Chưa kiểm** khi rà nền tắt; khi bật là **Sạch / Cảnh báo / Lỗi / Rủi ro mới / Chưa rà đủ** (chữ và biểu tượng) kèm bộ lọc theo trạng thái rà ([mục 9](#9-rà-nền-tô-đỏ-và-email-adr-061)).

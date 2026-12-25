@@ -188,3 +188,30 @@ Chạy lệnh `docker run` ở mục 4 với class
 mặc định 100) và nếu cần `-e LG_EVAL_THROUGHPUT=1000`. Muốn đo ruleset khác, thêm
 `-e LG_EVAL_RULESET=rulesets/<file>.yaml`. Máy chủ nhớ kết quả tìm gần giống (ADR-131); `-e LG_EVAL_CACHE=false` đo không có
 bộ nhớ đó.
+
+## 8. Đo các listing đã lưu trên máy chủ (ADR-137)
+
+`scripts/vps/measure-listings.sh` đếm các listing đang lưu trên máy chủ theo kết quả của lượt kiểm đã lưu. Nó không kiểm lại listing nào, không cần
+catalog hay gói evaluator, chỉ cần postgres đang chạy. Sau khi cập nhật ứng dụng (`lg-update.sh main`):
+
+```bash
+cd ~/listing-guard
+scripts/vps/measure-listings.sh
+```
+
+Nó in cho tất cả, rồi riêng Etsy và Amazon:
+
+- số listing, số đã kiểm đủ theo ba mức, số chưa kiểm xong và chưa kiểm lần nào;
+- hai phần của lượt kiểm: "Kiểm nhãn hiệu" và "Trường thiếu và quy tắc sàn";
+- (riêng từng sàn) số listing theo từng quy tắc đang giữ chúng ở "Cần sửa ngay" hay "Nên xem".
+
+Cuối cùng là số listing đã kiểm đủ theo ruleset và catalog của lượt kiểm ("kiểm ngay khi lưu": lượt kiểm lúc bấm Lưu không ghi ruleset). Định nghĩa
+giống khối "Chất lượng kiểm": listing đã xóa hoặc ngừng bán không được đếm; listing đã đổi sau lượt kiểm, hay lượt kiểm nhãn hiệu chưa chạy hết, là
+"chưa kiểm xong".
+
+Kết quả không có title, SKU, nhãn hiệu, tên shop hay tên khách. Script chạy một transaction: tạo tạm vai trò `lg_measure_tmp` (không đăng nhập được)
+chỉ có quyền đọc các cột cần đếm, chuyển sang vai trò đó và chế độ chỉ đọc, rồi ROLLBACK. Database không đổi và bản dump không có vai trò mới. Cả lượt
+đo dừng sau tối đa 5 phút (mỗi câu truy vấn 4 phút).
+
+Muốn so sánh trước và sau khi đổi ruleset, giữ lại kết quả: `scripts/vps/measure-listings.sh > ~/measure-$(date +%F).txt`. Ruleset mới chỉ hiện trong
+số sau khi listing được kiểm lại; lượt kiểm nền (ADR-061) tự kiểm lại khi ruleset đổi.

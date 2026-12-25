@@ -87,12 +87,16 @@ class AdminQualityIntegrationTest extends DashboardBase {
     }
 
     private MockHttpServletResponse allow(ConsoleAccount who, Map<String, String> values) throws Exception {
+        return send(who, "allow", values);
+    }
+
+    private MockHttpServletResponse send(ConsoleAccount who, String action, Map<String, String> values) throws Exception {
         nextRequest();
         MockHttpSession session = new MockHttpSession();
         String token = json.readTree(mvc.perform(get("/app-api/nav").session(session).with(signedIn(userOf(who)))).andReturn().getResponse()
                 .getContentAsString(StandardCharsets.UTF_8)).path("csrfToken").asText();
         nextRequest();
-        return mvc.perform(post(QUALITY + "/allow").session(session).with(signedIn(userOf(who))).header("X-XSRF-TOKEN", token).contentType("application/json")
+        return mvc.perform(post(QUALITY + "/" + action).session(session).with(signedIn(userOf(who))).header("X-XSRF-TOKEN", token).contentType("application/json")
                 .content(json.writeValueAsString(Map.of("values", values)))).andReturn().getResponse();
     }
 
@@ -110,10 +114,19 @@ class AdminQualityIntegrationTest extends DashboardBase {
         throw new AssertionError("no block " + id + ": " + page);
     }
 
-    /** The rows of the table of a block, each the text of its cells. */
+    /** The last table of a block: the block of the figures has the parts of the check before its causes. */
+    private static JsonNode table(JsonNode block) {
+        return block.path("tables").path(block.path("tables").size() - 1);
+    }
+
+    /** The rows of the last table of a block, each the text of its cells. */
     private static List<List<String>> rows(JsonNode block) {
+        return cells(table(block));
+    }
+
+    private static List<List<String>> cells(JsonNode table) {
         List<List<String>> rows = new ArrayList<>();
-        block.path("tables").path(0).path("rows").forEach(row -> {
+        table.path("rows").forEach(row -> {
             List<String> cells = new ArrayList<>();
             row.forEach(cell -> cells.add(cell.path("text").asText()));
             rows.add(cells);
@@ -129,7 +142,7 @@ class AdminQualityIntegrationTest extends DashboardBase {
 
     /** Where the row of this cause leads, as the address of the data of that page. */
     private static String causeOf(JsonNode page, String label) {
-        for (JsonNode row : block(page, "quality").path("tables").path(0).path("rows")) {
+        for (JsonNode row : table(block(page, "quality")).path("rows")) {
             if (row.get(0).path("text").asText().equals(label)) {
                 return row.get(0).path("href").asText().replace("/app/projects/quality", QUALITY);
             }
@@ -137,8 +150,14 @@ class AdminQualityIntegrationTest extends DashboardBase {
         throw new AssertionError("no cause " + label + ": " + page);
     }
 
+    /** The listings of the company that the trademark check, or else the other packs, hold at this level. */
+    private long held(World w, boolean trademark, String levels) {
+        return listings(w, " AND EXISTS (SELECT 1 FROM workspace_listing_finding f WHERE f.listing_id = au.listing_id AND f.pack "
+                + (trademark ? "=" : "<>") + " 'trademark-risk' AND f.level IN (" + levels + "))");
+    }
+
     /** What {@code trademark-setup.sh check} reads for the company: the SQL of the script itself, run on the same data. */
-    private QualityStore.Totals script(World w) throws IOException {
+    private QualityStore.Totals script(World w, long[] parts) throws IOException {
         String text = Files.readString(Path.of("..", "scripts", "vps", "trademark-setup.sh")).replace("\r\n", "\n");
         int from = text.indexOf("query \"", text.indexOf("sql_quality() {")) + "query \"".length();
         String sql = text.substring(from, text.indexOf(";\"\n}", from));
@@ -147,6 +166,9 @@ class AdminQualityIntegrationTest extends DashboardBase {
             if (rs.getString(1).equals(w.team().client().getName())) {
                 found.set(new QualityStore.Totals(rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5), rs.getObject(6, Long.class), rs.getObject(7, Long.class),
                         rs.getLong(8), rs.getLong(9)));
+                for (int i = 0; i < parts.length; i++) {
+                    parts[i] = rs.getLong(10 + i);
+                }
             }
         });
         return found.get();
@@ -183,7 +205,27 @@ class AdminQualityIntegrationTest extends DashboardBase {
         assertThat(quality.path("figures").get(5).path("value").asText()).as("nobody answered a finding").isEqualTo("—");
         assertThat(rows(quality)).contains(List.of(WATCHED_CAUSE, "3"), List.of(CATALOG_CAUSE, "2"));
         assertThat(texts(quality.path("links"), "href")).containsExactly("/app/projects/quality", "/app/projects/quality?view=reasons");
-        assertThat(script(w)).as("the script prints the same totals").isEqualTo(totals(w));
+        long[] printed = new long[4];
+        assertThat(script(w, printed)).as("the script prints the same totals").isEqualTo(totals(w));
+
+        // the two parts apart (ADR-137), for every project and for each that has listings, and the same in the script
+        long trademarkFix = held(w, true, "'error', 'high'");
+        long rulesFix = held(w, false, "'error', 'high'");
+        long trademarkWatch = held(w, true, "'warning', 'medium'") - listings(w, " AND EXISTS (SELECT 1 FROM workspace_listing_finding f WHERE f.listing_id = au.listing_id "
+                + "AND f.pack = 'trademark-risk' AND f.level IN ('warning', 'medium')) AND EXISTS (SELECT 1 FROM workspace_listing_finding f WHERE f.listing_id = au.listing_id "
+                + "AND f.pack = 'trademark-risk' AND f.level IN ('error', 'high'))");
+        assertThat(trademarkFix).as("the watched and catalog marks hold listings").isPositive();
+        assertThat(printed[0]).isEqualTo(trademarkFix);
+        assertThat(printed[1]).isEqualTo(trademarkWatch);
+        assertThat(printed[2]).isEqualTo(rulesFix);
+        assertThat(texts(quality.path("tables"), "id")).containsExactly("quality-parts", "quality-causes");
+        List<List<String>> parts = cells(quality.path("tables").path(0));
+        String trademark = trademarkFix + " (" + Math.round(100.0 * trademarkFix / judged) + "%)";
+        assertThat(parts).hasSize(4);
+        assertThat(parts.get(0).subList(0, 3)).containsExactly("All projects", "Trademark check", trademark);
+        assertThat(parts.get(1).subList(0, 2)).containsExactly("All projects", "Missing fields and marketplace rules");
+        assertThat(parts.get(1).get(2)).startsWith(rulesFix + " (");
+        assertThat(parts.get(2).subList(0, 3)).containsExactly("Alpha", "Trademark check", trademark);
         assertThat(totals(w).p95()).isNotNull();
 
         JsonNode page = data(w.owner(), QUALITY);
@@ -303,7 +345,7 @@ class AdminQualityIntegrationTest extends DashboardBase {
         findingFeedback.record(actorOf(w.seller()), FeedbackTarget.workspace((String) stored.get("pack"), child.id(), (Integer) stored.get("position"),
                 ((String) stored.get("input_hash")).strip()), FeedbackVerdict.FALSE_POSITIVE, "synthetic: our own name");
         assertThat(block(data(w.owner(), HOME), "quality").path("figures").get(5).path("value").asText()).isEqualTo("100%");
-        assertThat(script(w)).isEqualTo(totals(w));
+        assertThat(script(w, new long[4])).isEqualTo(totals(w));
         assertThat(totals(w).wrong()).isEqualTo(1);
 
         List<List<String>> reasons = rows(block(data(w.lead(), QUALITY + "?view=reasons"), "reasons"));
@@ -317,5 +359,45 @@ class AdminQualityIntegrationTest extends DashboardBase {
         assertThat(later).hasSize(1);
         assertThat(later.get(0).get(3)).isNotEqualTo(CATALOG_MARK);
         assertThat(later.get(0).get(5)).isEqualTo("synthetic: our own name");
+    }
+
+    @Test
+    void aLeadAnswersBaoNhamOnAListingFromTheCauseWithTheVerdictThatExists() throws Exception {
+        Marked m = held();
+        World w = m.w();
+        JsonNode cause = block(data(w.lead(), causeOf(data(w.lead(), QUALITY), CATALOG_CAUSE)), "cause");
+        JsonNode table = table(cause);
+        assertThat(texts(table.path("columns"), "label")).containsExactly("SKU", "Title", "Account", "False positive");
+        JsonNode offered = table.path("rows").get(0).get(3);
+        String sku = table.path("rows").get(0).get(0).path("text").asText();
+        String address = offered.path("href").asText();
+        assertThat(address).contains("cause=m%3Aquorlfix&listing=");
+        UUID listing = UUID.fromString(address.substring(address.indexOf("&listing=") + "&listing=".length()));
+
+        JsonNode form = block(data(w.lead(), address.replace("/app/projects/quality", QUALITY)), "wrong").path("forms").get(0);
+        assertThat(form.path("action").asText()).isEqualTo("quality/wrong");
+        Map<String, String> values = new HashMap<>();
+        form.path("fields").forEach(field -> values.put(field.path("name").asText(), field.path("value").asText()));
+        assertThat(values).containsKeys("listing", "cause", "project", "reason");
+
+        assertThat(said(send(w.lead(), "wrong", values)).path("status").asText()).as("a reason is needed").isEqualTo("error");
+        values.put("reason", "synthetic: the shop's own word");
+        assertThat(send(w.seller(), "wrong", values).getStatus()).isEqualTo(404);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_finding_verdict WHERE client_id = ?", Long.class, w.client())).isZero();
+
+        JsonNode done = said(send(w.lead(), "wrong", values));
+        assertThat(done.path("status").asText()).as(done.toString()).isEqualTo("ok");
+        assertThat(done.path("next").asText()).isEqualTo("/app/projects/quality?cause=m%3Aquorlfix");
+        List<Map<String, Object>> verdicts = jdbc.queryForList("SELECT listing_id, verdict, note FROM workspace_finding_verdict WHERE client_id = ?", w.client());
+        assertThat(verdicts).isNotEmpty().allSatisfy(row -> {
+            assertThat(row.get("listing_id")).isEqualTo(listing);
+            assertThat(row.get("verdict")).isEqualTo("FALSE_POSITIVE");
+            assertThat(row.get("note")).isEqualTo("synthetic: the shop's own word");
+        });
+
+        // the listing stays held: an answer changes no level; the row says it was answered
+        List<List<String>> after = rows(block(data(w.lead(), causeOf(data(w.lead(), QUALITY), CATALOG_CAUSE)), "cause"));
+        assertThat(after).filteredOn(row -> row.get(0).equals(sku)).singleElement().satisfies(row -> assertThat(row.get(3)).isEqualTo("Answered \"False positive\""));
+        assertThat(totals(w).wrong()).isEqualTo(verdicts.size());
     }
 }

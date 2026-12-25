@@ -172,8 +172,15 @@ sql_quality() {
   query "
 WITH scoped AS (
   SELECT id, client_id, content_hash, readings_hash FROM workspace_listing WHERE deleted_at IS NULL AND discontinued_at IS NULL),
+found AS (
+  SELECT f.client_id, f.listing_id,
+    bool_or(f.pack = 'trademark-risk' AND f.level IN ('error', 'high')) AS trademark_fix,
+    bool_or(f.pack = 'trademark-risk' AND f.level IN ('warning', 'medium')) AS trademark_watch,
+    bool_or(f.pack <> 'trademark-risk' AND f.level IN ('error', 'high')) AS rules_fix,
+    bool_or(f.pack <> 'trademark-risk' AND f.level IN ('warning', 'medium')) AS rules_watch
+  FROM workspace_listing_finding f GROUP BY f.client_id, f.listing_id),
 levels AS (
-  SELECT s.client_id, CASE WHEN au.trademark_reason IS NULL OR au.trademark_reason IN ('UNAVAILABLE', 'INCOMPLETE')
+  SELECT s.client_id, s.id, CASE WHEN au.trademark_reason IS NULL OR au.trademark_reason IN ('UNAVAILABLE', 'INCOMPLETE')
       OR au.content_hash IS DISTINCT FROM s.content_hash OR au.readings_hash IS DISTINCT FROM s.readings_hash THEN 'unchecked'
     WHEN au.error_count > 0 THEN 'fix' WHEN au.warning_count > 0 THEN 'watch' ELSE 'ok' END AS level
   FROM scoped s JOIN workspace_listing_audit au ON au.listing_id = s.id AND au.client_id = s.client_id),
@@ -192,8 +199,13 @@ said AS (
   ORDER BY v.client_id, v.listing_id, v.pack_id, v.rule_id, COALESCE(v.fingerprint, v.input_hash || ':' || v.finding_position), v.updated_at DESC, v.id DESC)
 SELECT c.name, count(*) FILTER (WHERE level = 'fix'), count(*) FILTER (WHERE level = 'watch'), count(*) FILTER (WHERE level = 'ok'),
   count(*) FILTER (WHERE level = 'unchecked'), t.p50, t.p95, (SELECT count(*) FROM said WHERE said.client_id = c.id),
-  (SELECT count(*) FROM said WHERE said.client_id = c.id AND verdict = 'FALSE_POSITIVE')
+  (SELECT count(*) FROM said WHERE said.client_id = c.id AND verdict = 'FALSE_POSITIVE'),
+  count(*) FILTER (WHERE level <> 'unchecked' AND n.trademark_fix),
+  count(*) FILTER (WHERE level <> 'unchecked' AND n.trademark_watch AND NOT n.trademark_fix),
+  count(*) FILTER (WHERE level <> 'unchecked' AND n.rules_fix),
+  count(*) FILTER (WHERE level <> 'unchecked' AND n.rules_watch AND NOT n.rules_fix)
 FROM levels JOIN client c ON c.id = levels.client_id LEFT JOIN times t ON t.client_id = c.id
+  LEFT JOIN found n ON n.client_id = levels.client_id AND n.listing_id = levels.id
 GROUP BY c.id, c.name, t.p50, t.p95 ORDER BY c.name;"
 }
 pct() { echo $(( (200 * $1 + $2) / (2 * $2) )); }   # phần trăm, làm tròn như trang
@@ -653,18 +665,25 @@ cmd_status() {
 
 # Gọi từ cmd_check, dùng report của nó. Cảnh báo cùng mức với trang: hơn một nửa listing "Cần sửa ngay".
 check_quality() {
-  local rows name fix watch ok unchecked p50 p95 answered wrong judged line
+  local rows name fix watch ok unchecked p50 p95 answered wrong tfix twatch rfix rwatch judged line why
   if ! rows=$(sql_quality); then report WARN 'Chưa đọc được số liệu chất lượng kiểm (API chưa lên bản có nó?)'; return 0; fi
   if [[ -z $rows ]]; then report PASS 'Chất lượng kiểm: chưa có listing nào được kiểm'; return 0; fi
-  while IFS='|' read -r name fix watch ok unchecked p50 p95 answered wrong; do
+  while IFS='|' read -r name fix watch ok unchecked p50 p95 answered wrong tfix twatch rfix rwatch; do
     judged=$((fix + watch + ok))
     if (( judged == 0 )); then report WARN "Chất lượng kiểm ($name): $unchecked listing chưa kiểm đủ, chưa có tỉ lệ"; continue; fi
     line="Chất lượng kiểm ($name): Cần sửa ngay $(pct "$fix" "$judged")% ($fix), Nên xem $(pct "$watch" "$judged")% ($watch), Ổn $(pct "$ok" "$judged")% ($ok)"
     (( unchecked == 0 )) || line+=", chưa kiểm đủ $unchecked"
+    # hai phần tách riêng (ADR-137): một listing có thể bị giữ bởi cả hai
+    line+="; kiểm nhãn hiệu: Cần sửa ngay $(pct "$tfix" "$judged")% ($tfix), Nên xem $(pct "$twatch" "$judged")% ($twatch)"
+    line+="; trường thiếu và quy tắc sàn: Cần sửa ngay $(pct "$rfix" "$judged")% ($rfix), Nên xem $(pct "$rwatch" "$judged")% ($rwatch)"
     [[ -z $p50 ]] || line+="; kiểm một listing: trung vị $p50 ms, 95% $p95 ms"
     (( answered == 0 )) || line+="; Báo nhầm $wrong/$answered"
-    if (( 2 * fix > judged )); then report WARN "$line. Hơn một nửa listing đang \"Cần sửa ngay\": xem trang Chất lượng kiểm."
-    else report PASS "$line"; fi
+    if (( 2 * fix <= judged )); then report PASS "$line"; continue; fi
+    if (( 2 * tfix > judged && 2 * rfix > judged )); then why='vì kiểm nhãn hiệu, và cũng hơn một nửa vì trường thiếu và quy tắc sàn'
+    elif (( 2 * tfix > judged )); then why='vì kiểm nhãn hiệu'
+    elif (( 2 * rfix > judged )); then why='vì trường thiếu và quy tắc sàn'
+    else why='khi cộng cả hai phần'; fi
+    report WARN "$line. Hơn một nửa listing đang \"Cần sửa ngay\" $why: xem trang Chất lượng kiểm."
   done <<< "$rows"
 }
 

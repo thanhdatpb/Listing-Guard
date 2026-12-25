@@ -102,7 +102,8 @@ What each part does, from runs of 12j with that part taken out (totals only):
 2. "pirate" is a cue of One Piece, so a title of a swim "one piece" with a pirate theme is "Cần sửa ngay" where it was "Nên xem". Proposal: keep, and use "Báo nhầm" for the numbers.
 3. Doormats and phone cases are not offered as products of a design, and their classes (27, 9) are not in the default filter of the catalog import, so a mark registered only there is not found at all, as before.
    Proposal: add both classes to the import filter at the next monthly catalog, after measuring the size.
-4. The Etsy category table and the title nouns are unverified. Proposal: compare them with the categories of real listings on the server, with the totals script of part 4, before relying on them.
+4. The Etsy category table and the title nouns are unverified. Proposal: compare them with the categories of a few real listings on the server before relying on them; the totals script of ADR-137 counts
+   levels and causes, not categories.
 5. The panel line of classes is computed when the panel is opened, from the listing as it is now; the draft check shows none. Proposal: keep.
 6. A brand or shop name that is a live mark is "Cần sửa ngay" in the brand field, which is most of what stands between the unseen set and its limit ([ADR-131](ADR-131-faster-similar-search-and-misspelled-brands.md),
    open question 1). Proposal: keep the level; show such causes first in "Chất lượng kiểm" and let a lead allow them for a project.

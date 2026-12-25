@@ -99,6 +99,12 @@ const importForm = () => form({ id: 'import', action: 'watchlist/preview', title
 
 const tab = (label: string, href: string, group: string | null = null, current = false) => ({ label, href, current, group });
 
+it('asks for the answer on one listing of a cause of the check quality', async () => {
+  const { fetcher } = show(() => json(page([block('wrong')])), '/projects/quality?cause=m%3Aboho&listing=l1&other=1');
+  await screen.findByRole('heading', { level: 2, name: 'Projects' });
+  expect(String(fetcher.mock.calls[0][0])).toBe('/app-api/settings/quality?cause=m%3Aboho&listing=l1');
+});
+
 it('draws the menu of the administration under its headings, and names the page by its entry of the row', async () => {
   const tabs = [tab('Home', '/app/admin'), tab('Everybody', '/app/admin/people', 'People', true), tab('Members', '/app/projects/members', 'People'),
     tab('Keys', '/app/projects/keys', 'System')];

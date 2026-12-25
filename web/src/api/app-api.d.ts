@@ -10560,6 +10560,7 @@ export interface operations {
                 project?: string;
                 cause?: string;
                 view?: string;
+                listing?: string;
             };
             header?: never;
             path?: never;

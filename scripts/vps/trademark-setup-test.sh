@@ -267,10 +267,12 @@ run status; ok status; says 'bật, sẵn sàng'
 # ---- check ----
 echo 4 > "$FAKE/words"; run check; ok check; says 'KẾT QUẢ: đạt'; says 'chưa có listing nào được kiểm'
 # hai khách bịa: một nửa trở xuống thì đạt, hơn một nửa "Cần sửa ngay" thì cảnh báo; số và cách làm tròn như trang
-printf 'alpha|2|1|1|0|45|210|0|0\nbeta|5|1|1|2|||3|1\n' > "$FAKE/quality"
+printf 'alpha|2|1|1|0|45|210|0|0|1|0|2|1\nbeta|5|1|1|2|||3|1|5|0|1|0\ngamma|6|0|4|0|||0|0|3|0|3|0\n' > "$FAKE/quality"
 run check; ok 'check có số liệu'
-says 'PASS  Chất lượng kiểm (alpha): Cần sửa ngay 50% (2), Nên xem 25% (1), Ổn 25% (1); kiểm một listing: trung vị 45 ms, 95% 210 ms'
-says 'WARN  Chất lượng kiểm (beta): Cần sửa ngay 71% (5), Nên xem 14% (1), Ổn 14% (1), chưa kiểm đủ 2; Báo nhầm 1/3. Hơn một nửa listing đang "Cần sửa ngay"'
+says 'PASS  Chất lượng kiểm (alpha): Cần sửa ngay 50% (2), Nên xem 25% (1), Ổn 25% (1); kiểm nhãn hiệu: Cần sửa ngay 25% (1), Nên xem 0% (0); trường thiếu và quy tắc sàn: Cần sửa ngay 50% (2), Nên xem 25% (1); kiểm một listing: trung vị 45 ms, 95% 210 ms'
+says 'WARN  Chất lượng kiểm (beta): Cần sửa ngay 71% (5), Nên xem 14% (1), Ổn 14% (1), chưa kiểm đủ 2; kiểm nhãn hiệu: Cần sửa ngay 71% (5)'
+says 'Báo nhầm 1/3. Hơn một nửa listing đang "Cần sửa ngay" vì kiểm nhãn hiệu: xem trang'
+says 'Hơn một nửa listing đang "Cần sửa ngay" khi cộng cả hai phần: xem trang'
 : > "$FAKE/quality"
 echo secret-smoke-key > "$HOME/.lg-smoke-key"; run check; ok 'check có key'; says 'catalog READY'
 echo none > "$FAKE/sidecar"; run check; no 'sidecar chết'; says 'AI sidecar chưa sẵn sàng'
