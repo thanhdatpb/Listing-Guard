@@ -9,6 +9,7 @@ import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Checks;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Filter;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Line;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Page;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Product;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Project;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView.Row;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignStandings.Kept;
@@ -47,6 +48,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.http.HttpStatus;
@@ -128,7 +130,12 @@ public class DesignCheckScreen {
                 scope.grant() == Grant.YES)).toList(), scopes.stream().anyMatch(scope -> scope.project().enabled()), DesignAnswers.megabytes(),
                 DesignAnswers.megapixels(), DesignChecks.NAME_MAX, ListingContent.DESIGN_TEXT_MAX, BATCH_MAX, standings.readingOn(),
                 standing.values().stream().anyMatch(Standing::awaited), pictureObjects.getIfAvailable() != null && !standings.objectsOff(), DesignChecks.LIST_LIMIT,
-                rows.size() >= DesignChecks.LIST_LIMIT, filters(rows, !scopes.isEmpty(), scopes.isEmpty() || !checks.receiving(actor).isEmpty()), rows);
+                rows.size() >= DesignChecks.LIST_LIMIT, checks.productChoices().keySet().stream().map(code -> new Product(code, productLabel(code))).toList(),
+                filters(rows, !scopes.isEmpty(), scopes.isEmpty() || !checks.receiving(actor).isEmpty()), rows);
+    }
+
+    private String productLabel(String code) {
+        return messages.getOrDefault("app.check.type." + code, code);
     }
 
     /** The choices of the list with their counts, each there even when it holds nothing: those of a person who works on designs, and those of a seller. */
@@ -202,7 +209,9 @@ public class DesignCheckScreen {
                 tasks.clear(check, standing.todo(), standing.full()),
                 status != null ? status : on ? "UNREAD" : "OFF", readLabel(check, on), check.readFull(),
                 ImageText.lines(check.ocrText()).stream().map(line -> new Line(line.text(), line.unsure())).toList(),
-                check.typedText(), check.width(), check.height(), Math.max(1, check.bytes() / 1024), ConsoleDates.dateTime(messages, check.createdAt()),
+                check.typedText(), check.products().isEmpty() ? null : messages.get("app.designcheck.products.line",
+                check.products().stream().map(this::productLabel).collect(Collectors.joining(", "))),
+                check.width(), check.height(), Math.max(1, check.bytes() / 1024), ConsoleDates.dateTime(messages, check.createdAt()),
                 ConsoleDates.dateTime(messages, check.checkedAt()), uploader(scope, check, story.names()), standing.awaited(), change,
                 change && on && status != null && (!status.equals(ImageText.Status.DONE.name()) || check.readWithoutPlaces()),
                 handoffs.canAttach(actor, standing), objects,
@@ -281,7 +290,7 @@ public class DesignCheckScreen {
      * Sends a design. {@code size} is the size the request says, asked before the bytes are read into memory; {@code bytes} is null when the file could not be
      * read. A project left out is the only one the person may send to, when there is one.
      */
-    public Answer upload(Viewer viewer, String project, String name, String marketplace, String typedText, long size, byte[] bytes) {
+    public Answer upload(Viewer viewer, String project, String name, String marketplace, String typedText, List<String> products, long size, byte[] bytes) {
         Actor actor = actor(viewer);
         Marketplace chosen;
         try {
@@ -308,7 +317,7 @@ public class DesignCheckScreen {
             return file;
         }
         try {
-            return answers.done(standings.readingOn() ? "app.designcheck.done.upload" : "app.designcheck.done.upload.unread", checks.create(actor, projectId, name, chosen, typedText, bytes).id());
+            return answers.done(standings.readingOn() ? "app.designcheck.done.upload" : "app.designcheck.done.upload.unread", checks.create(actor, projectId, name, chosen, typedText, products, bytes).id());
         } catch (DesignCheckException e) {
             return answers.refusal(e);
         }

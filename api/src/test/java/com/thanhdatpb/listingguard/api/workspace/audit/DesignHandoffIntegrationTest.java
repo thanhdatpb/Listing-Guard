@@ -438,7 +438,7 @@ class DesignHandoffIntegrationTest extends VariationsBase {
     void aPartOfTheCheckThatDidNotRunWantsAReasonToo() throws Exception {
         Map<String, Object> toSeller = Map.of("sellerId", w.seller().getId());
         doThrow(new TrademarkUnavailableException("synthetic")).when(trademarks).designScan(any(), any(), any());
-        doThrow(new TrademarkUnavailableException("synthetic")).when(trademarks).evaluatePrinted(any(), any(), any(), any());
+        doThrow(new TrademarkUnavailableException("synthetic")).when(trademarks).evaluatePrinted(any(), any(), any(), any(), any());
         String id = send(designer, "Broken scan", "Hello there", Color.PINK);
         work();
         assertThat(jdbc.queryForMap("SELECT level, trademark_ran, complete FROM workspace_design_check WHERE id = ?", UUID.fromString(id)))

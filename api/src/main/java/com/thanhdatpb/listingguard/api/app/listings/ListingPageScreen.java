@@ -23,6 +23,7 @@ import com.thanhdatpb.listingguard.api.app.listings.ListingPageView.Row;
 import com.thanhdatpb.listingguard.api.app.uspto.UsptoCheckView;
 import com.thanhdatpb.listingguard.api.app.uspto.UsptoChecks;
 import com.thanhdatpb.listingguard.api.app.web.AppWebRoutes;
+import com.thanhdatpb.listingguard.api.check.CheckRequest;
 import com.thanhdatpb.listingguard.api.console.ConsoleDates;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
 import com.thanhdatpb.listingguard.api.console.editor.EditorLimits;
@@ -30,6 +31,7 @@ import com.thanhdatpb.listingguard.api.console.workspace.EditorViews;
 import com.thanhdatpb.listingguard.api.console.workspace.FamilyPageViews;
 import com.thanhdatpb.listingguard.api.console.workspace.FindingsPanel;
 import com.thanhdatpb.listingguard.api.console.workspace.WorkspaceAuditViews;
+import com.thanhdatpb.listingguard.api.trademark.TrademarkCheckService;
 import com.thanhdatpb.listingguard.api.trademark.tsdr.TsdrRecheck;
 import com.thanhdatpb.listingguard.api.workspace.ListingStatusService;
 import com.thanhdatpb.listingguard.api.workspace.ReviewHooks;
@@ -43,6 +45,7 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ListingStatus;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.LiveStatus;
 import com.thanhdatpb.listingguard.api.workspace.assets.ListingAssets;
+import com.thanhdatpb.listingguard.api.workspace.audit.AuditContexts;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredAudit;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredFinding;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditStore;
@@ -64,6 +67,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.core.env.Environment;
@@ -98,12 +102,17 @@ public class ListingPageScreen {
     private final ObjectProvider<com.thanhdatpb.listingguard.api.workspace.alerts.ProjectAlerts> projectAlerts;
     private final ObjectProvider<UsptoChecks> uspto;
     private final ObjectProvider<ReviewHooks> review;
+    private final TrademarkCheckService trademarks;
+    private final ObjectProvider<AuditContexts> auditContexts;
 
     ListingPageScreen(WorkspaceAccess access, FamilyService families, FamilyPageViews views, WorkspaceListings listings, ListingStatusService statusService,
                       ObjectProvider<AuditStore> audits, ObjectProvider<WorkspaceAuditViews> auditViews, ObjectProvider<DraftChecker> checker,
                       ObjectProvider<EditorViews> editorViews, ObjectProvider<FamilyVariations> variations, ObjectProvider<ListingAssets> assets, ConsoleMessages messages,
                       Environment environment, ObjectProvider<com.thanhdatpb.listingguard.api.workspace.alerts.ProjectAlerts> projectAlerts,
-                      ObjectProvider<UsptoChecks> uspto, ObjectProvider<ReviewHooks> review) {
+                      ObjectProvider<UsptoChecks> uspto, ObjectProvider<ReviewHooks> review, TrademarkCheckService trademarks,
+                      ObjectProvider<AuditContexts> auditContexts) {
+        this.trademarks = trademarks;
+        this.auditContexts = auditContexts;
         this.access = access;
         this.families = families;
         this.views = views;
@@ -343,7 +352,7 @@ public class ListingPageScreen {
         }
         Optional<AuditStore.AuditAndFindings> read = store.auditAndFindings(actor.clientId(), rowId);
         if (read.isEmpty() || read.get().audit().picturesChanged() || !read.get().audit().inputHash().equals(statusService.inputHash(actor.clientId(), listing))) {
-            return Optional.of(new Findings(risk("none"), null, read.isPresent(), false, 0, List.of(), false));
+            return Optional.of(new Findings(risk("none"), null, read.isPresent(), false, 0, List.of(), false, null));
         }
         FamilyPageViews.Shown shown = views.shown(actor, family, found.get().account());
         int index = family.members().indexOf(listing);
@@ -355,7 +364,20 @@ public class ListingPageScreen {
         UsptoChecks checks = uspto.getIfAvailable();
         Map<String, UsptoCheckView.Check> filings = checks == null ? Map.of() : checks.of(read.get().findings().stream().map(StoredFinding::serial).toList());
         return Optional.of(findingsOf(panel, shown, risk(stored.state().name().toLowerCase(Locale.ROOT)), panel.checkedAt(), stored.state().name().equals("NEW_RISK"),
-                filings));
+                filings).withClasses(classesLine(actor, found.get().account(), listing)));
+    }
+
+    /** The Nice classes this listing is checked with and where they came from (ADR-134); null while none are determined. */
+    private String classesLine(Actor actor, SellerAccount account, Listing listing) {
+        AuditContexts contexts = auditContexts.getIfAvailable();
+        if (contexts == null || !trademarks.reducesNoise()) {
+            return null;
+        }
+        return trademarks.listingClassesOf(new CheckRequest(account.marketplace().name(), listing.fields()),
+                        contexts.defaultNiceClassesOf(actor.clientId(), account.projectId()))
+                .map(classes -> messages.get("app.listing.classes", classes.classes().stream().map(String::valueOf).collect(Collectors.joining(", ")),
+                        messages.get("app.listing.classes.source." + classes.source().name().toLowerCase(Locale.ROOT))))
+                .orElse(null);
     }
 
     /**
@@ -417,7 +439,7 @@ public class ListingPageScreen {
             }).toList();
             groups.add(new FindingGroup(group.field(), group.label(), column, group.template(), items));
         }
-        return new Findings(risk, checkedAt, false, panel.trademarkRan(), panel.total(), groups, newRisk);
+        return new Findings(risk, checkedAt, false, panel.trademarkRan(), panel.total(), groups, newRisk, null);
     }
 
     /** The key of the column an input of the grid is in: the id of a cell is {@code c-<row>-<column>}. */

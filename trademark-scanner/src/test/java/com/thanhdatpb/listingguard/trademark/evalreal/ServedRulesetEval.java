@@ -31,6 +31,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -38,7 +39,9 @@ import java.util.TreeSet;
 /**
  * Measures the served ruleset on the labelled sets against a real trademark catalog in PostgreSQL: the levels by label, the findings of a listing, the forms
  * sent to the similar search and the time of a listing. Each row is checked as the server checks a stored listing: its fields with the Nice classes of the
- * product its title names, and the text printed on the product as printed text. The open sets are the three labelled sets; must-catch is counted on its own.
+ * product its title names, and the text printed on the product as printed text. With a ruleset that reads the product of a title (ADR-134) those classes are
+ * the server's own, from the title, and the printed text takes them too. The unseen set of ADR-134 is checked like that with its marketplace, product type or
+ * category, and is counted by marketplace and label only. The open sets are the three labelled sets; must-catch is counted on its own.
  * The lists alone, without a catalog, are compared row by row with the ruleset served before.
  *
  * <p>The output holds totals only: no mark, serial or owner of the catalog, and no record of a held-out set. The connection is read-only and the tool refuses a
@@ -53,6 +56,8 @@ public final class ServedRulesetEval {
     private static final List<String> OPEN = List.of("amazon-us-pod-400.v4.jsonl", "amazon-us-pod-300-precision.v4.jsonl",
             "amazon-us-pod-hard-150.v1.1.jsonl", "must-catch.jsonl");
     private static final String MUST_CATCH = "must-catch.jsonl";
+    /** Written before the lists of ADR-134 were changed; totals only, by marketplace and label. */
+    private static final String UNSEEN = "unseen-pod-120.v1.jsonl";
     /** Totals only: a report never names one of their records, and nothing is chosen by looking at them. */
     private static final List<String> HELD_OUT = List.of("heldout-2026-12.v1.jsonl", "heldout-2027-01.v2.jsonl");
     private static final String NOW = "Cần sửa ngay";
@@ -94,9 +99,14 @@ public final class ServedRulesetEval {
             RealCatalogEval.CatalogVersion version = RealCatalogEval.catalogVersion(connection, required(env, "LG_EVAL_CATALOG_VERSION"));
             long entries = count(connection, version.id());
             TrademarkCatalog database = new ReadOnlyJdbcCatalog(connection, version.id(), version.name());
+            int minMarks = ruleset.ordinaryWords().commonInCatalogMinMarks();
+            if (minMarks > 0 && database.commonMarkWords(minMarks).isEmpty()) {
+                throw new IllegalStateException("the words of catalog version " + version.name() + " were not counted: run `admin catalog word-counts` first");
+            }
 
             List<Row> open = rows(OPEN, ruleset);
             List<Row> heldOut = rows(HELD_OUT, ruleset);
+            List<Row> unseen = unseenRows(ruleset);
 
             progress("levels of " + (open.size() + heldOut.size()) + " listings");
             Counter counter = new Counter(new Memo(database));
@@ -112,6 +122,7 @@ public final class ServedRulesetEval {
             List<String> mustCatchAtOk = new ArrayList<>();
             Map<String, Integer> listsFlagged = new LinkedHashMap<>();
             Map<String, Integer> cleanByRule = new TreeMap<>();
+            Map<String, Totals> byMarketplace = new LinkedHashMap<>();
             List<Integer> forms = new ArrayList<>();
             int done = 0;
             for (Row row : concat(open, heldOut)) {
@@ -143,6 +154,11 @@ public final class ServedRulesetEval {
                 if (++done % 200 == 0) {
                     progress(done + " listings");
                 }
+            }
+            for (Row row : unseen) {
+                Outcome outcome = check(scanner, row);
+                byMarketplace.computeIfAbsent(row.set() + " | " + row.expected(), key -> new Totals()).add(outcome);
+                byMarketplace.computeIfAbsent("both | " + row.expected(), key -> new Totals()).add(outcome);
             }
 
             int timed = number(env, "LG_EVAL_TIMED", DEFAULT_TIMED);
@@ -182,7 +198,7 @@ public final class ServedRulesetEval {
             connection.rollback();
 
             return report(ruleset, version, entries, byLabel, clean, risky, mustCatch, mustCatchAtOk, listsFlagged, listsLower, open, cleanByRule, forms,
-                    millis, throughput, throughputMillis);
+                    millis, throughput, throughputMillis) + unseenReport(byMarketplace);
         }
     }
 
@@ -223,12 +239,19 @@ public final class ServedRulesetEval {
         return out.toString();
     }
 
+    private static String unseenReport(Map<String, Totals> byMarketplace) {
+        StringBuilder out = new StringBuilder("\n## The unseen set (ADR-134), totals only\n\n");
+        out.append("| Marketplace | Label | Rows | Cần sửa ngay | Nên xem | Ổn | Findings a listing: HIGH / MEDIUM / LOW |\n|---|---|---:|---:|---:|---:|---|\n");
+        byMarketplace.forEach((key, totals) -> out.append("| ").append(key).append(" | ").append(totals.row()).append(" |\n"));
+        return out.toString();
+    }
+
     private static Outcome check(TrademarkScanner scanner, Row row) {
         TrademarkResult fields = scanner.scan(row.listing(), Watchlist.EMPTY, row.classes(), scanner.cuesIn(row.imageText()));
         List<TrademarkFinding> findings = new ArrayList<>(fields.findings());
         String level = level(scanner, fields);
         if (!row.imageText().isBlank()) {
-            TrademarkResult printed = scanner.scanPrinted(TrademarkCheckInput.ofTitle(row.imageText()), Watchlist.EMPTY, row.texts());
+            TrademarkResult printed = scanner.scanPrinted(TrademarkCheckInput.ofTitle(row.imageText()), Watchlist.EMPTY, row.classes(), row.texts());
             findings.addAll(printed.findings());
             String other = level(scanner, printed);
             level = LEVELS.indexOf(other) < LEVELS.indexOf(level) ? other : level;
@@ -268,12 +291,44 @@ public final class ServedRulesetEval {
                 String brand = node.path("brand").asText("");
                 List<String> texts = new ArrayList<>(bullets);
                 texts.addAll(List.of(title, description, searchTerms, brand));
+                ListingClasses classes = ruleset.noise().hints().titleNouns().isEmpty() ? classes(ruleset, title)
+                        : ListingClasses.resolve(ruleset.noise(), "AMAZON", new ListingClasses.Product(null, null, title), Set.of()).orElse(null);
                 rows.add(new Row(set, node.path("id").asText(), node.path("expected_level").asText(),
                         new TrademarkCheckInput(title, List.of(), bullets, description, brand, null, searchTerms, null),
-                        node.path("image_text").asText(""), texts, classes(ruleset, title)));
+                        node.path("image_text").asText(""), texts, classes));
             }
         }
         return rows;
+    }
+
+    /** The unseen set as the server checks an imported listing: its classes by its marketplace, product type or category and title. */
+    private static List<Row> unseenRows(TrademarkRuleset ruleset) throws IOException {
+        List<Row> rows = new ArrayList<>();
+        for (JsonNode node : RealCatalogEval.readJsonl(UNSEEN)) {
+            String marketplace = node.path("marketplace").asText().toUpperCase(Locale.ROOT);
+            String title = node.path("title").asText("");
+            List<String> tags = strings(node.path("tags"));
+            List<String> bullets = strings(node.path("bullets"));
+            String description = node.path("description").asText("");
+            String searchTerms = node.path("search_terms").asText("");
+            String brand = node.path("brand").asText("");
+            String category = node.path("category").asText(null);
+            List<String> texts = new ArrayList<>(bullets);
+            texts.addAll(tags);
+            texts.addAll(List.of(title, description, searchTerms, brand));
+            ListingClasses classes = ListingClasses.resolve(ruleset.noise(), marketplace,
+                    new ListingClasses.Product(node.path("product_type").asText(null), category, title), Set.of()).orElse(null);
+            rows.add(new Row(marketplace.toLowerCase(Locale.ROOT), node.path("id").asText(), node.path("expected_level").asText(),
+                    new TrademarkCheckInput(title, tags, bullets, description, brand, null, searchTerms, category),
+                    node.path("image_text").asText(""), texts, classes));
+        }
+        return rows;
+    }
+
+    private static List<String> strings(JsonNode array) {
+        List<String> values = new ArrayList<>();
+        array.forEach(value -> values.add(value.asText()));
+        return values;
     }
 
     /** The Nice classes of the product the title names, as a template of a stored listing would give them; null when it names none. */
@@ -350,6 +405,11 @@ public final class ServedRulesetEval {
         }
 
         @Override
+        public Optional<Set<String>> commonMarkWords(int minMarks) {
+            return database.commonMarkWords(minMarks);
+        }
+
+        @Override
         public Map<String, CatalogMark> findExact(Collection<String> normalizedForms) {
             return database.findExact(normalizedForms);
         }
@@ -388,6 +448,11 @@ public final class ServedRulesetEval {
         @Override
         public String version() {
             return catalog.version();
+        }
+
+        @Override
+        public Optional<Set<String>> commonMarkWords(int minMarks) {
+            return catalog.commonMarkWords(minMarks);
         }
 
         @Override

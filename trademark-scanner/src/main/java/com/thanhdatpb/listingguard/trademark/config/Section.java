@@ -87,6 +87,29 @@ final class Section {
         return result;
     }
 
+    /** As {@link #sections}, or an empty list when the key is absent. */
+    List<Section> optionalSections(String key) {
+        used.add(key);
+        JsonNode value = node.get(key);
+        return value == null || value.isNull() ? List.of() : sections(key);
+    }
+
+    /** A list of integers from {@code min} to {@code max}, which may be empty. */
+    List<Integer> integers(String key, int min, int max) {
+        JsonNode value = require(key);
+        if (!value.isArray()) {
+            throw new TrademarkRulesetException(where(key) + " must be a list of integers");
+        }
+        List<Integer> numbers = new ArrayList<>();
+        for (JsonNode number : value) {
+            if (!number.isIntegralNumber() || !number.canConvertToInt() || number.asInt() < min || number.asInt() > max) {
+                throw new TrademarkRulesetException(where(key) + " must hold integers from " + min + " to " + max + ", got " + number);
+            }
+            numbers.add(number.asInt());
+        }
+        return numbers;
+    }
+
     /** A non-empty mapping of keys to non-empty lists of integers from {@code min} to {@code max}, in file order. */
     Map<String, List<Integer>> integerLists(String key, int min, int max) {
         JsonNode value = require(key);

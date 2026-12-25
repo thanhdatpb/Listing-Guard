@@ -5,6 +5,8 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 /**
  * The versioned mark catalog the scanner reads (ADR-009). A catalog instance is one immutable version: it makes no
@@ -14,12 +16,23 @@ import java.util.Map;
  */
 public interface TrademarkCatalog {
 
+    /** A version counts, for each word, the marks of several words that hold it from this many on; a smaller count is not kept (ADR-134). */
+    int COUNTED_FROM_MARKS = 10;
+
     /** Identifies this catalog version; recorded in evidence and in the analysis fingerprint by the caller. */
     String version();
 
     /** False for a catalog version known to predate distinctiveness metadata. */
     default boolean mayHaveDistinctiveness() {
         return true;
+    }
+
+    /**
+     * The words that stand in at least {@code minMarks} different marks of several words of this version (ADR-134), {@code minMarks} at least
+     * {@link #COUNTED_FROM_MARKS}. Empty when the words of the version were not counted: a catalog that keeps no count answers so.
+     */
+    default Optional<Set<String>> commonMarkWords(int minMarks) {
+        return Optional.empty();
     }
 
     /**

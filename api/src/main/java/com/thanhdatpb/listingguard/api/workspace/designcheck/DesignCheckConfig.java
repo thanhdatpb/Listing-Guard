@@ -1,6 +1,7 @@
 package com.thanhdatpb.listingguard.api.workspace.designcheck;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.thanhdatpb.listingguard.api.trademark.TrademarkCheckService;
 import com.thanhdatpb.listingguard.api.workspace.ListingEditor;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.assets.AssetProperties;
@@ -29,7 +30,8 @@ public class DesignCheckConfig {
     @ConditionalOnBooleanProperty("listing-guard.workspace.design-check.enabled")
     DesignChecks designChecks(ObjectProvider<AssetStore> store, ObjectProvider<ListingAssets> assets, ObjectProvider<AssetProperties> properties,
                               ObjectProvider<ProjectAccess> projects, ObjectProvider<WorkspaceAccess> access, ObjectProvider<ListingAuditor> auditor,
-                              ObjectProvider<AuditContexts> contexts, JdbcTemplate jdbc, TransactionTemplate transactions, ObjectMapper mapper, Clock clock) {
+                              ObjectProvider<AuditContexts> contexts, TrademarkCheckService trademarks, JdbcTemplate jdbc, TransactionTemplate transactions,
+                              ObjectMapper mapper, Clock clock) {
         AssetStore configured = store.getIfAvailable();
         ListingAssets pictures = assets.getIfAvailable();
         ProjectAccess rules = projects.getIfAvailable();
@@ -40,7 +42,7 @@ public class DesignCheckConfig {
             throw new IllegalStateException("listing-guard.workspace.design-check.enabled needs the pictures of listings (listing-guard.workspace.assets.enabled "
                     + "and a folder), the projects (listing-guard.workspace.projects.enabled) and the background audit of the listing workspace.");
         }
-        return new DesignChecks(configured, rules, workspace, pictures, audit, context, jdbc, transactions, mapper, clock, new DesignSteps(jdbc, clock),
+        return new DesignChecks(configured, rules, workspace, pictures, audit, context, trademarks, jdbc, transactions, mapper, clock, new DesignSteps(jdbc, clock),
                 properties.getObject().concurrentUploads());
     }
 

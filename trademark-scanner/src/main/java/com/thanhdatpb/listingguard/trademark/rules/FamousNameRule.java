@@ -12,6 +12,7 @@ import com.thanhdatpb.listingguard.trademark.normalize.Token;
 import com.thanhdatpb.listingguard.trademark.scoring.FamousNames;
 import com.thanhdatpb.listingguard.trademark.scoring.MisspelledBrands;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -30,12 +31,23 @@ final class FamousNameRule implements TrademarkRule {
     private final FamousNames names;
     /** Null when the ruleset looks for no misspelled brand (ADR-131). */
     private final MisspelledBrands misspellings;
+    /** The words of the lists this rule reads and of the brands whose misspelling it finds. */
+    private final Set<String> listWords;
 
     FamousNameRule(TrademarkRuleset ruleset) {
         this.names = new FamousNames(ruleset.famousName(), ruleset.normalization());
         OrdinaryWords ordinary = ruleset.ordinaryWords();
+        TextNormalizer normalizer = new TextNormalizer(ruleset.normalization());
         this.misspellings = ordinary.misspelledBrands().isEmpty() ? null
-                : new MisspelledBrands(ordinary.misspelledBrands(), new TextNormalizer(ruleset.normalization()), ordinary::isOrdinary);
+                : new MisspelledBrands(ordinary.misspelledBrands(), normalizer, ordinary::isOrdinary);
+        Set<String> words = new HashSet<>(names.listWords());
+        ordinary.misspelledBrands().forEach(brand -> words.addAll(normalizer.tokenTexts(brand)));
+        this.listWords = Set.copyOf(words);
+    }
+
+    @Override
+    public Set<String> listWords() {
+        return listWords;
     }
 
     @Override
@@ -55,6 +67,9 @@ final class FamousNameRule implements TrademarkRule {
         List<Candidate> result = new ArrayList<>(soFar);
         List<List<String>> texts = fields.stream().map(field -> field.tokens().stream().map(Token::text).toList()).toList();
         for (FamousNames.Match match : names.find(texts, context::beside)) {
+            if (match.group() == FamousNames.Group.CHARACTER_ORDINARY_SENSE && !writtenAsName(context, settings, match)) {
+                continue;
+            }
             RiskLevel risk = settings.of(match.group()).risk();
             if (match.review() && risk == RiskLevel.HIGH) {
                 risk = RiskLevel.MEDIUM;
@@ -68,6 +83,15 @@ final class FamousNameRule implements TrademarkRule {
             }
         }
         return result;
+    }
+
+    /** A name that is mostly ordinary English (ADR-134) counts without a cue only where it is written as a name; every other name as before. */
+    private static boolean writtenAsName(ScanContext context, FamousNameSettings settings, FamousNames.Match match) {
+        NormalizedField field = context.fields().get(match.text());
+        int last = match.endExclusive() - 1;
+        FamousNameSettings.Guard guard = settings.guards().get(field.join(match.start(), last));
+        return guard == null || guard.writtenAsName(field.name(),
+                field.text().substring(field.tokens().get(match.start()).start(), field.tokens().get(last).end()), context.printed());
     }
 
     private Candidate candidate(ScanContext context, FamousNames.Group group, RiskLevel risk, int text, int from, int endExclusive, String name, String detail,

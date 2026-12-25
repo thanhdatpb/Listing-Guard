@@ -12,9 +12,12 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -61,6 +64,24 @@ public final class PostgresTrademarkCatalog implements TrademarkCatalog {
     @Override
     public String version() {
         return version;
+    }
+
+    /** The stored counts of this version (ADR-134); empty while it was not counted. */
+    @Override
+    public Optional<Set<String>> commonMarkWords(int minMarks) {
+        Set<String> words = new HashSet<>();
+        boolean[] counted = {false};
+        // one row without a word says that the version was counted and no word of it reaches the limit
+        jdbc.query("SELECT w.word FROM trademark_catalog_word_count c LEFT JOIN trademark_catalog_word w "
+                        + "ON w.catalog_version_id = c.catalog_version_id AND w.marks >= ? WHERE c.catalog_version_id = ?",
+                rs -> {
+                    counted[0] = true;
+                    String word = rs.getString(1);
+                    if (word != null) {
+                        words.add(word);
+                    }
+                }, minMarks, catalogVersionId);
+        return counted[0] ? Optional.of(words) : Optional.empty();
     }
 
     @Override

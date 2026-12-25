@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import com.thanhdatpb.listingguard.trademark.AlgorithmVersions;
 import com.thanhdatpb.listingguard.trademark.RiskLevel;
+import com.thanhdatpb.listingguard.trademark.catalog.TrademarkCatalog;
 import com.thanhdatpb.listingguard.trademark.normalize.NormalizationSettings;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import com.thanhdatpb.listingguard.trademark.scoring.FamousNames;
@@ -182,15 +183,18 @@ public final class TrademarkRulesetLoader {
             misspelled = OrdinaryWords.list(listName(misspellings, list), misspellings.text("sha256"));
             misspellings.finish();
         }
+        // ADR-134: optional. A word that many different marks of several words of the catalog hold is ordinary; the limit is at least what the catalog counts
+        int commonInCatalog = section.optionalInteger("common_in_catalog_min_marks", TrademarkCatalog.COUNTED_FROM_MARKS, 100_000, 0);
         Section notes = section.section("notes");
         Set<String> placeholders = Set.of("mark");
         OrdinaryWords.Notes texts = new OrdinaryWords.Notes(template(notes, "word", placeholders),
                 template(notes, "word_alone", placeholders), template(notes, "brand_word", placeholders),
-                template(notes, "phrase", placeholders), template(notes, "phrase_information", placeholders));
+                template(notes, "phrase", placeholders), template(notes, "phrase_information", placeholders),
+                commonInCatalog == 0 ? "" : template(notes, "common_in_catalog", Set.of("mark", "min")));
         notes.finish();
         section.finish();
         return new OrdinaryWords(words, grammar, brands, english, maxShort, minMeaning, highFrom, Set.copyOf(prominent), examples, texts, similarSearchMinLetters,
-                misspelled);
+                misspelled, commonInCatalog);
     }
 
     private static String listName(Section section, String name) {
@@ -278,8 +282,45 @@ public final class TrademarkRulesetLoader {
         if (instead != null) {
             Templates.validate(section.path() + ".instead", instead, Set.of("instead"));
         }
+        Map<String, FamousNameSettings.Guard> guards = parseGuardedCharacters(section, normalizer);
         section.finish();
-        return new FamousNameSettings(texts, cueWords, minLetters, ordinary, cueOnly, characters, phrases, allTexts, instead);
+        return new FamousNameSettings(texts, cueWords, minLetters, ordinary, cueOnly, characters, phrases, allTexts, instead, guards);
+    }
+
+    /** ADR-134: optional, so a ruleset published before it keeps its behaviour. Every name is one of the list of characters (checked when the lists are read). */
+    private static Map<String, FamousNameSettings.Guard> parseGuardedCharacters(Section section, TextNormalizer normalizer) {
+        Map<String, FamousNameSettings.Guard> guards = new LinkedHashMap<>();
+        for (Section entry : section.optionalSections("guarded_characters")) {
+            String name = entry.text("name");
+            String form = normalizer.normalizeMark(name);
+            Set<List<String>> cues = new LinkedHashSet<>();
+            for (String cue : entry.strings("cues", true)) {
+                List<String> tokens = normalizer.tokenTexts(cue);
+                if (tokens.isEmpty()) {
+                    throw new TrademarkRulesetException(entry.path() + ".cues entry '" + cue + "' has no letter or digit");
+                }
+                cues.add(tokens);
+            }
+            Set<String> spellings = new LinkedHashSet<>(entry.strings("exact_spellings", true));
+            for (String spelling : spellings) {
+                if (!normalizer.normalizeMark(spelling).equals(form)) {
+                    throw new TrademarkRulesetException(entry.path() + ".exact_spellings entry '" + spelling + "' is not a way to write '" + name + "'");
+                }
+            }
+            Set<String> fields = new LinkedHashSet<>(entry.strings("spelling_fields", true));
+            for (String field : fields) {
+                if (!TrademarkRuleset.SCANNABLE_FIELDS.contains(field)) {
+                    throw new TrademarkRulesetException(entry.path() + ".spelling_fields has unknown field '" + field + "'");
+                }
+            }
+            Set<String> notAfter = singleWords(entry, "not_after", normalizer);
+            Set<String> notBefore = singleWords(entry, "not_before", normalizer);
+            entry.finish();
+            if (form.isEmpty() || guards.put(form, new FamousNameSettings.Guard(cues, spellings, fields, notAfter, notBefore)) != null) {
+                throw new TrademarkRulesetException(section.path() + ".guarded_characters names '" + name + "' twice, or a name without a letter or digit");
+            }
+        }
+        return guards;
     }
 
     /** The one list of these versions among the names, which is taken out of them; null for none. Of two the second stays, and the caller refuses it. */
@@ -390,10 +431,63 @@ public final class TrademarkRulesetLoader {
         Section sources = section.section("class_sources");
         String fromType = sources.text("product_type");
         String fromDefault = sources.text("project_default");
+        ClassHints hints = parseClassHints(section, sources, normalizer);
         sources.finish();
         section.finish();
         return new NoiseReduction(listVersion, sha, protectedWords, exempt, byMarketplace, wordNote, classNote, productTypeWordNote,
-                fromType, fromDefault, Set.of());
+                fromType, fromDefault, hints, Set.of());
+    }
+
+    /**
+     * ADR-134: the category of a listing, the product noun of its title and the classes of printed text. All optional, so a ruleset published before them keeps
+     * its behaviour. Words are written as they are read; a plural counts as its singular.
+     */
+    private static ClassHints parseClassHints(Section section, Section sources, TextNormalizer normalizer) {
+        Map<String, Map<String, List<Integer>>> categories = new LinkedHashMap<>();
+        Section table = section.optionalSection("category_classes");
+        if (table != null) {
+            for (String marketplace : table.keys()) {
+                if (!marketplace.equals("amazon") && !marketplace.equals("etsy")) {
+                    throw new TrademarkRulesetException(table.path() + " has unknown marketplace '" + marketplace + "' (amazon or etsy)");
+                }
+                Map<String, List<Integer>> words = new LinkedHashMap<>();
+                table.integerLists(marketplace, 1, 45).forEach((written, classes) ->
+                        addForms(words, table.path() + "." + marketplace, written, classes.stream().distinct().sorted().toList(), normalizer));
+                categories.put(NoiseReduction.upper(marketplace), words);
+            }
+            table.finish();
+        }
+        Map<String, List<Integer>> nouns = new LinkedHashMap<>();
+        for (Section kind : section.optionalSections("title_nouns")) {
+            List<Integer> classes = kind.integers("classes", 1, 45).stream().distinct().sorted().toList();
+            for (String noun : kind.strings("nouns", true)) {
+                addForms(nouns, kind.path(), noun, classes, normalizer);
+            }
+            kind.finish();
+        }
+        boolean printed = section.optionalFlag("classes_on_printed_text", false);
+        String fromCategory = categories.isEmpty() ? "" : sources.text("category");
+        String fromTitle = nouns.isEmpty() ? "" : sources.text("title");
+        String fromChoice = printed ? sources.text("chosen") : "";
+        return new ClassHints(categories, nouns, printed, fromCategory, fromTitle, fromChoice, normalizer);
+    }
+
+    /** The match form of a word or phrase and its plurals, each with the classes; one form may not have two sets of classes. */
+    private static void addForms(Map<String, List<Integer>> words, String where, String written, List<Integer> classes, TextNormalizer normalizer) {
+        String form = normalizer.normalizeMark(written);
+        if (form.isEmpty()) {
+            throw new TrademarkRulesetException(where + " entry '" + written + "' has no letter or digit");
+        }
+        List<String> forms = new ArrayList<>(List.of(form, form + "s", form + "es"));
+        if (form.endsWith("y")) {
+            forms.add(form.substring(0, form.length() - 1) + "ies");
+        }
+        for (String each : forms) {
+            List<Integer> other = words.putIfAbsent(each, classes);
+            if (other != null && !other.equals(classes)) {
+                throw new TrademarkRulesetException(where + " gives '" + each + "' two sets of classes: " + other + " and " + classes);
+            }
+        }
     }
 
     private static TrademarkRuleset.CatalogCalibration.Cap parseCap(Section section, RiskLevel expected) {

@@ -12,12 +12,14 @@ import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
 
@@ -136,6 +138,22 @@ public final class FamousEntitySnapshot implements FamousEntityLookup {
 
     public String version() {
         return version;
+    }
+
+    /** The labels of one word, or of one word after an article such as "the" (ADR-134). Aliases do not count: a rule that reads labels matches none. */
+    public Set<String> singleWordLabels(Set<String> articles) {
+        Set<String> words = new HashSet<>();
+        byNormalizedForm.forEach((form, entities) -> {
+            if (entities.stream().anyMatch(entity -> entity.normalizedLabel().equals(form))) {
+                String[] tokens = form.split(" ");
+                if (tokens.length == 1) {
+                    words.add(tokens[0]);
+                } else if (tokens.length == 2 && articles.contains(tokens[0])) {
+                    words.add(tokens[1]);
+                }
+            }
+        });
+        return words;
     }
 
     public String sha256() {

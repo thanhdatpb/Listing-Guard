@@ -42,7 +42,8 @@ import java.util.stream.Collectors;
  * <p>A ruleset with the section {@code ordinary_words} (ADR-130) decides a hit made only of ordinary words, and a one-word
  * hit of a word that is also a brand, by itself: the reasons of common words above do not apply to such a hit. A mark on
  * the watchlist and a mark that is the whole brand or shop name keep the rules above. {@code outside_product_classes} is
- * still stated when such a hit ends as information.
+ * still stated when such a hit ends as information. With ADR-134 a word that many marks of several words of the catalog
+ * hold is an ordinary word too (never a brand, list or watched word).
  */
 final class RiskAdjustments {
 
@@ -169,18 +170,21 @@ final class RiskAdjustments {
             if (!fuzzy && ordinary.isBrandWord(words[0])) {
                 return new Verdict(RiskLevel.MEDIUM, AdjustmentReason.BRAND_WORD, notes.brandWord());
             }
-            if (!ordinary.isOrdinary(words[0])) {
+            if (!context.ordinary(words[0])) {
                 return null;
             }
-            return !fuzzy && wholeText && context.printed()
-                    ? new Verdict(RiskLevel.MEDIUM, AdjustmentReason.ORDINARY_WORD, notes.wordAlone())
-                    : new Verdict(RiskLevel.LOW, AdjustmentReason.ORDINARY_WORD, notes.word());
+            if (!fuzzy && wholeText && context.printed()) {
+                return new Verdict(RiskLevel.MEDIUM, AdjustmentReason.ORDINARY_WORD, notes.wordAlone());
+            }
+            String note = ordinary.isOrdinary(words[0]) ? notes.word()
+                    : notes.commonInCatalog().replace("{min}", String.valueOf(ordinary.commonInCatalogMinMarks()));
+            return new Verdict(RiskLevel.LOW, AdjustmentReason.ORDINARY_WORD, note);
         }
-        if (!Arrays.stream(words).allMatch(ordinary::isOrdinary)) {
+        if (!Arrays.stream(words).allMatch(context::ordinary)) {
             return null;
         }
         boolean readsAsBrand = !fuzzy && (context.printed() || ordinary.prominent(gram.field().name()))
-                && Arrays.stream(words).filter(ordinary::carriesMeaning).count() >= ordinary.minMeaningWords()
+                && Arrays.stream(words).filter(context::carriesMeaning).count() >= ordinary.minMeaningWords()
                 && sharesClass(context.productClasses(), mark);
         if (!readsAsBrand) {
             return new Verdict(RiskLevel.LOW, AdjustmentReason.ORDINARY_PHRASE, notes.phraseInformation());
@@ -197,12 +201,26 @@ final class RiskAdjustments {
     /** @param listing null when the classes are those of a request's product type */
     private static String listingNote(NoiseReduction noise, String template, CatalogMark mark, ListingClasses listing,
                                       Set<Integer> classes, RiskLevel from, RiskLevel to) {
-        boolean byDefault = listing != null && listing.source() == ListingClasses.Source.PROJECT_DEFAULT;
         return Templates.fill(template, Map.of("mark", mark.display(),
                 "mark_classes", numbers(mark.niceClasses()),
                 "product_classes", numbers(classes.stream().sorted().toList()),
-                "class_source", byDefault ? noise.fromProjectDefault() : noise.fromProductType(),
+                "class_source", classSource(noise, listing),
                 "from", from.name(), "to", to.name()));
+    }
+
+    private static String classSource(NoiseReduction noise, ListingClasses listing) {
+        if (listing == null) {
+            return noise.fromProductType();
+        }
+        String said = switch (listing.source()) {
+            case PRODUCT_TYPE -> noise.fromProductType();
+            case PROJECT_DEFAULT -> noise.fromProjectDefault();
+            case CATEGORY -> noise.hints().fromCategory();
+            case TITLE_NOUN -> noise.hints().fromTitle();
+            case CHOSEN -> noise.hints().fromChoice();
+        };
+        // a ruleset without the sentence of a source has nothing that gives classes from it
+        return said.isEmpty() ? noise.fromProductType() : said;
     }
 
     /** An exact or phrase match in a field the ruleset lists: the word stands as the product's own brand. */

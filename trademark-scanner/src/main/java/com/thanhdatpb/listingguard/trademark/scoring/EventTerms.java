@@ -9,9 +9,11 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Protected event terms from {@code event-terms.v1.json}.
@@ -83,6 +85,16 @@ public final class EventTerms {
         } catch (IOException | RuntimeException e) {
             throw new IllegalArgumentException("Invalid event-term resource", e);
         }
+    }
+
+    /** Every word of every term and of its owner, in match form (ADR-134). */
+    Set<String> words() {
+        Set<String> words = new HashSet<>();
+        terms.forEach(term -> {
+            words.addAll(term.tokens());
+            words.addAll(normalizer.tokenTexts(term.owner()));
+        });
+        return words;
     }
 
     /** All non-overlapping event matches in one field. Longer terms win over their sub-phrases. */

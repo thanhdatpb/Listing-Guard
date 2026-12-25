@@ -174,6 +174,8 @@ public class CatalogActivations {
             throw new IllegalArgumentException("Cannot activate " + problem + ".");
         }
         String bounded = note == null || note.isBlank() ? null : printable(note);
+        // counted before the version is named as the served one, so that a runtime that takes it up finds the counts (ADR-134)
+        CatalogWordCounts.count(jdbc, target.id());
         Map<String, Object> row = jdbc.queryForMap("""
                 INSERT INTO trademark_catalog_activation (catalog_version_id, catalog_version, reason, sync_run_id, note)
                 VALUES (?, ?, ?, ?, ?) RETURNING id, activated_at""", target.id(), target.version(), reason.name(),
