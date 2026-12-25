@@ -51,10 +51,22 @@ public final class FamousNames {
         CHARACTER, CHARACTER_ORDINARY_SENSE, TEAM, TEAM_NICKNAME, EVENT, ENTITY, PERSON,
         SLOGAN, PRODUCT, FAN_NAME, CATCHPHRASE, PHRASE_ORDINARY_SENSE,
         /** A word written almost like a famous brand (ADR-131, {@link MisspelledBrands}). */
-        BRAND_MISSPELLED;
+        BRAND_MISSPELLED,
+        /** A college, its sports programme, nickname or cheer, and one that is only to look at (ADR-135). */
+        COLLEGE, COLLEGE_REVIEW,
+        /** A US armed force and the phrases of its families (ADR-135). */
+        SERVICE,
+        /** A Scout organisation, the Red Cross or a Greek letter society, and one that is only to look at (ADR-135). */
+        ORGANISATION, ORGANISATION_REVIEW,
+        /** The full name of a well-known person, and a single name beside a word of their work (ADR-135). */
+        FULL_NAME, SINGLE_NAME;
 
         /** The groups of the list of phrases (ADR-122): a ruleset has them together with that list, or not at all. */
         public static final Set<Group> OF_PHRASES = Collections.unmodifiableSet(EnumSet.range(SLOGAN, PHRASE_ORDINARY_SENSE));
+        /** The groups of the list of college sports, of organisations and of people (ADR-135), each with its list. */
+        public static final Set<Group> OF_COLLEGES = Collections.unmodifiableSet(EnumSet.of(COLLEGE, COLLEGE_REVIEW));
+        public static final Set<Group> OF_ORGANISATIONS = Collections.unmodifiableSet(EnumSet.of(SERVICE, ORGANISATION, ORGANISATION_REVIEW));
+        public static final Set<Group> OF_PEOPLE = Collections.unmodifiableSet(EnumSet.of(FULL_NAME, SINGLE_NAME));
     }
 
     /**
@@ -79,12 +91,14 @@ public final class FamousNames {
     private static final int MAX_LABEL_WORDS = 8;
     /** The snapshot is large and never changes, and a process builds several scanners: one a normalization. */
     private static final Map<NormalizationSettings, FamousEntitySnapshot> SNAPSHOTS = new ConcurrentHashMap<>();
+    /** The lists of ADR-135 by their file and the normalization, for the same reason. */
+    private static final Map<Map.Entry<String, NormalizationSettings>, NamedEntries> ENTRIES = new ConcurrentHashMap<>();
 
     private record Name(String name, String franchise, boolean needsCue, boolean ordinarySense, Set<List<String>> cues) {
     }
 
-    /** One way to write an entry of the list of phrases. */
-    private record Phrase(String text, String owner, Group group, boolean needsCue, List<String> tokens, Set<List<String>> cues, String instead) {
+    /** One way to write an entry of the list of phrases; {@code cueOnly}: without one of its cues nothing is reported (ADR-135). */
+    private record Phrase(String text, String owner, Group group, boolean needsCue, List<String> tokens, Set<List<String>> cues, String instead, boolean cueOnly) {
     }
 
     private final SportsTeams teams;
@@ -100,6 +114,8 @@ public final class FamousNames {
     private final Set<List<String>> everyCue = new LinkedHashSet<>();
     /** The words of the names of the list of characters, of their franchises and of their owners. */
     private final Set<String> characterWords = new HashSet<>();
+    /** The lists of college sports, organisations and people the ruleset names (ADR-135); empty when it names none. */
+    private final List<NamedEntries> named = new ArrayList<>();
 
     public FamousNames(FamousNameSettings settings, NormalizationSettings normalization) {
         TextNormalizer normalizer = new TextNormalizer(normalization);
@@ -111,8 +127,12 @@ public final class FamousNames {
         if (settings.hasPhrases()) {
             readPhrases(normalizer);
         }
+        for (String list : settings.namedLists()) {
+            named.add(ENTRIES.computeIfAbsent(Map.entry(list, normalization), key -> NamedEntries.load(list, normalizer)));
+        }
         characters.values().stream().filter(name -> name.needsCue() || name.ordinarySense()).forEach(name -> everyCue.addAll(name.cues()));
         phrases.values().stream().flatMap(List::stream).filter(Phrase::needsCue).forEach(phrase -> everyCue.addAll(phrase.cues()));
+        named.forEach(list -> everyCue.addAll(list.everyCue()));
         settings.guards().keySet().stream().filter(form -> !characters.containsKey(form)).findFirst().ifPresent(form -> {
             throw new TrademarkRulesetException("famous_name.guarded_characters names '" + form + "', which is not in " + settings.characters());
         });
@@ -133,6 +153,7 @@ public final class FamousNames {
             }
         });
         words.addAll(entities.singleWordLabels(ARTICLES));
+        named.forEach(list -> words.addAll(list.ownWords()));
         return Set.copyOf(words);
     }
 
@@ -208,7 +229,8 @@ public final class FamousNames {
             item.path("cues").forEach(cue -> cues.addAll(spellings(cue.asText(), normalizer)));
             for (List<String> tokens : spellings(text, normalizer)) {
                 phrases.computeIfAbsent(tokens.get(0), word -> new ArrayList<>())
-                        .add(new Phrase(text, owner, group, item.path("needs_cue").asBoolean(), tokens, Set.copyOf(cues), item.path("instead").asText("")));
+                        .add(new Phrase(text, owner, group, item.path("needs_cue").asBoolean(), tokens, Set.copyOf(cues), item.path("instead").asText(""),
+                                item.path("cue_only").asBoolean()));
             }
         }
     }
@@ -253,9 +275,16 @@ public final class FamousNames {
             }
             List<List<String>> others = new ArrayList<>(texts);
             others.remove(text);
+            List<NamedEntries.Found> entries = new ArrayList<>();
             for (int start = 0; start < tokens.size(); start++) {
                 character(texts, settings.allTexts() ? beside : List::of, text, start, found);
                 phrase(texts, beside, text, start, found);
+                for (NamedEntries list : named) {
+                    list.find(texts, beside, text, start, entries);
+                }
+            }
+            for (NamedEntries.Found entry : entries) {
+                found.add(new Match(entry.group(), text, entry.start(), entry.endExclusive(), entry.name(), entry.detail(), false));
             }
             List<SportsTeams.TeamMatch> named = settings.allTexts()
                     ? teams.findNamed(tokens, () -> Stream.concat(others.stream(), beside.get().stream()).toList()) : teams.find(tokens, others);
@@ -315,9 +344,12 @@ public final class FamousNames {
         for (Phrase phrase : phrases.getOrDefault(tokens.get(start), List.of())) {
             int end = start + phrase.tokens().size();
             if (end <= tokens.size() && tokens.subList(start, end).equals(phrase.tokens())) {
-                boolean named = !phrase.needsCue() || anyStands(phrase.cues(), texts, text, start, end, true)
+                boolean cued = !phrase.needsCue() || anyStands(phrase.cues(), texts, text, start, end, true)
                         || anyStands(phrase.cues(), beside.get(), -1, -1, -1, true);
-                found.add(new Match(named ? phrase.group() : Group.PHRASE_ORDINARY_SENSE, text, start, end, phrase.text(), phrase.owner(), false, phrase.instead()));
+                if (cued || !phrase.cueOnly()) {
+                    found.add(new Match(cued ? phrase.group() : Group.PHRASE_ORDINARY_SENSE, text, start, end, phrase.text(), phrase.owner(), false,
+                            phrase.instead()));
+                }
             }
         }
     }

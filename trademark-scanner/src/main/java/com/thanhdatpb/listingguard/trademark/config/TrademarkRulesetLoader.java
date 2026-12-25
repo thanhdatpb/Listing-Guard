@@ -248,9 +248,14 @@ public final class TrademarkRulesetLoader {
         Set<String> named = new HashSet<>(lists.keySet());
         String characters = versionOf(FamousNameSettings.CHARACTERS, named);
         String phrases = versionOf(FamousNameSettings.PHRASES, named);
+        // ADR-135: optional, each named with its groups
+        String colleges = versionOf(FamousNameSettings.COLLEGES, named);
+        String organisations = versionOf(FamousNameSettings.ORGANISATIONS, named);
+        String people = versionOf(FamousNameSettings.PEOPLE, named);
         if (characters == null || !named.equals(Set.copyOf(FamousNameSettings.LISTS))) {
             throw new TrademarkRulesetException(section.path() + ".lists must name " + FamousNameSettings.LISTS + " and one list " + FamousNameSettings.CHARACTERS
-                    + ", and may name one list " + FamousNameSettings.PHRASES);
+                    + ", and may name one list each of " + FamousNameSettings.PHRASES + ", " + FamousNameSettings.COLLEGES + ", "
+                    + FamousNameSettings.ORGANISATIONS + " and " + FamousNameSettings.PEOPLE);
         }
         lists.forEach((list, sha) -> {
             String held = FamousNames.sha256(list);
@@ -261,7 +266,10 @@ public final class TrademarkRulesetLoader {
         Section groups = section.section("groups");
         Map<FamousNames.Group, FamousNameSettings.Text> texts = new EnumMap<>(FamousNames.Group.class);
         for (FamousNames.Group group : FamousNames.Group.values()) {
-            if (phrases == null && FamousNames.Group.OF_PHRASES.contains(group) || !misspellings && group == FamousNames.Group.BRAND_MISSPELLED) {
+            if (phrases == null && FamousNames.Group.OF_PHRASES.contains(group) || !misspellings && group == FamousNames.Group.BRAND_MISSPELLED
+                    || colleges == null && FamousNames.Group.OF_COLLEGES.contains(group)
+                    || organisations == null && FamousNames.Group.OF_ORGANISATIONS.contains(group)
+                    || people == null && FamousNames.Group.OF_PEOPLE.contains(group)) {
                 continue;
             }
             Section entry = groups.section(group.name().toLowerCase(Locale.ROOT));
@@ -283,8 +291,18 @@ public final class TrademarkRulesetLoader {
             Templates.validate(section.path() + ".instead", instead, Set.of("instead"));
         }
         Map<String, FamousNameSettings.Guard> guards = parseGuardedCharacters(section, normalizer);
+        Set<String> fullNameFields = Set.of();
+        if (people != null) {
+            fullNameFields = new LinkedHashSet<>(section.strings("full_name_fields", true));
+            for (String field : fullNameFields) {
+                if (!TrademarkRuleset.SCANNABLE_FIELDS.contains(field)) {
+                    throw new TrademarkRulesetException(section.path() + ".full_name_fields has unknown field '" + field + "'");
+                }
+            }
+        }
         section.finish();
-        return new FamousNameSettings(texts, cueWords, minLetters, ordinary, cueOnly, characters, phrases, allTexts, instead, guards);
+        List<String> namedLists = java.util.stream.Stream.of(colleges, organisations, people).filter(java.util.Objects::nonNull).toList();
+        return new FamousNameSettings(texts, cueWords, minLetters, ordinary, cueOnly, characters, phrases, allTexts, instead, guards, namedLists, fullNameFields);
     }
 
     /** ADR-134: optional, so a ruleset published before it keeps its behaviour. Every name is one of the list of characters (checked when the lists are read). */

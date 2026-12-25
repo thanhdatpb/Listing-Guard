@@ -23,9 +23,11 @@ import java.util.regex.Pattern;
  * @param allTexts      the words that say whose name a character's or a team's is count anywhere in the listing or design, not only in the texts scanned together
  * @param instead       the sentence behind the suggestion of an entry that says what to write instead, null when the ruleset has none
  * @param guards        names of the list of characters that are mostly ordinary English, by their match form (ADR-134); empty when the ruleset has none
+ * @param namedLists    the lists of college sports, organisations and people the ruleset names (ADR-135); empty when it names none
+ * @param fullNameFields the fields of a listing where the full name of a person is {@code FULL_NAME} and not {@code PERSON}; printed text always is
  */
 public record FamousNameSettings(Map<FamousNames.Group, Text> groups, int ownerCueWords, int minLetters, Set<String> ordinary, Set<String> cueOnly, String characters,
-                                 String phrases, boolean allTexts, String instead, Map<String, Guard> guards) {
+                                 String phrases, boolean allTexts, String instead, Map<String, Guard> guards, List<String> namedLists, Set<String> fullNameFields) {
 
     /**
      * A name of the list of characters that is mostly ordinary English (ADR-134). It is the character only with a cue of the list or of these; without one it is
@@ -75,12 +77,18 @@ public record FamousNameSettings(Map<FamousNames.Group, Text> groups, int ownerC
     static final Pattern CHARACTERS = Pattern.compile("characters\\.v[0-9]+\\.json");
     /** The versions of the list a ruleset may name, together with the groups {@link FamousNames.Group#OF_PHRASES}. */
     static final Pattern PHRASES = Pattern.compile("slogans-and-nicknames\\.v[0-9]+\\.json");
+    /** The versions of the lists of ADR-135, each named together with its groups. */
+    static final Pattern COLLEGES = Pattern.compile("college-teams\\.v[0-9]+\\.json");
+    static final Pattern ORGANISATIONS = Pattern.compile("organisations\\.v[0-9]+\\.json");
+    static final Pattern PEOPLE = Pattern.compile("famous-people\\.v[0-9]+\\.jsonl\\.gz");
 
     public FamousNameSettings {
         groups = Map.copyOf(new EnumMap<>(groups));
         ordinary = Set.copyOf(ordinary);
         cueOnly = Set.copyOf(cueOnly);
         guards = Map.copyOf(guards);
+        namedLists = List.copyOf(namedLists);
+        fullNameFields = Set.copyOf(fullNameFields);
     }
 
     public Text of(FamousNames.Group group) {

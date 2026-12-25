@@ -12,8 +12,9 @@
 # trademark-risk-2026-12j is trademark-risk-2026-12i plus (ADR-134): the classes of an Etsy listing from its category, more product types of
 # the Amazon table, the product noun of a title when nothing else names the product, those classes for the printed text too
 # (`noise_reduction`); words that many marks of several words of the catalog hold are ordinary (`ordinary_words.common_in_catalog_min_marks`);
-# and "one piece" is the character only with a cue or written as a name (`rules.famous_name.guarded_characters`). Every other key is copied
-# unchanged.
+# and "one piece" is the character only with a cue or written as a name (`rules.famous_name.guarded_characters`); and (ADR-135) the lists of
+# college sports, of US services and organisations and of well-known people, with their groups and `full_name_fields`, and version 3 of the
+# list of slogans, in the rule `famous_name`. Every other key is copied unchanged.
 #
 # trademark-risk-2026-12i is trademark-risk-2026-12h plus the section `ordinary_words` (ADR-130): the levels of a catalog hit made
 # only of ordinary words, read only while the noise reduction serves this ruleset; and (ADR-131) the runs of words that go to the
@@ -671,17 +672,22 @@ rules:
   famous_name:
     source:
       status: unverified
-      note: Lists compiled for the evaluation (ADR-093, ADR-095), the Wikidata CC0 snapshot of 2026-12-17 and a list written by hand (ADR-122). Not checked against any register.
+      note: Lists compiled for the evaluation (ADR-093, ADR-095), the Wikidata CC0 snapshot of 2026-12-17, lists written by hand (ADR-122, ADR-135) and Wikidata CC0 names of 2026-12-25 (ADR-135). Not checked against any register.
     # The lists in the jar and their SHA-256 (JSON with LF line ends). Another list is another ruleset version.
     lists:
       characters.v2.json: 268923a6c00cdd43545667da0e23e6c665575068354be670c7bfa2ad1b75b10b
       us-sports-teams.v1.json: a383e62ab71f0128a9b7c5a77db248a463b522f9eb149ca79efc6038ab0edc76
       event-terms.v1.json: 98510b6f852d22aa5c57b9fe93d681d21ba1b288287989f52fa95d5ef97aba2a
       famous-entities.v2.jsonl.gz: d16b8dd4043b57e928a972248a8ca8c3b1a8074f8e4232a6737dd5516a262b98
-      slogans-and-nicknames.v2.json: 5a58bceeb0e43c3f1605a5576592217371fb582fd180ff1c18af62fdc138f4dc
+      slogans-and-nicknames.v3.json: d8e87a27949779ed83dcdfcb43fe25f968fc0be00d096a7d0bd938868ca26a4e
+      college-teams.v1.json: 251e24e8d78898da83f43438a02f50f20e5cfadd8caf0ec0df6507127e41e4fb
+      organisations.v1.json: 69b3d0c7f6489e2518ef651bfa7ad6de940fc3b31cf1741cc3a73bd264dedd55
+      famous-people.v1.jsonl.gz: fd8983e83fe3114b029b64b882f48a034e0fed2c57913e9793421e155208c9e6
     # Of a character and a team too, the franchise, the owner, the league, the sport or the full name of the team counts wherever it stands in
     # the listing or design: in another field, in the typed text, on another picture. Without this key only the texts scanned together count.
     cues_from_all_texts: true
+    # ADR-135: the full name of a person of famous-people is `full_name` in these fields and in printed text, and `person` elsewhere.
+    full_name_fields: [title, tags]
     # Put behind the suggestion of an entry that says how to write the kind of product without the name.
     instead: "Nếu chỉ muốn nói loại sản phẩm, hãy viết '{instead}'."
     groups:
@@ -753,6 +759,40 @@ rules:
         risk: HIGH
         message: "'{token}' ở {field} viết gần giống tên thương hiệu '{name}'. Cách viết gần giống một thương hiệu nổi tiếng thường được hiểu là cố ý nhắc tới thương hiệu đó. Đây không phải kết quả tra cứu đăng ký nhãn hiệu."
         suggestion: "Xem lại '{token}' ở {field}: nếu nó muốn nói tới '{name}' thì bỏ đi. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+      # ADR-135: a college of the list college-teams, its sports programme, a nickname or a cheer with the school beside it.
+      college:
+        risk: HIGH
+        message: "'{token}' ở {field} trùng với tên, biệt danh hoặc câu cổ vũ của trường đại học Mỹ '{name}' ({detail}) trong danh sách tên nổi tiếng của hệ thống. Trường đại học thường cấp phép việc dùng tên của họ trên hàng hóa. Đây không phải kết quả tra cứu đăng ký nhãn hiệu."
+        suggestion: "Xem lại việc dùng tên của '{name}' ở {field}. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+      # A nickname, a short name or a school beside a weaker word, such as the sport.
+      college_review:
+        risk: MEDIUM
+        message: "'{token}' ở {field} có thể nói tới trường đại học Mỹ '{name}' ({detail}) trong danh sách tên nổi tiếng của hệ thống, nhưng chưa có từ nào cho thấy chắc chắn. Đây không phải kết quả tra cứu đăng ký nhãn hiệu."
+        suggestion: "Xem '{token}' ở {field} có nói tới '{name}' không. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+      # ADR-135: a US armed force, or a phrase of its families.
+      service:
+        risk: MEDIUM
+        message: "'{token}' ở {field} là tên hoặc cách gọi thuộc lực lượng vũ trang Mỹ. Các quân chủng cấp phép việc dùng tên và biểu tượng của họ trên hàng hóa. Đây không phải kết quả tra cứu đăng ký nhãn hiệu."
+        suggestion: "Xem shop có giấy phép của quân chủng để dùng '{token}' ở {field} không. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+      # ADR-135: a Scout organisation, the Red Cross or a Greek letter society.
+      organisation:
+        risk: HIGH
+        message: "'{token}' ở {field} là tên hoặc cách gọi của tổ chức '{name}' ({detail}) trong danh sách tên nổi tiếng của hệ thống. Nhiều tổ chức cấp phép việc dùng tên của họ trên hàng hóa. Đây không phải kết quả tra cứu đăng ký nhãn hiệu."
+        suggestion: "Xem lại việc dùng tên của '{name}' ở {field}. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+      organisation_review:
+        risk: MEDIUM
+        message: "'{token}' ở {field} hay được dùng khi nói về tổ chức '{name}' ({detail}), nhưng chưa có từ nào cho thấy chắc chắn. Đây không phải kết quả tra cứu đăng ký nhãn hiệu."
+        suggestion: "Xem '{token}' ở {field} có nói tới '{name}' không. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+      # ADR-135: the full name of a well-known person in a title, a tag or a printed text.
+      full_name:
+        risk: HIGH
+        message: "'{token}' ở {field} là tên đầy đủ của một người thật nổi tiếng, '{name}' (nguồn Wikidata). Người nổi tiếng thường giữ quyền với tên và hình của họ trên hàng hóa. Đây không phải kết quả tra cứu đăng ký nhãn hiệu."
+        suggestion: "Xem shop có căn cứ để dùng tên '{name}' ở {field} không. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+      # ADR-135: a single name beside a word of the person's work.
+      single_name:
+        risk: MEDIUM
+        message: "'{token}' ở {field} là tên gọi một từ của người nổi tiếng '{name}' (nguồn Wikidata), và listing có từ nói về công việc của người này. Đây là tên người, không phải tên nhãn hiệu."
+        suggestion: "Xem '{token}' ở {field} có nói tới '{name}' không. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
     # How many words away from a name that needs a cue a word such as "official" or "licensed" counts as one. It does not count
     # for the list of phrases: there the owner, the sport or another cue of the entry must be named.
     owner_cue_words: 4
