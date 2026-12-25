@@ -26,6 +26,13 @@ For each API change, run `./mvnw -B -pl contract-tools verify` and record additi
 - The similar search is asked only about words that are not ordinary and not the listing's own brand, and remembers its answers.
 - No migration, no change to `/api/v1`. [ADR-131](../adr/ADR-131-faster-similar-search-and-misspelled-brands.md)
 
+## The classes of a listing, and words the catalog shows to be ordinary (ADR-134)
+
+- New ruleset `trademark-risk-2026-12j`, **in the build but not served**: the gate on the labelled sets is not met, so `trademark-risk-2026-12i` stays served. `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12j.yaml` turns 12j on; removing the variable goes back.
+- With 12j: an Etsy listing gets Nice classes from its category (else from the one product noun of its title), printed text takes the listing's classes, the design check asks for the products (optional), a word of 40 or more multi-word marks of the catalog is ordinary, and "One Piece" needs a cue. The panel of a listing's findings says which classes were used (with 12i too, from the template or the project).
+- Migration V118: the words of each catalog version are counted at its import and activation (`admin catalog word-counts` for older ones; `trademark-setup.sh words` and `noise on` run it and restart the API), and `workspace_design_check.products`. The read-only role of `measure-trademark.sh` on a server needs `SELECT` on `trademark_catalog_word_count` and `trademark_catalog_word`.
+- No change to `/api/v1`. [ADR-134](../adr/ADR-134-the-classes-of-a-product-and-words-the-catalog-shows.md)
+
 ## Reading the text of designs on an 8 GB server (ADR-133)
 
 - `scripts/vps/trademark-setup.sh pictures text` runs the AI sidecar for reading text only, from 8 GB of RAM; `pictures on` still needs 12 GB. New setting of the sidecar: `AI_SIDECAR_ENGINES` (default all).

@@ -95,11 +95,29 @@ Từ thường là: từ tiếng Anh (SCOWL), từ viết hoa thường gặp (t
 - **Quay về 12h:** `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12h.yaml` rồi khởi động lại api. Mỗi lần đổi, kho được rà lại một lượt.
 - Sau khi bật hay đổi bản, xem khối **Chất lượng kiểm** ở "Quản trị → Tổng quan" hoặc `trademark-setup.sh check`: tỉ lệ từng mức và nguyên nhân giữ lại nhiều listing nhất ([ADR-132](adr/ADR-132-the-server-shows-how-well-the-check-does.md)).
 
+## Loại hàng của listing và từ mà catalog cho là từ thường (ADR-134, pack 12j, chưa phục vụ)
+
+Bản `trademark-risk-2026-12j` có sẵn trong mã nhưng **chưa được phục vụ** vì không qua ngưỡng đo ([ADR-134](adr/ADR-134-the-classes-of-a-product-and-words-the-catalog-shows.md)). Bật thử: đặt
+`LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12j.yaml` rồi khởi động lại api; **quay về:** bỏ biến đó (mặc định là 12i). Mỗi lần đổi, kho được rà lại một lượt.
+
+Khi phục vụ 12j:
+
+- **Nice Class của listing** lấy theo thứ tự: product type của template (thêm nhiều loại hàng POD của Amazon); với Etsy, category của listing; nhóm mặc định của project; tên sản phẩm trong title khi title chỉ nêu **một** loại hàng.
+  Bảng category Etsy và danh sách tên sản phẩm soạn từ trí nhớ, chưa đối chiếu (`unverified`). Panel của listing ghi "Nhóm Nice của listing này: …, theo …".
+- **Chữ in trên thiết kế** của listing được kiểm với đúng các nhóm đó. Trang kiểm thiết kế có ô chọn **Sản phẩm** (chọn được nhiều), giữ cùng thiết kế khi giao cho người bán. Không chọn thì như trước.
+- **Từ đứng trong từ 40 nhãn nhiều từ khác nhau trở lên** của catalog đang phục vụ (pickleball, nana, irish, camo...) được coi là từ thường, trừ brand và tên shop của listing, watchlist, `protected_words`, `famous-marks` và các danh sách tên nổi tiếng.
+  Số đếm được tính một lần cho mỗi bản catalog, lúc nhập hoặc kích hoạt; bản nhập trước đó: `docker compose run --rm admin catalog word-counts` rồi khởi động lại api (trên VPS `scripts/vps/trademark-setup.sh words` làm cả hai). Chưa đếm thì api ghi cảnh báo và kiểm như trước.
+- **"One Piece"** chỉ là nhân vật khi có ngữ cảnh (anime, manga, Luffy, Straw Hat, pirate). Không có thì "Nên xem" khi viết đúng "One Piece" hay "ONE PIECE" ở title, tags hoặc chữ in; "arrives in one piece" và "one piece swimsuit" không báo gì.
+
 ## Nice Class của listing
+
+Với 12i (đang phục vụ):
 
 1. Product type của template có trong bảng `noise_reduction.template_product_types` của ruleset (hiện chỉ có Amazon, 20 giá trị, **chưa kiểm** với template thật).
 2. Không thì **Nhóm Nice mặc định** của project (`/console/projects/{id}/nice-classes`; OWNER và LEAD sửa; mỗi lần đổi ghi một dòng log; đổi thì các tài khoản của project được rà lại một lượt).
 3. Không có cả hai: không xác định.
+
+12j thêm category của Etsy (sau bước 1) và tên sản phẩm trong title (sau bước 2), xem mục trên.
 
 ## Danh sách từ
 
