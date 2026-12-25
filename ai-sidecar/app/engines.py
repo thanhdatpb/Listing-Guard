@@ -5,9 +5,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from . import models, objects
+from . import models, objects, reading
 
-DETECTION_MAX_SIDE = 2048
+# lines are looked for on copies no longer than these on their longer side, and read from the picture as sent: 640 px read the most words of the
+# sizes measured, and 960 px adds the tiny lines that 640 px misses on a large picture; where both find a line, the 640 px reading stands (ADR-136)
+DETECTION_SIDES = (640, 960)
 
 
 @dataclass(frozen=True)
@@ -104,10 +106,9 @@ class PaddleOcrEngine:
             use_doc_orientation_classify=False,
             use_doc_unwarping=False,
             use_textline_orientation=False,
-            # lines are looked for on a copy no longer than this on its longer side and read from the picture as sent;
-            # without it a 25 megapixel design used all of a 3 GB memory cap
+            # without a limit a 25 megapixel design used all of a 3 GB memory cap
             text_det_limit_type="max",
-            text_det_limit_side_len=DETECTION_MAX_SIDE,
+            text_det_limit_side_len=DETECTION_SIDES[0],
             device="cpu",
             cpu_threads=self._threads,
         )
@@ -117,8 +118,16 @@ class PaddleOcrEngine:
 
         # PaddleOCR takes OpenCV's channel order.
         pixels = numpy.asarray(image)[:, :, ::-1].copy()
+        readings = []
+        for side in DETECTION_SIDES:
+            readings.append(self._read_at(pixels, side))
+            if max(image.size) <= side:  # a larger copy would be the same picture
+                break
+        return reading.merged(readings)
+
+    def _read_at(self, pixels, side: int) -> list[OcrLine]:
         lines: list[OcrLine] = []
-        for page in self._ocr.predict(pixels):
+        for page in self._ocr.predict(pixels, text_det_limit_side_len=side, text_det_limit_type="max"):
             for text, score, box in zip(page["rec_texts"], page["rec_scores"], page["rec_boxes"]):
                 if not text.strip():
                     continue

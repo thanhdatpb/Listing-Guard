@@ -118,7 +118,8 @@ class DesignCheckTextOnlyIntegrationTest extends VariationsBase {
         assertThat(read.path("pending").asBoolean()).as("nothing to wait for").isFalse();
         assertThat(read.path("objects").isNull()).isTrue();
         assertThat(texts(read.path("notes"))).containsExactly(
-                "The machine read the text only. Look at the picture, type any word it missed or read wrong, and confirm.", OBJECTS_NOT_CHECKED);
+                "The machine read the text only, and it often misses curved, worn or outlined letters. Look at the picture, type any word it missed or read wrong, and confirm.",
+                OBJECTS_NOT_CHECKED);
         assertThat(read.path("handoff").path("canConfirm").asBoolean()).isTrue();
         assertThat(read.path("handoff").path("left").asText()).isEqualTo("Before a seller can have it: confirm the text on the picture");
         JsonNode list = data(designer, get(LIST));

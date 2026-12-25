@@ -166,6 +166,7 @@ export default function DesignCheckResult({ t, csrf }: { t: Translate; csrf: str
               ? <ul className="design-check-lines">{page.lines.map((line, at) => <li key={at}>{line.text}
                 {line.unsure && <span className="files-note"> ({t('app.designcheck.read.unsure')})</span>}</li>)}</ul>
               : page.readFull && <p className="files-note">{t('app.designcheck.read.none')}</p>}
+            {(page.readFull || page.lines.length > 0) && <p className="files-note">{t('app.designcheck.read.missed')}</p>}
             <h3>{t('app.designcheck.typed.heading')}</h3>
             {page.typedText ? <pre className="design-check-typed">{page.typedText}</pre> : <p className="files-note">{t('app.designcheck.typed.none')}</p>}
             {page.clear.notes.length > 0 && <><h3>{t('app.designcheck.clear.noted')}</h3><ul className="design-reasons">{page.clear.notes.map(reason)}</ul></>}

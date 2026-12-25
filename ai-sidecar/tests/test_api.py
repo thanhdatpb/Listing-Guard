@@ -155,6 +155,22 @@ def test_ocr_refuses_too_many_pixels_before_decoding():
     assert ocr.seen == []
 
 
+def test_a_picture_is_decoded_only_in_the_turn_of_its_engine():
+    ocr = FakeOcr()
+    second = []
+    read = ocr.read
+    with client(ocr=ocr) as c:
+
+        def while_busy(image):
+            second.append(upload(c, b"not a picture"))
+            return read(image)
+
+        ocr.read = while_busy
+        assert upload(c, picture()).status_code == 200
+    # refused as busy before its bytes were looked at: a burst holds no decoded pictures
+    assert (second[0].status_code, second[0].json()) == (503, {"error": "busy"})
+
+
 def test_embed_returns_one_vector_per_text():
     with client() as c:
         body = c.post("/internal/embed", json={"texts": ["a made up title", "another one"]}).json()

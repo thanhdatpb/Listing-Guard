@@ -17,8 +17,9 @@ from PIL import Image, ImageDraw, ImageFont
 BASE = "http://127.0.0.1:8000"
 ROUNDS = 10
 WORDS = ["MOONLIT OTTER CLUB", "best dad ever", "Est. 2041", "Paper Lantern Co", "coffee then chaos"]
-# a design sent for print and a large original; twenty lines of text are more than a design usually has
-PICTURES = ((1500, 20), (4000, 20))
+# a design sent for print, a large original, and the largest picture the sidecar takes (25 megapixels) full of text;
+# twenty lines of text are more than a design usually has
+PICTURES = ((1500, 20), (4000, 20), (5000, 80))
 
 
 def picture(side: int, lines: int) -> bytes:

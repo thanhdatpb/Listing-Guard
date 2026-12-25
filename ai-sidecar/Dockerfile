@@ -42,7 +42,9 @@ RUN useradd --uid 10001 --create-home sidecar
 LABEL org.opencontainers.image.licenses="LicenseRef-Proprietary"
 USER 10001
 
-ENV HF_HUB_OFFLINE=1 \
+# MALLOC_ARENA_MAX: fewer memory pools of the C library; the reading peak fell from 1.18 to 1.05 GiB with no change in speed (ADR-136)
+ENV MALLOC_ARENA_MAX=2 \
+    HF_HUB_OFFLINE=1 \
     TRANSFORMERS_OFFLINE=1 \
     HF_HUB_DISABLE_TELEMETRY=1 \
     PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True \

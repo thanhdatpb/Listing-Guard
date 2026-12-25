@@ -74,6 +74,28 @@ Sidecar với `AI_SIDECAR_ENGINES=ocr` ([ADR-133](adr/ADR-133-reading-the-text-o
 
 Ảnh lớn nhất sidecar nhận (25 megapixel, ở đây 5000 px) dưới trần 2 GB: 20 dòng trung vị 2,4 s; 80 dòng 1,58 GiB, trung vị 8 s, lâu nhất 20 s. Ảnh đầu tiên sau khi khởi động mất tới 9 s.
 
+## Cỡ dò dòng, engine ONNX và trần RAM mới (2026-12-25, ADR-136)
+
+Đề xuất của phép đo đầu (thêm chữ nhỏ, thử cạnh dò khoảng 960 px hoặc đọc hai cỡ) đã làm. Thêm 18 ảnh tự tạo (chữ nhỏ, chữ in trên ảnh chụp áo, chữ viền rỗng), 160 từ cả thảy; mỗi cấu hình một
+container mới, 2 luồng, máy dev amd64. Script: [eval/ocr/compare_ocr_engines.py](../eval/ocr/compare_ocr_engines.py).
+
+| Cấu hình | Từ đúng (30 ảnh cũ) | Từ đúng (48 ảnh) | Từ thừa | Trung vị một ảnh | RAM đỉnh của tiến trình |
+| --- | --- | --- | --- | --- | --- |
+| PaddleOCR, 2048 px (trước) | 56 / 100 | 111 / 160 | 35 | 0,70 s | 1377 MB |
+| PaddleOCR, 960 px | 70 / 100 | 128 / 160 | 29 | 0,33 s | 1163 MB |
+| PaddleOCR, 640 px | 73 / 100 | 133 / 160 | 20 | 0,13 s | 1066 MB |
+| PaddleOCR, 960 và 640, giữ dòng chắc hơn | 71 / 100 | 131 / 160 | 21 | 0,54 s | 1226 MB |
+| **PaddleOCR, 640 rồi 960, giữ lần 640 (đã chọn)** | **73 / 100** | **133 / 160** | **20** | **0,32 s** | **1159 MB** |
+| RapidOCR 3.10.1 (ONNX), 960 px | 68 / 100 | 128 / 160 | 19 | 0,51 s | 651 MB |
+| RapidOCR, 640 px | 69 / 100 | 129 / 160 | 20 | 0,24 s | 409 MB |
+| RapidOCR, 960 và 640 px | 69 / 100 | 129 / 160 | 21 | 0,75 s | 500 MB |
+
+- Engine ONNX không được dùng: ở cỡ nào cũng đọc ít từ hơn engine đang dùng trên 30 ảnh cũ, dù tốn ít RAM hơn nhiều.
+- Ảnh 25 megapixel có 80 dòng chữ nhỏ: chỉ dò ở 640 px đọc 72 / 80 dòng; 640 rồi 960 đọc đủ 80. Chữ loang (viền rỗng, lốm đốm) vẫn 0 / 20 ở mọi cấu hình.
+- Dịch vụ chạy thật (`ai-sidecar/measure.py` từ container thứ hai, không swap): RAM không trả lại được, đỉnh 1,66 GiB (2048 px), nay 1,05 GiB (640 rồi 960, `MALLOC_ARENA_MAX=2`).
+- Sáu yêu cầu ảnh lớn cùng lúc làm bản cũ hết RAM ngay dưới trần 2 GB, vì mỗi yêu cầu giải mã ảnh trước khi tới lượt. Nay giải mã trong lượt: sống dưới 1,5 GB, vẫn chết dưới 1,25 GB. Trần của `pictures text` là 1,5 GB.
+- Nạp cả ba mô hình và chạy cùng lúc: đỉnh 2,68 GiB dưới trần 3 GB, bị giết dưới 2 GB. Mô hình vật thể không vừa máy 8 GB.
+
 ## Tìm trùng nội bộ: thời gian truy vấn và độ phủ của chỉ mục (2026-12-03)
 
 Đo bằng `DuplicatePerformanceTest` (`LG_RUN_DUPLICATE_PERF=1`), PostgreSQL 16 cục bộ, **pgvector 0.6.0** (chưa có `hnsw.iterative_scan`, mã dùng `hnsw.ef_search = 1000`).

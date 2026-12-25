@@ -387,6 +387,7 @@ sót hoặc đọc sai rồi xác nhận; vật thể, nhân vật và logo khô
 Ảnh và kết quả đã có luôn được giữ, bật lại là thấy. `designs on` và `preview on` cần menu của app; thiếu dòng nào trong `.env` thì script nói tên dòng đó, không đổi gì.
 
 **Quay về bản cũ.** Trước khi quay về một bản chưa có `pictures text` (`lg-update.sh rollback`), chạy `pictures off`: bản cũ nạp mọi mô hình của sidecar, dưới trần 2 GB thì hết RAM.
+Quay về một bản trước [ADR-136](adr/ADR-136-reading-more-text-from-designs.md) khi đang chạy `pictures text` cũng vậy: sidecar cũ cần hơn 1,5 GB với ảnh lớn. Chạy `pictures off`, lùi bản, rồi chạy lại `pictures text`.
 
 Trong app, **Quản trị → Tổng quan** nói phần kiểm nào đang chạy, đang tắt hay có lỗi, và nhân viên phải tự làm gì khi một phần tắt. Khối **Chất lượng kiểm** ở đó nói tỉ lệ listing ở mỗi
 mức, thời gian kiểm một listing, tỉ lệ "Báo nhầm" và nguyên nhân giữ lại nhiều listing nhất; `bash $T check` in cùng các tổng đó cho từng công ty, hơn một nửa "Cần sửa ngay" là dòng `WARN`
