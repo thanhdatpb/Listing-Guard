@@ -104,8 +104,75 @@ final class FamousNameRule implements TrademarkRule {
         }
         if (fame != null) {
             result.replaceAll(candidate -> otherSense(context, fame, texts, candidate));
+            // ADR-139: words of goods, of a plain sense or of a full historic name make a finding information
+            List<List<FamousNames.Historic>> historic = texts.stream().map(names::historic).toList();
+            addEstates(context, settings, historic, soFar, result);
+            result.replaceAll(candidate -> plainOrHistoric(context, fame, texts, historic, candidate));
         }
         return result;
+    }
+
+    /** A name whose estate enforces it that no list reports is reported as a person, which the step after caps at "Nên xem". */
+    private void addEstates(ScanContext context, FamousNameSettings settings, List<List<FamousNames.Historic>> historic, List<Candidate> soFar,
+                            List<Candidate> result) {
+        for (int text = 0; text < historic.size(); text++) {
+            String field = context.fields().get(text).name();
+            for (FamousNames.Historic name : historic.get(text)) {
+                if (!name.estate() || brandField(field) || result.stream().anyMatch(other -> other.ruleId().equals(id()) && other.field().equals(field)
+                        && other.tokenFrom() < name.endExclusive() && name.start() <= other.tokenTo())) {
+                    continue;
+                }
+                result.add(withCatalog(settings.fame(), soFar, candidate(context, FamousNames.Group.PERSON, settings.of(FamousNames.Group.PERSON).risk(), text,
+                        name.start(), name.endExclusive(), name.name(), "", "", settings.fame().kinds().get("person"))));
+            }
+        }
+    }
+
+    /**
+     * ADR-139: beside a word of goods or of the plain sense, and inside the full name of a person who died before 1930 or of a place, a finding is information;
+     * inside a name whose estate enforces it, it is "Nên xem" at most.
+     */
+    private Candidate plainOrHistoric(ScanContext context, FamousNameSettings.Fame fame, List<List<String>> texts, List<List<FamousNames.Historic>> historic,
+                                      Candidate candidate) {
+        // in the brand or the shop name the words stand as a brand
+        if (candidate.risk() == RiskLevel.LOW || brandField(candidate.field())) {
+            return candidate;
+        }
+        int text = textOf(context, candidate);
+        String mark = mark(candidate);
+        String word = names.plainWord(texts.get(text), candidate.tokenFrom(), candidate.tokenTo() + 1);
+        List<FamousNames.Historic> covering = historic.get(text).stream()
+                .filter(name -> name.start() <= candidate.tokenFrom() && candidate.tokenTo() < name.endExclusive()).toList();
+        if (word != null) {
+            return lowered(candidate, RiskLevel.LOW, AdjustmentReason.OTHER_SENSE, Templates.fill(fame.plainNote(), Map.of("mark", mark, "word", word)));
+        }
+        if (covering.isEmpty()) {
+            return candidate;
+        }
+        FamousNames.Historic name = covering.stream().filter(FamousNames.Historic::estate).findFirst().orElse(covering.get(0));
+        RiskLevel level = name.estate() ? RiskLevel.MEDIUM : RiskLevel.LOW;
+        return candidate.risk().ordinal() <= level.ordinal() ? candidate : lowered(candidate, level, AdjustmentReason.HISTORIC_NAME,
+                Templates.fill(name.estate() ? fame.estateNote() : fame.historicNote(), Map.of("mark", mark, "name", name.name())));
+    }
+
+    /** One more reason a finding is lower, with the level the rule assigned (ADR-009). */
+    private static Candidate lowered(Candidate candidate, RiskLevel level, AdjustmentReason reason, String note) {
+        List<RiskAdjustment> adjustments = new ArrayList<>(candidate.riskAdjustments());
+        RiskLevel from = adjustments.isEmpty() ? candidate.risk() : adjustments.get(0).from();
+        adjustments.add(new RiskAdjustment(reason, from, level, note));
+        return candidate.withAdjustment(level, adjustments);
+    }
+
+    private static boolean brandField(String field) {
+        return field.equals("brand") || field.equals("shop_name");
+    }
+
+    private static int textOf(ScanContext context, Candidate candidate) {
+        int text = 0;
+        while (!context.fields().get(text).name().equals(candidate.field())) {
+            text++;
+        }
+        return text;
     }
 
     /** The field's name without the index of a list item: {@code tags} for {@code tags[2]}. */
@@ -140,20 +207,19 @@ final class FamousNameRule implements TrademarkRule {
     /** A level of "Cần sửa ngay" beside a word of another sense of the same words, such as an animal or a train, is "Nên xem" (ADR-138). */
     private Candidate otherSense(ScanContext context, FamousNameSettings.Fame fame, List<List<String>> texts, Candidate candidate) {
         // in the brand or the shop name the words stand as a brand, whatever else the listing says
-        if (candidate.risk() != RiskLevel.HIGH || candidate.field().equals("brand") || candidate.field().equals("shop_name")) {
+        if (candidate.risk() != RiskLevel.HIGH || brandField(candidate.field())) {
             return candidate;
         }
-        int text = 0;
-        while (!context.fields().get(text).name().equals(candidate.field())) {
-            text++;
-        }
-        String word = names.otherSense(candidate.normalizedToken(), texts, context::beside, text, candidate.tokenFrom(), candidate.tokenTo() + 1);
+        String word = names.otherSense(candidate.normalizedToken(), texts, context::beside, textOf(context, candidate), candidate.tokenFrom(),
+                candidate.tokenTo() + 1);
         if (word == null) {
             return candidate;
         }
-        String mark = candidate.mark() == null ? candidate.normalizedToken() : candidate.mark();
-        return candidate.withAdjustment(RiskLevel.MEDIUM, List.of(new RiskAdjustment(AdjustmentReason.OTHER_SENSE, RiskLevel.HIGH, RiskLevel.MEDIUM,
-                Templates.fill(fame.senseNote(), Map.of("mark", mark, "word", word)))));
+        return lowered(candidate, RiskLevel.MEDIUM, AdjustmentReason.OTHER_SENSE, Templates.fill(fame.senseNote(), Map.of("mark", mark(candidate), "word", word)));
+    }
+
+    private static String mark(Candidate candidate) {
+        return candidate.mark() == null ? candidate.normalizedToken() : candidate.mark();
     }
 
     private Candidate candidate(ScanContext context, FamousNames.Group group, RiskLevel risk, int text, int from, int endExclusive, String name, String detail,

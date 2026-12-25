@@ -125,7 +125,10 @@ class PrintedTextAuditIntegrationTest extends AuditIntegrationBase {
         assertThat(findings(two, "image_ocr")).hasSize(2).allSatisfy(finding -> assertThat(finding).containsEntry("level", "info"));
         assertThat(blocks(team, two)).isEmpty();
 
-        Listing phrase = aListing(team, "PT-2");
+        // in the class of the invented marks, so that no level is lowered for the class (ADR-134)
+        SellerAccount clothes = etsyShop(team, "Shop PT-2");
+        Listing phrase = insert(team, clothes, etsyTemplate(team, clothes), "PT-2",
+                fields("A made up jar", "A plain description.", "gift").put("category", "Clothing"), team.memberAccount().getId());
         design(team, phrase, Color.BLUE, "LOVE", "MOM", "QUORRA VALE", "TELD BRIN");
         audit();
 

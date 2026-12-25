@@ -22,10 +22,10 @@ class HfConvertFiltersTest {
     void theShippedFiltersAreThePrintOnDemandDefaults() {
         HfConvertFilters filters = HfConvertFilters.loadDefault();
 
-        assertThat(filters.version()).isEqualTo("hf-convert-filters-2026-11");
+        assertThat(filters.version()).isEqualTo("hf-convert-filters-2026-12");
         assertThat(filters.dataset()).isEqualTo("illeatmyhat/uspto-trademarks");
-        // the classes the maintainer asked for (ADR-030): 25, 21, 16, 24, 14, 18, 20, 28
-        assertThat(filters.niceClasses()).containsExactly(14, 16, 18, 20, 21, 24, 25, 28);
+        // the classes the maintainer asked for (ADR-030): 25, 21, 16, 24, 14, 18, 20, 28; 9 for phone cases and 27 for doormats (ADR-140)
+        assertThat(filters.niceClasses()).containsExactly(9, 14, 16, 18, 20, 21, 24, 25, 27, 28);
         assertThat(filters.textOnly()).isTrue();
         assertThat(filters.minMarkChars()).isEqualTo(2);
         assertThat(filters.minYear()).isNull();
@@ -63,7 +63,7 @@ class HfConvertFiltersTest {
     void refusesUnknownKeysBadClassesAndUnquotedCodes() throws IOException {
         String text = shipped();
         assertThatThrownBy(() -> HfConvertFilters.parse(text + "extra: 1\n")).hasMessageContaining("unknown key");
-        assertThatThrownBy(() -> HfConvertFilters.parse(text.replace("[14, 16,", "[46, 16,")))
+        assertThatThrownBy(() -> HfConvertFilters.parse(text.replace("[9, 14,", "[46, 14,")))
                 .hasMessageContaining("1 to 45");
         assertThatThrownBy(() -> HfConvertFilters.parse(text.replace("\"624\"", "624")))
                 .hasMessageContaining("quoted");

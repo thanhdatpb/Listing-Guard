@@ -62,6 +62,7 @@ jobs:
           bash scripts/vps/measure-designs-test.sh
           bash scripts/vps/measure-listings-test.sh
           bash scripts/vps/lg-update-test.sh
+          bash scripts/vps/restore-test.sh
 
       - name: Conflict audit regression tests
         run: python3 -m unittest discover -s trademark-scanner/src/test/resources/matching -p test_find_conflicts_v1_2.py -v

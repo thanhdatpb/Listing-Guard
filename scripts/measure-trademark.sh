@@ -120,7 +120,7 @@ print(f"""catalogs:
         source_date: {source.get('source_date') or '2000-01-01'}
         sha256: {os.environ['CATALOG_SHA']}
     filters:
-      include_classes: [14, 16, 18, 20, 21, 24, 25, 28]
+      include_classes: [9, 14, 16, 18, 20, 21, 24, 25, 27, 28]
       include_status: [REGISTERED, PENDING]""")
 PY
 
@@ -150,6 +150,8 @@ GRANT SELECT ON trademark_catalog_version, trademark_entry, trademark_catalog_wo
 ALTER ROLE lg_eval SET default_transaction_read_only = on;
 ANALYZE trademark_entry;
 SQL
+  echo "[measure] marks and database size: $(docker exec "$CONTAINER" psql -At -U lg -d lg -c \
+    "SELECT records_loaded || ' marks, ' || pg_size_pretty(pg_database_size('lg')) || ' (' || pg_database_size('lg') || ' bytes)' FROM trademark_catalog_version")" >&2
   export LG_EVAL_DB_URL=$URL LG_EVAL_DB_USER=lg_eval LG_EVAL_DB_PASSWORD=$READER_PASSWORD LG_EVAL_CATALOG_VERSION=$VERSION
 fi
 

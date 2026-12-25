@@ -4,6 +4,7 @@
 #
 #   trademark-setup.sh status                    đang bật gì, có gì trong database (chỉ đọc)
 #   trademark-setup.sh words                     tải danh sách từ thông thường SCOWL, kiểm SHA-256, dựng và nạp; đếm từ của các catalog chưa đếm
+#   trademark-setup.sh catalog latest            bản mới nhất của dataset: tải, chuyển đổi, nhập, xem trước listing đổi mức, hỏi rồi mới dùng
 #   trademark-setup.sh catalog <file.jsonl> [--pin] [--label=<tên>] [--source-date=yyyy-mm-dd] [--license=<điều khoản>]
 #                              [--source=<tên nguồn>] [--url=<địa chỉ nguồn>] [--classes=14,16,...]
 #                                                nhập một catalog, in số nhãn và ngày nguồn; --pin dùng nó và nhớ bản cũ
@@ -23,7 +24,8 @@
 # Script không bao giờ in một giá trị của .env.
 #
 # Biến (tuỳ chọn): LG_REPO=$HOME/listing-guard, LG_TRADEMARK_STATE=$HOME/.lg-trademark, LG_CATALOGS_DIR=$HOME/lg-catalogs, LG_WORDS_DIR=$HOME/lg-words,
-#   LG_HEALTH_TIMEOUT=180, LG_SIDECAR_TIMEOUT=300, LG_JOB_TIMEOUT=7200 (giây), LG_POLL=5, LG_SMOKE_KEY_FILE=$HOME/.lg-smoke-key
+#   LG_HEALTH_TIMEOUT=180, LG_SIDECAR_TIMEOUT=300, LG_JOB_TIMEOUT=7200 (giây), LG_POLL=5, LG_SMOKE_KEY_FILE=$HOME/.lg-smoke-key,
+#   LG_DATASET_URL=https://huggingface.co, LG_CATALOG_DISK=6000000000 (byte đĩa cần thêm ngoài phần tải của catalog latest)
 set +x
 set -euo pipefail
 umask 077
@@ -51,6 +53,13 @@ SCOWL_URL=https://downloads.sourceforge.net/project/wordlist/SCOWL/2020.12.07/$S
 WORD_LIST=$SCOWL-s20-min5
 SIDECAR_URL=http://ai-sidecar:8000
 YES=0
+# catalog latest (ADR-140)
+DATASET=illeatmyhat/uspto-trademarks
+DATASET_URL=${LG_DATASET_URL:-https://huggingface.co}
+DATASET_LICENSE='other us-government-work'   # license và license_name của card khi đã đọc (docs/deploy-vps.md, mục 9)
+CATALOG_DISK=${LG_CATALOG_DISK:-6000000000}  # file chuyển đổi, bản tạm lúc chuyển đổi và bản mới trong database
+CONVERT_RAM=2500000000                       # hf-convert: DuckDB 2 GB và Java 512 MB
+STALE_DAYS=45                                # như trang Quản trị (ADR-126)
 
 say()  { printf '\n%s\n' "$*"; }
 die()  { printf '\nLỖI: %s\n' "$*" >&2; exit 1; }
@@ -140,12 +149,13 @@ change_env() {
   echo "  Xong."
 }
 
-# Chạy một job một lần. $1: mẫu của dòng kết quả; còn lại: tham số sau `docker compose run`. Đặt JOB_RESULT.
+# Chạy một job một lần. $1: mẫu của dòng kết quả; còn lại: tham số sau `docker compose run`. Đặt JOB_RESULT và JOB_OUTPUT (mọi dòng job in).
 # Job có thể không tự thoát sau dòng kết quả: khi đó script dừng đúng container nó đã mở.
 JOB_RESULT=''
+JOB_OUTPUT=''
 run_job() {
   local want=$1 name="lg-trademark-setup-$$-$RANDOM" log pid t=0 left; shift
-  JOB_RESULT=''
+  JOB_RESULT=''; JOB_OUTPUT=''
   mkdir -p "$STATE"; chmod 700 "$STATE"
   log=$STATE/last-job.log; : > "$log"; chmod 600 "$log"
   dc --profile admin --profile tools run --rm -T --name "$name" "$@" > "$log" 2>&1 < /dev/null &
@@ -162,6 +172,7 @@ run_job() {
   wait "$pid" 2>/dev/null || true
   JOB_RESULT=$(grep -Eo "$want" "$log" | tail -1 || true)
   [[ -n $JOB_RESULT ]] || return 1
+  JOB_OUTPUT=$(< "$log")
   rm -f "$log"
 }
 
@@ -266,6 +277,16 @@ pinned_in_db() {
   [[ $version =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$ ]] || return 0
   query "SELECT version FROM trademark_catalog_version WHERE version = '$version';"
 }
+# Ngày nguồn của bản đang dùng (ghim hoặc theo lần kích hoạt); rỗng khi không dùng bản nào.
+served_date() {
+  if is_on TRADEMARK_FOLLOW_ACTIVATION; then
+    query "SELECT v.source_date FROM trademark_catalog_activation a JOIN trademark_catalog_version v ON v.id = a.catalog_version_id ORDER BY a.id DESC LIMIT 1;"
+    return
+  fi
+  local version; version=$(envget TRADEMARK_CATALOG_VERSION)
+  [[ $version =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$ ]] || return 0
+  query "SELECT source_date FROM trademark_catalog_version WHERE version = '$version';"
+}
 
 ask_value() {   # $1 giá trị đã có, $2 câu hỏi, $3 tuỳ chọn cần thêm khi không hỏi được
   if [[ -n $1 ]]; then printf '%s' "$1"; return; fi
@@ -291,7 +312,12 @@ pin_catalog() {   # $1 bản trong database, hoặc @follow, @none
   echo "  Quay lại bản trước: trademark-setup.sh catalog --back"
 }
 
+IMPORTED_VERSION=''
 cmd_catalog() {
+  if [[ ${1:-} == latest ]]; then
+    (( $# == 1 )) || die "catalog latest không nhận thêm tuỳ chọn nào ngoài --yes."
+    catalog_latest; return
+  fi
   local file='' pin=0 back=0 label='' date='' license='' source='' url='' classes='' arg
   for arg in "$@"; do
     case $arg in
@@ -354,7 +380,7 @@ PY
     source=$(ask_value "$source" "Tên nguồn dữ liệu" "--source=<tên nguồn>")
     url=$(ask_value "$url" "Địa chỉ của nguồn" "--url=<địa chỉ>")
     license=$(ask_value "$license" "Điều khoản dùng dữ liệu (bạn phải tự đọc)" "--license=<điều khoản>")
-    classes=${classes:-14,16,18,20,21,24,25,28}
+    classes=${classes:-9,14,16,18,20,21,24,25,27,28}
     [[ $classes =~ ^[0-9]{1,2}(,[0-9]{1,2})*$ ]] || die "--classes là các số Nice cách nhau bằng dấu phẩy. Chưa đổi gì."
   fi
   free=$(df -Pk "$REPO" | awk 'NR==2 {print int($4/1024)}')
@@ -410,8 +436,167 @@ PY
   [[ $JOB_RESULT == *ALREADY_IMPORTED* ]] && echo "  Catalog này đã có sẵn trong database."
   echo "  Bản: $version"
   echo "  Số nhãn: ${row%%|*}; ngày nguồn: ${row##*|}"
+  IMPORTED_VERSION=$version
   if (( pin )); then pin_catalog "$version"
-  else echo "  Chưa dùng. Để dùng: chạy lại lệnh này với --pin"; fi
+  elif [[ -z ${LATEST:-} ]]; then echo "  Chưa dùng. Để dùng: chạy lại lệnh này với --pin"; fi
+}
+
+# ---- catalog latest (ADR-140): dữ liệu mới nhất bằng một lệnh. Dừng giữa chừng thì chạy lại: file đã tải và đã chuyển đổi được dùng lại. ----
+dataset_get() {   # $1: đường dẫn trên trang dataset, $2: file nhận; header của câu trả lời ở $2.head
+  curl -fsSL --retry 3 -m 120 -D "$2.head" -o "$2" "$DATASET_URL/$1" < /dev/null || die "Không hỏi được $DATASET_URL (mạng?). Chưa đổi gì."
+}
+
+file_ok() {   # $1 file, $2 kích thước, $3 sha256|git, $4 mã băm như dataset ghi
+  [[ -f $1 && $(stat -c %s "$1") == "$2" ]] || return 1
+  if [[ $3 == sha256 ]]; then [[ $(sha256sum "$1" | cut -d' ' -f1) == "$4" ]]
+  else [[ $(git hash-object --no-filters "$1") == "$4" ]]; fi
+}
+
+fetch_file() {   # $1 thư mục, $2 revision, $3 đường dẫn, $4 kích thước, $5 loại băm, $6 mã băm
+  local out=$1/$3 url=$DATASET_URL/datasets/$DATASET/resolve/$2/$3 rc=0 have=0
+  file_ok "$out" "$4" "$5" "$6" && return 0
+  (umask 022; mkdir -p "$(dirname "$out")")
+  [[ ! -f $out.part ]] || have=$(stat -c %s "$out.part")
+  (( have <= $4 )) || { rm -f "$out.part"; have=0; }
+  if (( have < $4 )) || [[ ! -f $out.part ]]; then
+    echo "  Tải $3 ($(( $4 / 1000000 )) MB)..."
+    (umask 022; curl -fL --retry 3 -C - -o "$out.part" "$url" < /dev/null) || rc=$?
+    # 33: máy chủ không tải tiếp được, tải lại file này từ đầu
+    if (( rc == 33 )); then rm -f "$out.part"; rc=0; (umask 022; curl -fL --retry 3 -o "$out.part" "$url" < /dev/null) || rc=$?; fi
+    (( rc == 0 )) || die "Không tải được $3. Phần đã tải được giữ lại: chạy lại lệnh này để tải tiếp."
+  fi
+  file_ok "$out.part" "$4" "$5" "$6" || { rm -f "$out.part"; die "$3 tải về không đúng kích thước hoặc mã băm, đã xoá. Chạy lại lệnh này."; }
+  mv -f "$out.part" "$out"
+}
+
+converted() {   # $1: hf-convert đã ghi xong file này và báo cáo của nó nói đủ
+  [[ -f $1 && -f $1.report.json ]] || return 1
+  python3 -I - "$1.report.json" "$(sha256sum "$1" | cut -d' ' -f1)" <<'PY'
+import json, sys
+report = json.load(open(sys.argv[1], encoding="utf-8"))
+sys.exit(0 if report.get("completeness") == "COMPLETE" and report.get("outputSha256") == sys.argv[2] else 1)
+PY
+}
+
+catalog_latest() {
+  command -v python3 >/dev/null || die "Cần python3."
+  mkdir -p "$STATE"; chmod 700 "$STATE"
+  local rev license license_name day month served preview=0
+  served=$(served_date) || die "Không đọc được database. API và Postgres có đang chạy không?"
+
+  dataset_get "api/datasets/$DATASET/revision/main" "$STATE/dataset.json"
+  read -r rev license license_name < <(python3 -I - "$STATE/dataset.json" <<'PY'
+import json, sys
+info = json.load(open(sys.argv[1], encoding="utf-8"))
+card = info.get("cardData") or {}
+print(info.get("sha") or "-", card.get("license") or "-", card.get("license_name") or "-")
+PY
+  ) || die "Không đọc được câu trả lời của dataset. Chưa đổi gì."
+  [[ $rev =~ ^[0-9a-f]{40}$ ]] || die "Dataset không nói bản mới nhất. Chưa đổi gì."
+  [[ "$license $license_name" == "$DATASET_LICENSE" ]] \
+    || die "Card của dataset nay ghi giấy phép khác: $license, $license_name (khi đọc: ${DATASET_LICENSE/ /, }). Đọc $DATASET_URL/datasets/$DATASET; nếu đồng ý thì làm theo docs/deploy-vps.md mục 9. Chưa đổi gì."
+
+  dataset_get "datasets/$DATASET/resolve/$rev/profile/build_lineage.json" "$STATE/dataset-lineage.json"
+  day=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8")).get("data_current_through") or "")' "$STATE/dataset-lineage.json") || day=''
+  [[ $day =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die "Dataset không nói dữ liệu tới ngày nào. Chưa đổi gì."
+  month=${day%-*}
+  if [[ -n $served && ! $day > $served ]]; then
+    say "Không có gì mới: đang dùng dữ liệu tới ngày $served, bản mới nhất của dataset tới ngày $day."
+    return 0
+  fi
+
+  dataset_get "api/datasets/$DATASET/tree/$rev?recursive=true" "$STATE/dataset-tree.json"
+  # shortcut: đọc một trang của API (dataset có vài chục file); có trang sau thì dừng, không tải thiếu
+  ! grep -qi '^link:.*rel="next"' "$STATE/dataset-tree.json.head" || die "Danh sách file của dataset dài hơn một trang: tải theo docs/deploy-vps.md mục 9. Chưa đổi gì."
+  python3 -I - "$STATE/dataset-tree.json" > "$STATE/dataset-files" <<'PY' || die "Danh sách file của dataset không như mong đợi. Chưa đổi gì."
+import json, re, sys
+keep = {"lookups/status_codes.csv", "lookups/_sources.json", "profile/build_lineage.json"}
+tables = set()
+for entry in json.load(open(sys.argv[1], encoding="utf-8")):
+    path = entry.get("path", "")
+    table = re.fullmatch(r"data/(case_file|intl_class)/[A-Za-z0-9._-]+\.parquet", path)
+    if entry.get("type") != "file" or not (table or path in keep):
+        continue
+    lfs = entry.get("lfs") or {}
+    kind, digest = ("sha256", lfs.get("oid", "")) if lfs else ("git", entry.get("oid", ""))
+    size = int(lfs.get("size", entry.get("size", -1)))
+    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", digest) or size < 0:
+        sys.exit(1)
+    if table:
+        tables.add(table.group(1))
+    print(path, size, kind, digest)
+if tables != {"case_file", "intl_class"}:
+    sys.exit(1)
+PY
+
+  # thư mục của riêng bản này: hai bản của một tháng không trộn file
+  local raw=$REPO/catalogs/raw dir out total=0 remaining=0 path size kind hash have
+  dir=$raw/hf-$month-${rev:0:8}
+  out=hf-uspto-$month-${rev:0:8}.jsonl
+  while read -r path size kind hash; do
+    total=$((total + size))
+    [[ -f $dir/$path && $(stat -c %s "$dir/$path") == "$size" ]] && continue
+    have=0; [[ ! -f $dir/$path.part ]] || have=$(stat -c %s "$dir/$path.part")
+    (( have <= size )) || have=0
+    remaining=$((remaining + size - have))
+  done < "$STATE/dataset-files"
+
+  local free ram probe=$raw
+  while [[ ! -d $probe ]]; do probe=$(dirname "$probe"); done
+  [[ -w $probe ]] || die "Không ghi được vào catalogs/raw của repo. Chạy một lần: sudo chgrp $(id -gn) catalogs/raw && sudo chmod 2775 catalogs/raw, rồi chạy lại. Chưa đổi gì."
+  free=$(( $(df -Pk "$REPO" | awk 'NR==2 {print $4}') * 1024 ))
+  (( free >= remaining + CATALOG_DISK )) \
+    || die "Thiếu đĩa: còn $((free / 1000000000)) GB, cần khoảng $(( (remaining + CATALOG_DISK) / 1000000000 )) GB (tải $((remaining / 1000000)) MB, chuyển đổi và database phần còn lại). Chưa đổi gì."
+  ram=$(awk '/^MemAvailable:/ {printf "%.0f", $2 * 1024}' "$MEMINFO")
+  (( ${ram:-0} >= CONVERT_RAM )) \
+    || die "Máy còn $(( ${ram:-0} / 1000000 )) MB RAM trống, bước chuyển đổi cần khoảng $((CONVERT_RAM / 1000000)) MB. Tắt tạm thứ đang tốn RAM (ví dụ AI sidecar: pictures off) rồi chạy lại. Chưa đổi gì."
+  if is_on LISTING_GUARD_WORKSPACE_ENABLED && is_on LISTING_GUARD_WORKSPACE_AUDIT_ENABLED && is_on LISTING_GUARD_CONSOLE_ENABLED; then
+    # API cũ hơn script không có bước xem trước: biết ngay, trước khi tải gì
+    dc exec -T api grep -q 'workspace/audit/CatalogPreviewRunner.class' /app/app.jar < /dev/null > /dev/null 2>&1 \
+      || die "API chưa chạy, hoặc đang chạy bản cũ chưa có bước xem trước: cập nhật bằng lg-update.sh rồi chạy lại. Chưa đổi gì."
+    preview=1
+  fi
+
+  say "Bản mới nhất của dataset $DATASET: dữ liệu tới ngày $day (tháng $month), bản ${rev:0:8}. Đang dùng: ${served:+dữ liệu tới ngày $served}${served:-chưa có}."
+  echo "  Phải tải $((remaining / 1000000)) MB (cả bản: $((total / 1000000)) MB). Đĩa còn trống $((free / 1000000000)) GB."
+  echo "  Giấy phép theo card: $license, $license_name (\"United States government work — public domain\"). Đây là bản dựng lại của bên thứ ba, chưa ai kiểm chứng điều khoản thay bạn."
+  echo "  Card: $DATASET_URL/datasets/$DATASET"
+  echo "  Sẽ tải, chuyển đổi, nhập vào database (bản mới, không xoá bản nào), đếm từ, xem trước listing, rồi hỏi trước khi dùng."
+  confirm "Bạn đã đọc điều khoản và đồng ý tải?"
+
+  say "Tải vào catalogs/raw/$(basename "$dir") (dừng giữa chừng được, chạy lại thì tải tiếp)..."
+  local files line
+  mapfile -t files < "$STATE/dataset-files"
+  for line in "${files[@]}"; do
+    read -r path size kind hash <<< "$line"
+    fetch_file "$dir" "$rev" "$path" "$size" "$kind" "$hash"
+  done
+
+  if converted "$raw/$out"; then echo "  Đã chuyển đổi rồi: $out."
+  else
+    say "Chuyển đổi (vài phút; lần đầu còn dựng image hf-convert)..."
+    run_job '^sha256: [0-9a-f]{64}' --build --user "$(id -u):$(id -g)" hf-convert "--input=$(basename "$dir")" "--output=$out" \
+      --distinctiveness=distinctiveness-2026-11 --overwrite \
+      || die "Chuyển đổi không xong. Nhật ký: $STATE/last-job.log. Chạy lại lệnh này."
+  fi
+
+  local asked=$YES version LATEST=1
+  YES=1; cmd_catalog "$raw/$out"; count_words; YES=$asked
+  version=$IMPORTED_VERSION
+
+  if (( preview )); then
+    say "Xem trước: kiểm tối đa 200 listing đang bán với catalog đang dùng rồi với bản mới, không ghi gì..."
+    run_job '^=== catalog-preview: end ===' -e SPRING_PROFILES_ACTIVE=prod,catalog-preview -e SPRING_MAIL_HOST=localhost \
+      -e LISTING_GUARD_WORKSPACE_AUDIT_AUTO_START=false -e LISTING_GUARD_TSDR_RECHECK_ENABLED=false -e JAVA_TOOL_OPTIONS=-Xmx768m api "--catalog=$version" \
+      || die "Không xem trước được, nên chưa dùng bản mới. Nhật ký: $STATE/last-job.log. Chạy lại lệnh này."
+    sed -n '/^=== catalog-preview ===$/,/^=== catalog-preview: end ===$/{//!p}' <<< "$JOB_OUTPUT" | sed 's/^/  /'
+  else
+    echo "  Không xem trước được: kho listing hoặc kiểm tra nền đang tắt."
+  fi
+
+  pin_catalog "$version"
+  echo "  Listing trong kho được kiểm lại ở nền với bản mới. Kiểm: trademark-setup.sh check"
+  echo "  File của các tháng trước trong catalogs/raw không còn dùng, có thể xoá."
 }
 
 cmd_noise() {
@@ -709,6 +894,12 @@ cmd_check() {
     if [[ -n $pinned ]]; then report PASS "Catalog đang ghim có trong database: $(query "SELECT records_loaded || ' nhãn, ngày nguồn ' || source_date FROM trademark_catalog_version WHERE version = '$pinned';")"
     else report FAIL 'Catalog đang ghim không có trong database'; fi
   fi
+  local day age
+  day=$(served_date || true)
+  if [[ -n $day ]]; then
+    age=$(( ($(date -u +%s) - $(date -u -d "$day" +%s)) / 86400 ))
+    (( age < STALE_DAYS )) || report WARN "Dữ liệu nhãn hiệu tới ngày $day, đã $age ngày: chạy trademark-setup.sh catalog latest"
+  fi
   if [[ -r $SMOKE_KEY_FILE ]]; then
     key=$(tr -d '[:space:]' < "$SMOKE_KEY_FILE"); code=$(envget API_PORT)
     state=$(printf 'header = "X-API-Key: %s"\n' "$key" | curl -s -m 10 -K - "http://127.0.0.1:${code:-8080}/api/v1/capabilities" \
@@ -753,7 +944,7 @@ args=()
 for a in "$@"; do if [[ $a == --yes ]]; then YES=1; else args+=("$a"); fi; done
 set -- "${args[@]+"${args[@]}"}"
 cmd=${1:-}; shift || true
-[[ $cmd =~ ^(status|words|catalog|noise|designs|pictures|takedowns|logos|preview|check)$ ]] || { sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[[ $cmd =~ ^(status|words|catalog|noise|designs|pictures|takedowns|logos|preview|check)$ ]] || { sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 [[ -r $REPO/.env ]] || die "Không đọc được .env trong repo."
 cd "$REPO"
 mkdir -p "$STATE"; chmod 700 "$STATE"

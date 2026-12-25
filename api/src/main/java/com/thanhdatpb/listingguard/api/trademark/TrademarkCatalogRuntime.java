@@ -258,6 +258,10 @@ public class TrademarkCatalogRuntime implements SmartInitializingSingleton {
         if (demo != null && demo.enabled() && TrademarkProperties.isDemo(version)) {
             return new Snapshot(new Status(State.REFUSED, "A demo workspace must use its own tenant-scoped catalog."), null, null);
         }
+        return byVersion(version);
+    }
+
+    private Snapshot byVersion(String version) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
                 SELECT id, version, file_sha256, pack_id, normalization_version, normalization_hash, format_version
                 FROM trademark_catalog_version WHERE version = ?""", version);
@@ -266,6 +270,15 @@ public class TrademarkCatalogRuntime implements SmartInitializingSingleton {
                     + "import it with the trademark-import job and configure the version it prints"), null, null);
         }
         return load(rows.get(0), null, "Import the catalog again with the active ruleset and configure the new version.");
+    }
+
+    /**
+     * For the catalog-preview job only (ADR-140): serves {@code version}, whatever is pinned or activated, until {@link #evaluate()} runs
+     * again. Nothing is written.
+     */
+    public synchronized Status serveForPreview(String version) {
+        snapshot = byVersion(version);
+        return snapshot.status();
     }
 
     private Snapshot fromActivation() {

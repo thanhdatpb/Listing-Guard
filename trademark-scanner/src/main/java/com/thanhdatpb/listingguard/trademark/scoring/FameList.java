@@ -41,6 +41,8 @@ final class FameList {
     }
 
     private static final String DIRECTORY = "/matching/";
+    /** A count with fewer words than this comes from a catalog too small to say which words are everyday ones. */
+    private static final int WORDS_TO_JUDGE = 100;
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final Map<String, List<Entry>> byFirst = new HashMap<>();
@@ -150,17 +152,17 @@ final class FameList {
         return forms.contains(form);
     }
 
+    /** Whether the word is a written exception: famous although many marks or a dictionary hold it. */
+    boolean listedFamous(String word) {
+        return famousWords.contains(word);
+    }
+
     /**
      * Whether a one-word name is an everyday word (ADR-138): a word of the list's exceptions decides it, else the number of marks of several words of the served
      * catalog that hold it, and without that count the English word list.
      *
      * @param manyMarks the words that stand in many marks of the served catalog; null while nobody counted them
      */
-    /** Whether the word is a written exception: famous although many marks or a dictionary hold it. */
-    boolean listedFamous(String word) {
-        return famousWords.contains(word);
-    }
-
     boolean everyday(String word, Set<String> manyMarks) {
         if (everydayWords.contains(word)) {
             return true;
@@ -168,7 +170,11 @@ final class FameList {
         if (famousWords.contains(word)) {
             return false;
         }
-        return manyMarks != null ? manyMarks.contains(word) : CommonWordFilter.shipped().isScowlWord(word);
+        if (manyMarks != null && manyMarks.contains(word)) {
+            return true;
+        }
+        // ADR-139: a demo or a partial catalog counts almost no word, so it cannot say a word is no everyday one, and the word list does
+        return (manyMarks == null || manyMarks.size() < WORDS_TO_JUDGE) && CommonWordFilter.shipped().isScowlWord(word);
     }
 
     /** The words of a field, such as "tv show", that name an everyday phrase of this kind; none for most kinds. */

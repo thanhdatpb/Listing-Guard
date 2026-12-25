@@ -98,12 +98,16 @@ class FamousNameAuditIntegrationTest extends ProjectAlertsBase {
         Listing character = inAlpha(w, "FN-1", "Darth Vader mug for dad", "LIVE");
         Listing person = inAlpha(w, "FN-2", "Taylor Swift tour mug", "LIVE");
         Listing plain = inAlpha(w, "FN-3", "Plain ceramic mug", "LIVE");
+        // an everyday word that is also a famous name: to look at, and it holds nothing back (ADR-138)
+        Listing everyday = inAlpha(w, "FN-8", "Frozen treats mug", "LIVE");
         audit();
 
         assertThat(names(character)).containsExactly("title high Darth Vader");
         assertThat(blocks(w, character)).contains(ListingStatusService.Block.HIGH);
-        assertThat(names(person)).containsExactly("title medium Taylor Swift");
-        assertThat(blocks(w, person)).doesNotContain(ListingStatusService.Block.HIGH);
+        assertThat(names(person)).containsExactly("title high Taylor Swift");
+        assertThat(blocks(w, person)).contains(ListingStatusService.Block.HIGH);
+        assertThat(names(everyday)).containsExactly("title medium Frozen");
+        assertThat(blocks(w, everyday)).doesNotContain(ListingStatusService.Block.HIGH);
         assertThat(names(plain)).isEmpty();
         assertThat(jdbc.queryForList("SELECT serial FROM workspace_listing_finding WHERE listing_id = ? AND rule_id = 'famous_name'", String.class, character.id()))
                 .containsOnlyNulls();
@@ -140,7 +144,7 @@ class FamousNameAuditIntegrationTest extends ProjectAlertsBase {
         ListingAuditor.Env env = auditor.designEnv(w.client(), Marketplace.ETSY, contexts.of(w.client(), "ETSY", null));
         ListingAuditor.DesignDraft draft = auditor.checkDesign(env, "Elvis Presley", UUID.randomUUID(), "DONE", "DALLAS\nCOWBOYS");
         assertThat(draft.findings()).extracting(finding -> finding.field() + " " + finding.level().code() + " " + finding.mark())
-                .containsExactly("image_ocr high Dallas Cowboys", "design_text medium Elvis Presley");
+                .containsExactly("design_text high Elvis Presley", "image_ocr high Dallas Cowboys");
         assertThat(draft.findings()).extracting(AuditModels.NewFinding::message).allSatisfy(message -> assertThat(message).contains("tên").doesNotContain("description"));
         // with no catalog a design is never "Ổn"
         assertThat(draft.complete()).isFalse();
@@ -251,8 +255,8 @@ class FamousNameAuditIntegrationTest extends ProjectAlertsBase {
         type(sportTyped, "FOOTBALL SEASON");
         audit();
 
-        // the owner is a well-known name too, and to look at
-        assertThat(names(characterTyped)).contains("design_text high Belle").allMatch(name -> name.endsWith("Belle") || name.startsWith("title medium "));
+        // the owner is a well-known name too, and to fix
+        assertThat(names(characterTyped)).contains("design_text high Belle").allMatch(name -> name.endsWith("Belle") || name.endsWith("Disney"));
         assertThat(names(cueTyped)).contains("title high Belle");
         assertThat(blocks(w, cueTyped)).contains(ListingStatusService.Block.HIGH);
         assertThat(names(nameOnly)).isEmpty();

@@ -32,7 +32,7 @@ import java.util.regex.Pattern;
  */
 public final class HfConvertFilters {
 
-    public static final String DEFAULT_RESOURCE = "hf/hf-convert-filters-2026-11.yaml";
+    public static final String DEFAULT_RESOURCE = "hf/hf-convert-filters-2026-12.yaml";
 
     private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory())
             .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION);
