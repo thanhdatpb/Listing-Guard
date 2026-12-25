@@ -37,7 +37,7 @@ const filters = (fix: number, answer: number, checking: number, ok: number) => [
   filter('CHECKING', 'Đang kiểm', checking), filter('OK', 'Ổn', ok), filter('ALL', 'Tất cả', fix + answer + checking + ok)];
 const list = (extra: object = {}) => ({
   projects: [{ id: 'p1', name: 'Alpha', enabled: true, everyone: false }], canUpload: true, maxMegabytes: 10, maxMegapixels: 25, nameMax: 120, textMax: 2000,
-  readingOn: true, pending: false, objectsOn: false, batchMax: 20, newest: 200, cut: false,
+  readingOn: true, pending: false, objectsOn: false, batchMax: 20, newest: 200, cut: false, products: [],
   filters: filters(0, 0, 1, 0),
   items: [row('c1', 'Spring mug', 'CHECKING')],
   ...extra,
@@ -52,7 +52,7 @@ const handed = (extra: object = {}) => ({
 });
 const page = (extra: object = {}) => ({
   id: 'c1', name: 'Spring mug', projectId: 'p1', project: 'Alpha', marketplace: 'ETSY', level: 'WATCH', levelLabel: 'Nên xem', complete: false,
-  notes: ['Chưa đọc hết chữ trên ảnh'], readStatus: 'UNREAD', readLabel: 'Chưa đọc', readFull: false, lines: [], typedText: null,
+  notes: ['Chưa đọc hết chữ trên ảnh'], readStatus: 'UNREAD', readLabel: 'Chưa đọc', readFull: false, lines: [], typedText: null, products: null,
   heading: 'Chưa kiểm đủ: hãy tự xem ảnh', tasks: [], marks: [], clear: { label: 'Chữ đã đọc và chữ đã gõ', notes: [], objects: [] },
   width: 60, height: 40, kilobytes: 1, createdAt: '22/12/2026 10:00', checkedAt: '22/12/2026 10:00', uploader: null, pending: false, objects: null,
   canRecheck: true, canReadAgain: false, canAttach: false, handoff: handed(), ...extra,
@@ -60,7 +60,8 @@ const page = (extra: object = {}) => ({
 
 it('lists the checks with their pictures, always says what can be missed and sends a design', async () => {
   const { fetcher, container } = show(<DesignCheckScreen t={t} csrf="token" />, '/design-check', (path, init) =>
-    init?.method === 'POST' ? json({ outcome: 'DONE', notice: 'ok', id: 'c2', listingId: null }) : json(list()));
+    init?.method === 'POST' ? json({ outcome: 'DONE', notice: 'ok', id: 'c2', listingId: null })
+      : json(list({ products: [{ code: 'apparel', label: 'Quần áo' }, { code: 'mug', label: 'Cốc' }] })));
   expect(await screen.findByRole('link', { name: 'Spring mug' })).toBeDefined();
   expect(screen.getByRole('heading', { level: 1, name: 'app.designcheck.title' })).toBeDefined();
   expect(screen.getByRole('note').textContent).toBe('app.designcheck.caveat');
@@ -82,12 +83,14 @@ it('lists the checks with their pictures, always says what can be missed and sen
   const name = screen.getByLabelText('app.designcheck.upload.name 1') as HTMLInputElement;
   expect(name.value).toBe('app.designcheck.batch.name');
   fireEvent.change(name, { target: { value: 'Autumn mug' } });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Cốc' }));
   fireEvent.submit(screen.getByRole('button', { name: 'app.designcheck.upload.submit' }).closest('form')!);
   await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/design-check/c2'));
   const sent = fetcher.mock.calls.find(call => (call[1] as RequestInit | undefined)?.method === 'POST');
   const body = (sent?.[1] as RequestInit).body as FormData;
   expect(body.get('project')).toBe('p1');
   expect(body.get('name')).toBe('Autumn mug');
+  expect(body.getAll('product')).toEqual(['mug']);
   // the name of the file stays on the computer of the person
   expect((body.get('file') as File).name).toBe('design');
   expect([...body.values()].some(value => String(value).includes('a.png'))).toBe(false);

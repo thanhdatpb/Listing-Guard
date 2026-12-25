@@ -48,7 +48,7 @@ export function SendDesigns({ t, csrf, list, done }: { t: Translate; csrf: strin
   };
 
   /** Sends one design; the answer is the check made, or why there is none. */
-  const sendOne = async (design: Design, project: string, marketplace: string): Promise<Partial<Design>> => {
+  const sendOne = async (design: Design, project: string, marketplace: string, products: string[]): Promise<Partial<Design>> => {
     if (design.file.size === 0) return { state: 'FAILED', reason: t('app.designcheck.error.empty') };
     if (design.file.size > list.maxMegabytes * 1024 * 1024) return { state: 'FAILED', reason: fill(t('app.designcheck.error.too_large'), list.maxMegabytes) };
     const data = new FormData();
@@ -56,6 +56,7 @@ export function SendDesigns({ t, csrf, list, done }: { t: Translate; csrf: strin
     data.set('marketplace', marketplace);
     data.set('name', design.name);
     data.set('text', design.text);
+    for (const product of products) data.append('product', product);
     // the third value stands where a browser would write the name of the file
     data.set('file', design.file, 'design');
     const answer = (await request<Envelope<DesignCheckAnswer>>('/design-checks', { method: 'POST', body: data }, csrf)).data;
@@ -71,6 +72,7 @@ export function SendDesigns({ t, csrf, list, done }: { t: Translate; csrf: strin
     }
     const form = new FormData(event.currentTarget);
     const [project, marketplace] = [String(form.get('project') ?? ''), String(form.get('marketplace') ?? '')];
+    const products = form.getAll('product').map(String);
     setSaid('');
     setBusy(true);
     let only: string | null = null;
@@ -79,7 +81,7 @@ export function SendDesigns({ t, csrf, list, done }: { t: Translate; csrf: strin
       let now: Partial<Design>;
       let stop = false;
       try {
-        now = await sendOne(design, project, marketplace);
+        now = await sendOne(design, project, marketplace, products);
       } catch (error) {
         now = { state: 'FAILED', reason: t('app.designcheck.failed') };
         // signed out, or the project is no longer theirs: the others would fail as well
@@ -136,6 +138,12 @@ export function SendDesigns({ t, csrf, list, done }: { t: Translate; csrf: strin
         </select>
       </label>
     </div>
+    {list.products.length > 0 && <fieldset className="design-products" aria-describedby="design-products-hint" disabled={busy}>
+      <legend>{t('app.designcheck.products.label')}</legend>
+      {list.products.map(product => <label key={product.code} className="files-check">
+        <input type="checkbox" name="product" value={product.code} />{product.label}</label>)}
+      <p id="design-products-hint" className="files-note">{t('app.designcheck.products.hint')}</p>
+    </fieldset>}
 
     {designs.length > 0 && <ol className="design-batch">{designs.map((design, at) => <li key={design.key} data-state={design.state}>
       <p className="design-batch-file">{at + 1}. {design.file.name} · {Math.max(1, Math.round(design.file.size / 1024))} KB</p>

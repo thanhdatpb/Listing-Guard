@@ -3765,6 +3765,7 @@ export interface components {
             total: number;
             groups: components["schemas"]["ListingFindingGroup"][];
             newRisk: boolean;
+            classes: string | null;
         };
         ListingPageCell: {
             name: string;
@@ -6478,8 +6479,13 @@ export interface components {
             /** Format: int32 */
             newest: number;
             cut: boolean;
+            products: components["schemas"]["DesignCheckProduct"][];
             filters: components["schemas"]["DesignCheckFilter"][];
             items: components["schemas"]["DesignCheckRow"][];
+        };
+        DesignCheckProduct: {
+            code: string;
+            label: string;
         };
         DesignCheckProject: {
             id: string;
@@ -6532,6 +6538,7 @@ export interface components {
             readFull: boolean;
             lines: components["schemas"]["DesignCheckLine"][];
             typedText: string | null;
+            products: string | null;
             /** Format: int32 */
             width: number;
             /** Format: int32 */
@@ -9139,6 +9146,7 @@ export interface operations {
                 name?: string;
                 marketplace?: string;
                 text?: string;
+                product?: string[];
             };
             header?: never;
             path?: never;

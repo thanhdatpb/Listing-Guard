@@ -60,6 +60,9 @@
 .design-check-candidates li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); overflow-wrap: anywhere; }
 .design-check .files-actions .files-field { flex: 1 1 14rem; }
 .design-check .files-actions:has(.files-field) { align-items: end; }
+/* the products of a design: a fieldset keeps the width of its content unless it is told to shrink */
+.design-products { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); min-width: 0; margin: 0; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.design-products p { flex-basis: 100%; }
 
 /* the designs to send, one row a file, and the way from one result to the next; pictures may be dropped anywhere on the form */
 .design-drop { padding: var(--space-4); border: 1px dashed var(--control-border); border-radius: var(--radius-md); }

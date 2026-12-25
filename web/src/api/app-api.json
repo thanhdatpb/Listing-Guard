@@ -2718,6 +2718,16 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "name" : "product",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
         } ],
         "requestBody" : {
           "content" : {
@@ -9032,6 +9042,9 @@
           },
           "newRisk" : {
             "type" : "boolean"
+          },
+          "classes" : {
+            "type" : [ "string", "null" ]
           }
         }
       },
@@ -16895,6 +16908,12 @@
           "cut" : {
             "type" : "boolean"
           },
+          "products" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignCheckProduct"
+            }
+          },
           "filters" : {
             "type" : "array",
             "items" : {
@@ -16906,6 +16925,17 @@
             "items" : {
               "$ref" : "#/components/schemas/DesignCheckRow"
             }
+          }
+        }
+      },
+      "DesignCheckProduct" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
           }
         }
       },
@@ -17073,6 +17103,9 @@
             }
           },
           "typedText" : {
+            "type" : [ "string", "null" ]
+          },
+          "products" : {
             "type" : [ "string", "null" ]
           },
           "width" : {

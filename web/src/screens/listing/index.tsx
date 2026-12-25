@@ -92,6 +92,7 @@ function Findings({ pictures, findings, columns, goTo, filing, draft, t }: {
       <Risk risk={findings.risk} /> {findings.checkedAt && fill(t('app.listing.findings.checked'), findings.checkedAt)}
       {findings.checkedAt && !findings.trademarkRan && <> · {t('app.listing.findings.trademark.notrun')}</>}
     </p>
+    {findings.classes && <p className="files-note">{findings.classes}</p>}
     {findings.stale && <p className="files-warn">{t('app.listing.findings.stale')}</p>}
     {!findings.stale && !findings.checkedAt && <p className="files-warn">{t('app.listing.findings.never')}</p>}
     {findings.checkedAt && findings.total === 0 && <p className="files-note">{t('app.listing.findings.none')}</p>}
