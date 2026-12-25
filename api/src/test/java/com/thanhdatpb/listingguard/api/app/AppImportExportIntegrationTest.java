@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccounts;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Mapping;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Template;
@@ -20,6 +21,8 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.TemplateKind;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.ExportFormat;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditWorker;
+import com.thanhdatpb.listingguard.api.workspace.profile.RuleCatalog;
+import com.thanhdatpb.listingguard.api.workspace.profile.RuleProfileService;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -57,6 +60,10 @@ class AppImportExportIntegrationTest extends AppApiTestBase {
     AuditWorker audits;
     @Autowired
     WorkspaceTemplates templates;
+    @Autowired
+    RuleProfileService ruleProfiles;
+    @Autowired
+    WorkspaceAccess workspaceAccess;
 
     private record Team(UUID client, UUID account, ConsoleUser lead, ConsoleUser seller, ConsoleUser reviewer, ConsoleUser outsider) {
     }
@@ -158,6 +165,50 @@ class AppImportExportIntegrationTest extends AppApiTestBase {
 
     private long listings(Team team) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM workspace_listing WHERE client_id = ?", Long.class, team.client());
+    }
+
+    /** The choices of an Etsy preview of pasted text whose first row names the fields, as the columns step would send them. */
+    private ObjectNode etsy(Team team, UUID shop, String text) throws Exception {
+        String stage = ok(team.lead(), multipart("/app-api/import/files").param("mode", "import").param("account", shop.toString())
+                .param("kind", "ETSY_FIELDS").param("text", text)).path("stage").asText();
+        Map<String, Object> choice = map("stage", stage, "mode", "import", "account", shop, "kind", "ETSY_FIELDS");
+        JsonNode sheet = ok(team.lead(), jsonPost("/app-api/import/sheet", choice));
+        choice.put("sheet", sheet.path("sheet").asText());
+        choice.put("fieldRow", 1);
+        choice.put("firstDataRow", 2);
+        choice.put("skuColumn", 0);
+        JsonNode mapping = ok(team.lead(), jsonPost("/app-api/import/mapping", choice));
+        ObjectNode full = json.valueToTree(choice);
+        ObjectNode columns = full.putObject("columns");
+        mapping.path("rows").forEach(row -> columns.put(row.path("index").asText(), row.path("target").asText()));
+        return full;
+    }
+
+    @Test
+    void thePreviewNamesTheRequiredColumnsAnEtsyFileDoesNotHaveAndStillLetsItBeWritten() throws Exception {
+        Team team = team();
+        UUID project = accounts.find(team.client(), team.account()).orElseThrow().projectId();
+        UUID shop = accounts.create(team.client(), Marketplace.ETSY, "Synthetic Etsy", null, ExportFormat.XLSM, project, null).id();
+        ObjectNode choice = etsy(team, shop, "SKU\tTitle\tDescription\tPrice\tQuantity\n"
+                + "E-1\tSynthetic mug\tCeramic\t9.5\t3\nE-2\tSynthetic cup\tCeramic\t9.5\t4\n");
+
+        JsonNode plan = ok(team.lead(), jsonPost("/app-api/import/preview", choice));
+        assertThat(plan.path("canWrite").asBoolean()).isTrue();
+        assertThat(plan.path("notes")).hasSize(1);
+        assertThat(plan.path("notes").get(0).asText()).containsAnyOf("Category", "Danh mục").contains(": 2.")
+                .doesNotContain("Quantity", "Số lượng");
+        assertThat(listings(team)).isZero();
+
+        // every required field has a column: nothing to say
+        ObjectNode complete = etsy(team, shop, "SKU\tTitle\tDescription\tPrice\tQuantity\tA\tB\tC\n"
+                + "E-1\tSynthetic mug\tCeramic\t9.5\t3\t1\ti_did\t2020_2026\n");
+        ((ObjectNode) complete.path("columns")).put("5", "category").put("6", "who_made").put("7", "when_made");
+        assertThat(ok(team.lead(), jsonPost("/app-api/import/preview", complete)).path("notes")).isEmpty();
+
+        // a project that made the rule a warning is not told the listings are "Cần sửa ngay"
+        ruleProfiles.setLevel(workspaceAccess.actor(team.lead()).orElseThrow(), project,
+                RuleCatalog.key(RuleCatalog.LISTING_PACK, "ETSY", "required_fields"), "WARNING", "Synthetic reason for this test");
+        assertThat(ok(team.lead(), jsonPost("/app-api/import/preview", choice)).path("notes")).isEmpty();
     }
 
     @Test
