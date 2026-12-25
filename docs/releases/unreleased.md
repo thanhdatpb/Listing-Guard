@@ -33,6 +33,13 @@ For each API change, run `./mvnw -B -pl contract-tools verify` and record additi
 - Migration V118: the words of each catalog version are counted at its import and activation (`admin catalog word-counts` for older ones; `trademark-setup.sh words` and `noise on` run it and restart the API), and `workspace_design_check.products`. The read-only role of `measure-trademark.sh` on a server needs `SELECT` on `trademark_catalog_word_count` and `trademark_catalog_word`.
 - No change to `/api/v1`. [ADR-134](../adr/ADR-134-the-classes-of-a-product-and-words-the-catalog-shows.md)
 
+## Reading more text from designs on an 8 GB server (ADR-136)
+
+- The AI sidecar looks for lines on copies of 640 and 960 px: on 30 made-up designs it reads 73 of 100 words, before 56, and keeps the small lines of a large picture. Worn lettering is still not read.
+- `trademark-setup.sh pictures text` limits the sidecar to 1.5 GB (before 2 GB). After the update, run `pictures text` again to set it. Before going back to an older release with reading on, run `pictures off` first.
+- The design check says that curved, worn or outlined letters are often missed. An ONNX engine was tried and not taken.
+- No migration, no change to `/api/v1`. [ADR-136](../adr/ADR-136-reading-more-text-from-designs.md)
+
 ## Names of colleges, services, organisations and people (ADR-135)
 
 - Part of ruleset `trademark-risk-2026-12j` (not served): NCAA Division I teams, schools and nicknames; US forces and family phrases ("Nên xem", licensed by the services); Scouts, the Red Cross and Greek letter societies; the full name of a well-known person in the title, tags or printed text; a single name beside a word of their work; "Let It Go" beside a word of its film. Lists from Wikidata (CC0) and by hand (`scripts/build-us-names.py`), every entry "unverified".

@@ -12,6 +12,10 @@ Paths in code formatting are repository-relative. This page includes historical 
 
 - `feature/etsy-classes-and-catalog-words`: ruleset `trademark-risk-2026-12j`, **not served** (gate not met): Nice classes of a listing from its template, Etsy category, project default or the one product noun of its title (`ListingClasses`); the same classes on printed text, and an optional choice of products in the design check (`workspace_design_check.products`); catalog words of 40 or more multi-word marks are ordinary (`CatalogWordCounts`, V118, `admin catalog word-counts`); "One Piece" needs a cue. With the October catalog: open clean 15 "Cần sửa ngay" and 137 "Nên xem" of 301 (12i: 20 and 135), unseen clean 11 of 60 (19), one more risky row of heldout-2027-01 at "Ổn", p95 489 ms. Synthetic data only. [ADR-134](../adr/ADR-134-the-classes-of-a-product-and-words-the-catalog-shows.md)
 
+## Reading more text from designs (ADR-136, proposed)
+
+- `feature/read-more-text` (on top of `feature/us-names`): the sidecar looks for lines at 640 px and adds what 960 px finds (73 of 100 words on 30 made-up designs, before 56); `pictures text` limits it to 1.5 GB; a picture is decoded inside its engine's turn; RapidOCR tried and not taken. Not measured on the 8 GB server or on real designs.
+
 ## Names of colleges, services, organisations and people (ADR-135, proposed)
 
 - `feature/us-names` (on top of `feature/etsy-classes-and-catalog-words`): lists `college-teams.v1`, `organisations.v1`, `famous-people.v1` (Wikidata CC0, `scripts/build-us-names.py`) and `slogans-and-nicknames.v3` in ruleset 12j, **not served**; brand-field causes first in "Chất lượng kiểm". With the October catalog: unseen risky rows left at "Ổn" 6 to 0, no open clean row higher, open risky "Cần sửa ngay" 227 to 254, p95 375 ms; ADR-134's limits for open clean "Nên xem" and unseen clean still not met. Synthetic data only. [ADR-135](../adr/ADR-135-names-of-colleges-services-organisations-and-people.md)
