@@ -31,6 +31,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -78,8 +79,9 @@ public class AdminQuality {
         if (store == null || !screens.open(viewer, ScreenId.QUALITY)) {
             return Optional.empty();
         }
-        QualityStore.Scope scope = scope(viewer, mine(viewer), null);
-        return Optional.of(figures(store, scope, null).links(List.of(new Tab(messages.get("admin.quality.open"), PAGE, false),
+        List<Membership> mine = mine(viewer);
+        QualityStore.Scope scope = scope(viewer, mine, null);
+        return Optional.of(figures(store, scope, null, mine).links(List.of(new Tab(messages.get("admin.quality.open"), PAGE, false),
                 new Tab(messages.get("admin.quality.reasons"), PAGE + "?view=reasons", false))));
     }
 
@@ -112,7 +114,7 @@ public class AdminQuality {
             blocks = List.of(reasons(store, scope));
             links.add(new Tab(messages.get("admin.quality.back"), address(chosen, null), false));
         } else {
-            blocks = List.of(figures(store, scope, chosen));
+            blocks = List.of(figures(store, scope, chosen, mine));
             links.add(new Tab(messages.get("admin.quality.reasons"), address(chosen, "view=reasons"), false));
         }
         List<Choice> choices = new ArrayList<>();
@@ -174,16 +176,17 @@ public class AdminQuality {
 
     // ------------------------------------------------------------------ the figures and the causes
 
-    private Block figures(QualityStore store, QualityStore.Scope scope, Membership chosen) {
+    private Block figures(QualityStore store, QualityStore.Scope scope, Membership chosen, List<Membership> mine) {
         QualityStore.Totals totals = store.totals(scope);
         long judged = totals.judged();
         boolean overHalf = totals.fix() * 2 > judged;
+        List<QualityStore.Parts> parts = judged == 0 ? List.of() : store.parts(scope);
         List<String> notes = new ArrayList<>();
         if (judged == 0) {
             notes.add(messages.get("admin.quality.empty"));
         }
         if (overHalf) {
-            notes.add(messages.get("admin.quality.warning"));
+            notes.add(messages.get(warning(parts)));
         }
         if (totals.unchecked() > 0) {
             notes.add(messages.get("admin.quality.unchecked", totals.unchecked()));
@@ -200,7 +203,64 @@ public class AdminQuality {
         figures.add(time("p95", messages.get("admin.quality.p95"), totals.p95()));
         figures.add(new Figure("wrong", messages.get("admin.quality.wrong"), totals.answered() == 0 ? "—" : percent(totals.wrong(), totals.answered()), null, null,
                 messages.get("admin.quality.wrong.note", totals.wrong(), totals.answered())));
-        return block.figures(figures).tables(List.of(causes(store.causes(scope, CAUSES), chosen)));
+        return block.figures(figures).tables(List.of(parts(parts, chosen, mine), causes(store.causes(scope, CAUSES), chosen)));
+    }
+
+    /** Which part puts more than half at "Cần sửa ngay" (ADR-137): each alone, both, or only the two together. */
+    static String warning(List<QualityStore.Parts> parts) {
+        long judged = sum(parts, QualityStore.Parts::judged);
+        boolean trademark = sum(parts, QualityStore.Parts::trademarkFix) * 2 > judged;
+        boolean rules = sum(parts, QualityStore.Parts::rulesFix) * 2 > judged;
+        if (trademark && rules) {
+            return "admin.quality.warning.both";
+        }
+        return trademark ? "admin.quality.warning.trademark" : rules ? "admin.quality.warning.rules" : "admin.quality.warning";
+    }
+
+    private static long sum(List<QualityStore.Parts> parts, ToLongFunction<QualityStore.Parts> value) {
+        return parts.stream().mapToLong(value).sum();
+    }
+
+    /** The trademark check apart from the missing fields and the rules: for the whole and, when more than one project is shown, for each. */
+    private Table parts(List<QualityStore.Parts> parts, Membership chosen, List<Membership> mine) {
+        boolean byProject = chosen == null && mine.size() > 1;
+        List<Column> columns = new ArrayList<>();
+        if (byProject) {
+            columns.add(new Column(messages.get("admin.quality.parts.project"), false));
+        }
+        columns.add(new Column(messages.get("admin.quality.parts.part"), false));
+        columns.add(new Column(messages.get("workspace.audit.state.error"), true));
+        columns.add(new Column(messages.get("workspace.audit.state.warning"), true));
+        columns.add(new Column(messages.get("workspace.audit.state.clean"), true));
+        List<List<Cell>> rows = new ArrayList<>();
+        addParts(rows, byProject ? messages.get("admin.quality.all") : null, parts);
+        if (byProject) {
+            for (Membership project : mine) {
+                List<QualityStore.Parts> one = parts.stream().filter(p -> project.id().equals(p.projectId())).toList();
+                if (!one.isEmpty()) {
+                    addParts(rows, name(project), one);
+                }
+            }
+        }
+        return new Table("quality-parts", messages.get("admin.quality.parts"), columns, rows, messages.get("admin.quality.empty"));
+    }
+
+    private void addParts(List<List<Cell>> rows, String project, List<QualityStore.Parts> parts) {
+        long judged = sum(parts, QualityStore.Parts::judged);
+        rows.add(part(project, "admin.quality.part.trademark", sum(parts, QualityStore.Parts::trademarkFix), sum(parts, QualityStore.Parts::trademarkWatch), judged));
+        rows.add(part(project, "admin.quality.part.rules", sum(parts, QualityStore.Parts::rulesFix), sum(parts, QualityStore.Parts::rulesWatch), judged));
+    }
+
+    private List<Cell> part(String project, String name, long fix, long watch, long judged) {
+        List<Cell> cells = new ArrayList<>();
+        if (project != null) {
+            cells.add(Cell.text(project));
+        }
+        cells.add(Cell.text(messages.get(name)));
+        for (long count : new long[] {fix, watch, judged - fix - watch}) {
+            cells.add(Cell.number(count + " (" + percent(count, judged) + ")"));
+        }
+        return cells;
     }
 
     private Figure share(String code, String label, long part, long whole, String severity) {

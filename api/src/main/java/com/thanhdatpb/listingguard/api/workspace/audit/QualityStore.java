@@ -116,6 +116,44 @@ public class QualityStore {
                 client, scope.everything(), scope.ids(), client, client, scope.everything(), scope.ids(), client, client);
     }
 
+    /**
+     * How the listings of one project stand for each part of the check (ADR-137): the trademark check apart from the missing fields and the rules, which is every
+     * other pack. Only listings with a whole answer, as {@link Totals#judged}: {@code judged} of them, and how many each part holds at "Cần sửa ngay" and at
+     * "Nên xem". The same listing may be held by both.
+     */
+    public record Parts(UUID projectId, long judged, long trademarkFix, long trademarkWatch, long rulesFix, long rulesWatch) {
+    }
+
+    private static final String PARTS = """
+            WITH scoped AS (
+                SELECT l.id, a.project_id, l.content_hash, l.readings_hash FROM workspace_listing l
+                JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id
+                WHERE l.client_id = ? AND l.deleted_at IS NULL AND l.discontinued_at IS NULL AND (? OR a.project_id = ANY (?))),
+            whole AS (
+                SELECT s.id, s.project_id FROM scoped s JOIN workspace_listing_audit au ON au.listing_id = s.id AND au.client_id = ?
+                WHERE au.trademark_reason IS NOT NULL AND au.trademark_reason NOT IN ('UNAVAILABLE', 'INCOMPLETE')
+                    AND au.content_hash IS NOT DISTINCT FROM s.content_hash AND au.readings_hash IS NOT DISTINCT FROM s.readings_hash),
+            found AS (
+                SELECT f.listing_id,
+                    bool_or(f.pack = 'trademark-risk' AND f.level IN ('error', 'high')) AS trademark_fix,
+                    bool_or(f.pack = 'trademark-risk' AND f.level IN ('warning', 'medium')) AS trademark_watch,
+                    bool_or(f.pack <> 'trademark-risk' AND f.level IN ('error', 'high')) AS rules_fix,
+                    bool_or(f.pack <> 'trademark-risk' AND f.level IN ('warning', 'medium')) AS rules_watch
+                FROM workspace_listing_finding f JOIN whole w ON w.id = f.listing_id WHERE f.client_id = ? GROUP BY f.listing_id)
+            SELECT w.project_id, count(*) AS judged,
+                count(*) FILTER (WHERE n.trademark_fix) AS trademark_fix,
+                count(*) FILTER (WHERE n.trademark_watch AND NOT n.trademark_fix) AS trademark_watch,
+                count(*) FILTER (WHERE n.rules_fix) AS rules_fix,
+                count(*) FILTER (WHERE n.rules_watch AND NOT n.rules_fix) AS rules_watch
+            FROM whole w LEFT JOIN found n ON n.listing_id = w.id
+            GROUP BY w.project_id""";
+
+    public List<Parts> parts(Scope scope) {
+        UUID client = scope.clientId();
+        return jdbc.query(PARTS, (rs, n) -> new Parts(rs.getObject("project_id", UUID.class), rs.getLong("judged"), rs.getLong("trademark_fix"),
+                rs.getLong("trademark_watch"), rs.getLong("rules_fix"), rs.getLong("rules_watch")), client, scope.everything(), scope.ids(), client, client);
+    }
+
     /** A finding of the brand field that the list of ignored marks of a project silences. */
     private static final String BRAND_NAME = "bool_or(field = 'brand' AND (source = 'CATALOG' OR rule_id = 'famous_name'))";
 
