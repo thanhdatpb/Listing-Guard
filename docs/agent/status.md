@@ -8,6 +8,10 @@ Paths in code formatting are repository-relative. This page includes historical 
 - ADR-043 awaits maintainer approval of labelled examples and catalog policy. ADR-044 has a working experimental API and queue, with the final retention policy awaiting the maintainer.
 - Other Proposed ADRs with implemented work and an explicit approval convention include ADR-008–010, ADR-012–013, ADR-015–016, ADR-018, ADR-022–023, ADR-033–034, ADR-036–037 and ADR-040–041. Consult each ADR for scope and approval conditions. ADR-036 additionally requires the maintainer's measurement.
 
+## Clearer import and quality screens, and a count on the server (ADR-137, proposed)
+
+- `feature/import-and-quality-clarity` (on top of `feature/read-more-text`): the Etsy import preview names required fields without a column and how many listings will be "Cần sửa ngay"; "Chất lượng kiểm" and `trademark-setup.sh check` show the trademark check apart from missing fields and rules; "Báo nhầm" from the page of a cause; `scripts/vps/measure-listings.sh` counts the stored listings by level and cause without their content. No migration, no change to `/api/v1`. Not run on the server. [ADR-137](../adr/ADR-137-clearer-import-and-quality-screens.md)
+
 ## The classes of a listing, and words the catalog shows to be ordinary (ADR-134, proposed)
 
 - `feature/etsy-classes-and-catalog-words`: ruleset `trademark-risk-2026-12j`, **not served** (gate not met): Nice classes of a listing from its template, Etsy category, project default or the one product noun of its title (`ListingClasses`); the same classes on printed text, and an optional choice of products in the design check (`workspace_design_check.products`); catalog words of 40 or more multi-word marks are ordinary (`CatalogWordCounts`, V118, `admin catalog word-counts`); "One Piece" needs a cue. With the October catalog: open clean 15 "Cần sửa ngay" and 137 "Nên xem" of 301 (12i: 20 and 135), unseen clean 11 of 60 (19), one more risky row of heldout-2027-01 at "Ổn", p95 489 ms. Synthetic data only. [ADR-134](../adr/ADR-134-the-classes-of-a-product-and-words-the-catalog-shows.md)

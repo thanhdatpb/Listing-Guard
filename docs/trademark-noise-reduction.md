@@ -93,7 +93,7 @@ Từ thường là: từ tiếng Anh (SCOWL), từ viết hoa thường gặp (t
 - Đo với catalog thật: 20/301 listing sạch "Cần sửa ngay" (trước 301), 312/339 listing rủi ro còn được báo; p95 mỗi listing 0,38 giây (trước 6,9) ([ADR-131](adr/ADR-131-faster-similar-search-and-misspelled-brands.md)).
 - Brand của chính người bán mà là nhãn còn hiệu lực vẫn "Cần sửa ngay" ở trường brand: thêm vào allowlist của project.
 - **Quay về 12h:** `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12h.yaml` rồi khởi động lại api. Mỗi lần đổi, kho được rà lại một lượt.
-- Sau khi bật hay đổi bản, xem khối **Chất lượng kiểm** ở "Quản trị → Tổng quan" hoặc `trademark-setup.sh check`: tỉ lệ từng mức và nguyên nhân giữ lại nhiều listing nhất ([ADR-132](adr/ADR-132-the-server-shows-how-well-the-check-does.md)).
+- Sau khi bật hay đổi bản, xem khối **Chất lượng kiểm** ở "Quản trị → Tổng quan" hoặc `trademark-setup.sh check`: tỉ lệ từng mức và nguyên nhân giữ lại nhiều listing nhất ([ADR-132](adr/ADR-132-the-server-shows-how-well-the-check-does.md)). Kiểm nhãn hiệu được đếm riêng với trường thiếu và quy tắc sàn, và lead trả lời "Báo nhầm" được ngay trên trang nguyên nhân; `scripts/vps/measure-listings.sh` đếm các listing đã lưu theo mức và nguyên nhân mà không in nội dung ([ADR-137](adr/ADR-137-clearer-import-and-quality-screens.md)).
 
 ## Loại hàng của listing và từ mà catalog cho là từ thường (ADR-134, pack 12j, chưa phục vụ)
 

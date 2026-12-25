@@ -26,6 +26,14 @@ For each API change, run `./mvnw -B -pl contract-tools verify` and record additi
 - The similar search is asked only about words that are not ordinary and not the listing's own brand, and remembers its answers.
 - No migration, no change to `/api/v1`. [ADR-131](../adr/ADR-131-faster-similar-search-and-misspelled-brands.md)
 
+## Clearer import and quality screens (ADR-137)
+
+- The preview of an Etsy import names the required fields the file has no column for and how many listings will be "Cần sửa ngay" for it, before anything is written. It does not block.
+- "Chất lượng kiểm" shows the trademark check apart from missing fields and marketplace rules, for all projects and for each; the warning over half says which it is, and `trademark-setup.sh check` prints the same.
+- From a cause on that page a lead answers "Báo nhầm" for one listing, with a reason.
+- New on the server: `scripts/vps/measure-listings.sh` counts the stored listings by level and cause, without title, SKU or mark.
+- No migration, no change to `/api/v1`. [ADR-137](../adr/ADR-137-clearer-import-and-quality-screens.md)
+
 ## The classes of a listing, and words the catalog shows to be ordinary (ADR-134)
 
 - New ruleset `trademark-risk-2026-12j`, **in the build but not served**: the gate on the labelled sets is not met, so `trademark-risk-2026-12i` stays served. `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12j.yaml` turns 12j on; removing the variable goes back.
