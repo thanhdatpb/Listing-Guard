@@ -109,6 +109,23 @@ Khi phục vụ 12j:
   Số đếm được tính một lần cho mỗi bản catalog, lúc nhập hoặc kích hoạt; bản nhập trước đó: `docker compose run --rm admin catalog word-counts` rồi khởi động lại api (trên VPS `scripts/vps/trademark-setup.sh words` làm cả hai). Chưa đếm thì api ghi cảnh báo và kiểm như trước.
 - **"One Piece"** chỉ là nhân vật khi có ngữ cảnh (anime, manga, Luffy, Straw Hat, pirate). Không có thì "Nên xem" khi viết đúng "One Piece" hay "ONE PIECE" ở title, tags hoặc chữ in; "arrives in one piece" và "one piece swimsuit" không báo gì.
 
+## Tên trường đại học Mỹ, quân chủng, tổ chức và người nổi tiếng (ADR-135, trong pack 12j, chưa phục vụ)
+
+Pack 12j còn đọc ba danh sách mới và bản 3 của danh sách câu nổi tiếng ([ADR-135](adr/ADR-135-names-of-colleges-services-organisations-and-people.md)). Mọi mục đều ghi nguồn và `unverified`; phần lấy từ Wikidata (CC0)
+được dựng bằng `scripts/build-us-names.py`, phần còn lại viết tay.
+
+| Thấy gì | Mức |
+| --- | --- |
+| Tên đội hay tên trường đại học; trường hoặc biệt danh đứng cạnh nhau, hoặc câu cổ vũ (MICHIGAN FOOTBALL kèm GO BLUE) | Cần sửa ngay |
+| Biệt danh là từ thường đứng cạnh môn thể thao hay tên bang; tên viết tắt đứng một mình; biệt danh nhiều trường dùng chung | Nên xem |
+| Army, Navy, Air Force, Marine Corps, Space Force, Coast Guard, National Guard và cụm gia đình (army dad, navy mom) | Nên xem, kèm câu nói quân chủng cấp phép tên của họ |
+| Girl/Boy Scouts, Red Cross, hội sinh viên chữ Hy Lạp; "cookie dealer" đứng cạnh từ về Scouting | Cần sửa ngay |
+| Họ tên đầy đủ của người nổi tiếng ở title, tags hay chữ in (ở ô khác: Nên xem) | Cần sửa ngay |
+| Tên một từ (Drake, Prince) đứng cạnh từ về nghề của họ | Nên xem |
+
+"Army green", "navy blue", "air dry", "Red Cross stitch" không báo gì. "Let It Go" chỉ báo khi có từ về phim hoặc ca sĩ. Trang "Chất lượng kiểm" xếp nguyên nhân ở ô thương hiệu lên đầu, để lead cho phép
+thương hiệu của chính shop trong dự án.
+
 ## Nice Class của listing
 
 Với 12i (đang phục vụ):
