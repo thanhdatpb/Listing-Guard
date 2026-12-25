@@ -224,10 +224,10 @@ echo 'MemTotal:        8000000 kB' > "$FAKE/meminfo"
 echo LISTING_GUARD_WORKSPACE_DESIGN_CHECK_CONFIRM_READ_TEXT=true > "$FAKE/bad-setting"
 run pictures text --yes; no 'API không lên khi chỉ đọc chữ'; same_env 'API không lên khi chỉ đọc chữ'; [[ $(cat "$FAKE/sidecar") == none ]] || fail 'sidecar vẫn chạy'
 rm "$FAKE/bad-setting"
-run pictures text --yes; ok 'pictures text'; sidecar_runs 'ocr 2g' 'pictures text'; says 'KHÔNG được kiểm'; says 'POSTGRES_MEM_LIMIT=3g'
+run pictures text --yes; ok 'pictures text'; sidecar_runs 'ocr 1536m' 'pictures text'; says 'KHÔNG được kiểm'; says 'POSTGRES_MEM_LIMIT=3g'
 for line in LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=true LISTING_GUARD_AI_SIDECAR_BASE_URL=http://ai-sidecar:8000 LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS=true \
   LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED=true LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED=false LISTING_GUARD_WORKSPACE_DESIGN_CHECK_CONFIRM_READ_TEXT=true \
-  AI_SIDECAR_ENGINES=ocr AI_SIDECAR_MEM_LIMIT=2g; do env_has "$line"; done
+  AI_SIDECAR_ENGINES=ocr AI_SIDECAR_MEM_LIMIT=1536m; do env_has "$line"; done
 keep_env; run pictures text --yes; ok 'pictures text lần hai'; same_env 'pictures text lần hai'
 run status; ok status; says 'bật, sẵn sàng, chỉ đọc chữ'
 echo 4 > "$FAKE/words"; run check; says 'máy chỉ đọc chữ trên ảnh'
@@ -242,6 +242,9 @@ for line in LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED=true LISTING_GUARD_WO
 run pictures text --yes; ok 'pictures text sau pictures on'; run pictures off --yes; ok 'pictures off sau pictures text'
 env_has LISTING_GUARD_WORKSPACE_DESIGN_CHECK_CONFIRM_READ_TEXT=false; env_has LISTING_GUARD_AI_SIDECAR_BASE_URL=; [[ $(cat "$FAKE/sidecar") == none ]] || fail 'sidecar chưa dừng'
 env_has AI_SIDECAR_ENGINES=all; env_has AI_SIDECAR_MEM_LIMIT=3g
+# trần 2g mà bản trước ADR-136 đã đặt vẫn là trần "chỉ đọc chữ": pictures on đổi lại 3g
+sed -i 's/^AI_SIDECAR_ENGINES=all$/AI_SIDECAR_ENGINES=ocr/; s/^AI_SIDECAR_MEM_LIMIT=3g$/AI_SIDECAR_MEM_LIMIT=2g/' "$REPO/.env"
+run pictures on --yes; ok 'pictures on sau trần cũ'; sidecar_runs 'all 3g' 'trần cũ 2g'; env_has AI_SIDECAR_MEM_LIMIT=3g
 
 # ---- pictures ----
 reset; keep_env

@@ -42,7 +42,9 @@ MEMINFO=${LG_MEMINFO:-/proc/meminfo}
 RAM_NEEDED=12000000000
 # chỉ đọc chữ (ADR-133): trần RAM của sidecar và RAM máy tối thiểu, đo ở docs/ocr-and-embedding-measurement.md
 TEXT_RAM_NEEDED=7500000000
-TEXT_MEM=2g
+TEXT_MEM=1536m
+# trần của "chỉ đọc chữ": $TEXT_MEM, hoặc 2g mà bản trước ADR-136 đã đặt; pictures on và off đổi nó lại 3g
+text_limit() { [[ $1 == "$TEXT_MEM" || $1 == 2g ]]; }
 BY_HAND='Người gửi thiết kế phải gõ hết chữ trên ảnh và xác nhận "Đây là tất cả chữ trên ảnh", rồi tự nhìn ảnh tìm logo, nhân vật và sản phẩm.'
 SCOWL=scowl-2020.12.07
 SCOWL_URL=https://downloads.sourceforge.net/project/wordlist/SCOWL/2020.12.07/$SCOWL.tar.gz
@@ -543,11 +545,11 @@ cmd_pictures() {
     on)
       pictures_needs "$RAM_NEEDED" 'AI sidecar đầy đủ cần 12 GB (chỉ đọc chữ: trademark-setup.sh pictures text, từ 8 GB).'
       memory=$(envget AI_SIDECAR_MEM_LIMIT)
-      [[ -n $memory && $memory != "$TEXT_MEM" ]] || memory=3g
+      if [[ -z $memory ]] || text_limit "$memory"; then memory=3g; fi
       changes=("${flags[@]/%/=true}")
       # những dòng pictures text đã thêm thì đổi lại
       [[ -z $(envget AI_SIDECAR_ENGINES) ]] || changes+=(AI_SIDECAR_ENGINES=all)
-      [[ $(envget AI_SIDECAR_MEM_LIMIT) != "$TEXT_MEM" ]] || changes+=(AI_SIDECAR_MEM_LIMIT=3g)
+      ! text_limit "$(envget AI_SIDECAR_MEM_LIMIT)" || changes+=(AI_SIDECAR_MEM_LIMIT=3g)
       [[ -z $(envget "$confirm_text") ]] || changes+=("$confirm_text=false")
       say "Sẽ dựng và chạy AI sidecar trên máy này (đọc chữ và tìm vật thể trong ảnh; chỉ mạng nội bộ), rồi bật kho ảnh, kiểm thiết kế và vật thể."
       echo "  Độ nhạy của phần tìm vật thể trên thiết kế thật chưa được đo."
@@ -570,7 +572,7 @@ cmd_pictures() {
       [[ -z $(envget "$confirm_text") ]] || changes+=("$confirm_text=false")
       # sidecar trở về mặc định: bản cũ hơn không hiểu AI_SIDECAR_ENGINES, nạp cả mô hình vật thể dưới trần của "chỉ đọc chữ" thì hết RAM
       [[ -z $(envget AI_SIDECAR_ENGINES) ]] || changes+=(AI_SIDECAR_ENGINES=all)
-      [[ $(envget AI_SIDECAR_MEM_LIMIT) != "$TEXT_MEM" ]] || changes+=(AI_SIDECAR_MEM_LIMIT=3g)
+      ! text_limit "$(envget AI_SIDECAR_MEM_LIMIT)" || changes+=(AI_SIDECAR_MEM_LIMIT=3g)
       change_env "Tắt đọc chữ và tìm vật thể trong ảnh, thư viện logo và AI sidecar. Kho ảnh, kiểm thiết kế và thiết kế đã bị gỡ giữ nguyên như đang bật hay tắt. Kết quả đã có được giữ lại." "${changes[@]}"
       dc --profile ai stop ai-sidecar >/dev/null 2>&1 || true
       echo "  Đã dừng sidecar. pictures on không bật lại thư viện logo: chạy logos on nếu cần."
