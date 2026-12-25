@@ -1,0 +1,29 @@
+# Profile for the one-shot preview of a new trademark catalog (ADR-140): `trademark-setup.sh catalog latest` runs it on the api service
+# (`docker compose run api`), so every level is decided with the settings the api has. No web server; the database session is read-only, so
+# nothing at all can be written, and no background job starts. The variables of the api service that would change this are set by the script.
+spring:
+  main:
+    web-application-type: none
+  mail:
+    # the sign-in needs a mail sender to start; this process sends nothing
+    host: localhost
+  flyway:
+    # the database is the api's, which migrated it at its own start
+    enabled: false
+  datasource:
+    hikari:
+      data-source-properties:
+        options: "-c default_transaction_read_only=on"
+
+listing-guard:
+  workspace:
+    audit:
+      auto-start: false
+    image-text:
+      auto-start: false
+    design-objects:
+      auto-start: false
+    takedowns:
+      auto-start: false
+    duplicates:
+      auto-start: false

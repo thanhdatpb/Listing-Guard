@@ -86,7 +86,8 @@ class AdminOverviewTest {
         assertThat(waiting(true, dataOf(TODAY.minusDays(AdminOverview.OLD_DATA_DAYS))).figures()).singleElement().satisfies(figure -> {
             assertThat(figure.value()).isEqualTo("45 days old");
             assertThat(figure.href()).isEqualTo("/app/admin/trademark-data");
-            assertThat(figure.note()).isEqualTo("Marks that are newer than Nov 9, 2026 are not in the data yet.");
+            assertThat(figure.note()).isEqualTo("Marks that are newer than Nov 9, 2026 are not in the data yet. "
+                    + "Whoever runs the server can renew it: bash scripts/vps/trademark-setup.sh catalog latest");
             assertThat(figure.severity()).isEqualTo("caution");
         });
         assertThat(waiting(true, new Register(Part.FAILING, true, null)).figures()).singleElement().extracting(Figure::value).isEqualTo("Not in use");

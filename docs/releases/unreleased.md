@@ -26,6 +26,15 @@ For each API change, run `./mvnw -B -pl contract-tools verify` and record additi
 - The similar search is asked only about words that are not ordinary and not the listing's own brand, and remembers its answers.
 - No migration, no change to `/api/v1`. [ADR-131](../adr/ADR-131-faster-similar-search-and-misspelled-brands.md)
 
+## The monthly catalog with one command (ADR-140)
+
+- `bash scripts/vps/trademark-setup.sh catalog latest` downloads the newest USPTO data of the Hugging Face dataset, converts, imports, counts the words, shows how many stored listings would change level (a sample of up to 200, nothing written) and uses it only after a yes. It can be run again after a stop; `catalog --back` returns. [deploy-vps](../deploy-vps.md), section 9.
+- Classes 9 (phone cases) and 27 (doormats) join the import filter (`hf-convert-filters-2026-12`): with the October data 1,447,014 marks instead of 1,040,779 and 780 MB instead of 568 MB (+37%).
+- A similar-mark search no longer scans the whole catalog: right after an import a listing took 9 to 13 s at the 95th percentile, now 0.5 s.
+- "Quản trị" and `trademark-setup.sh check` warn when the data is older than 45 days and name the command. Nothing downloads by itself.
+- `restore.sh` restores with `--no-owner --no-acl`: a dump that names a role the new server lacks no longer fails; grant `lg_eval` again after a restore. [ADR-140](../adr/ADR-140-the-monthly-catalog-with-one-command.md)
+- No migration, no change to `/api/v1`.
+
 ## Fewer findings on ordinary listings (ADR-139)
 
 - Words of goods ("hard shell" on a phone case, sherpa, canvas), a word in its plain sense (apple picking, soccer coach) and the full name of a person who died before 1930 or of a known place (Van Gogh, Mount Everest) are information. Albert Einstein, Frida Kahlo and Bob Ross stay "Nên xem".

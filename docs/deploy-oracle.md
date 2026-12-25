@@ -392,7 +392,10 @@ output is under `health-report/out/`; keep it according to your operational poli
 
 Test a restore on a separate database or disposable host before relying on a backup. The restore script checks that
 the dump can be read, asks before replacing the configured database, stops the API and restores with `pg_restore`.
-The API is left stopped if restoration fails. Use `--yes` only for an explicitly reviewed automated recovery:
+The API is left stopped if restoration fails. It restores no owners and no grants (`--no-owner --no-acl`), so a dump that
+names a role of the old server, such as the read-only `lg_eval` of the [measuring runbook](matching/real-catalog-operator-runbook.md),
+restores on a server without it; grant again what such a role needs (runbook section 2). Use `--yes` only for an explicitly
+reviewed automated recovery:
 
 ```bash
 sudo -u deploy /opt/listing-guard/deploy/oracle/backup.sh
@@ -454,7 +457,7 @@ docker compose --profile prod exec -T postgres sh -c 'export PGPASSWORD="$POSTGR
   psql -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 \
        -c "DROP DATABASE \"$POSTGRES_DB\" WITH (FORCE)" -c "CREATE DATABASE \"$POSTGRES_DB\""'
 docker compose --profile prod exec -T postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" \
-  pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --exit-on-error' < backups/<the dump of step 1>.dump
+  pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-acl --exit-on-error' < backups/<the dump of step 1>.dump
 # set LISTING_GUARD_VERSION=0.6.0 in .env, then:
 docker compose --profile prod up -d --no-deps api
 curl --fail http://127.0.0.1:<API_PORT>/health

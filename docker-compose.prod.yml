@@ -454,7 +454,7 @@ services:
       HF_CONVERT_ALLOW_NETWORK: ${HF_CONVERT_ALLOW_NETWORK:-false}
       HF_CONVERT_STRICT: ${HF_CONVERT_STRICT:-false}
       HF_CONVERT_MIN_YEAR: ${HF_CONVERT_MIN_YEAR:-}
-      HF_FILTERS: ${HF_FILTERS:-classpath:hf/hf-convert-filters-2026-11.yaml}
+      HF_FILTERS: ${HF_FILTERS:-classpath:hf/hf-convert-filters-2026-12.yaml}
     volumes:
       - ./catalogs/raw:/catalogs/raw
 

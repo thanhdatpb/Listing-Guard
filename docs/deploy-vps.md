@@ -21,7 +21,7 @@ Mục lục: [1. Máy](#1-máy-cần-mua) · [2. Bootstrap](#2-bootstrap) · [3.
 |---|---|---|---|
 | CPU | 2 vCPU | 4 vCPU | build image tại máy mất ~1 phút 15 giây với 4 vCPU |
 | RAM | 4 GB | 8 GB | 8 GB: API 2 GB + PostgreSQL 3 GB, còn ~5 GB trống khi rảnh; đủ để build image và chạy `hf-convert` (3 GB) |
-| Đĩa | 40 GB | 160 GB | image ~1,5 GB, mỗi version catalog HF ~300 MB trong DB và trong mỗi dump |
+| Đĩa | 40 GB | 160 GB | image ~1,5 GB, mỗi bản catalog HF ~800 MB trong DB (đo 780 MB với class 9 và 27), dump không chứa index nên nhỏ hơn |
 | OS | Ubuntu 24.04 LTS amd64 | | arm64: dùng [deploy/oracle/bootstrap.sh](../deploy/oracle/bootstrap.sh) hoặc `ALLOW_ARM64=1` (chưa thử) |
 
 - Firewall của nhà cung cấp (Linode Cloud Firewall, Security Group...): **chỉ mở cổng 22 vào**. Không mở 80/443/8080:
@@ -59,7 +59,7 @@ lần sau `tmux attach -t lg`) để một lệnh dài không chết khi SSH r�
 
 ```bash
 cd ~ && git clone https://github.com/thanhdatpb/Listing-Guard.git listing-guard && cd listing-guard
-sudo install -d -o 10001 -g 10001 -m 775 catalogs/raw    # job một lần trong image chạy với uid 10001
+sudo install -d -o 10001 -g "$(id -gn)" -m 2775 catalogs/raw    # job trong image chạy với uid 10001; bạn ghi được để `catalog latest` tải vào
 ```
 
 Repo private: tạo **deploy key read-only** (`ssh-keygen -t ed25519 -f ~/.ssh/lg_deploy`, dán `~/.ssh/lg_deploy.pub` vào
@@ -359,9 +359,7 @@ cd ~/listing-guard
 T=scripts/vps/trademark-setup.sh
 bash $T status                                     # đang bật gì, có gì trong database (chỉ đọc)
 bash $T words                                      # tải SCOWL, kiểm SHA-256, dựng và nạp danh sách từ thông thường
-M=<yyyy-mm>                                        # SỬA dòng này trước khi dán: tháng của dữ liệu trong file
-bash $T catalog catalogs/raw/hf-uspto-$M.jsonl          # nhập, in số nhãn và ngày nguồn, chưa dùng
-bash $T catalog catalogs/raw/hf-uspto-$M.jsonl --pin    # dùng bản đó, nhớ bản cũ; về lại: bash $T catalog --back
+bash $T catalog latest                             # bản dữ liệu mới nhất: tải, chuyển đổi, nhập, xem trước, hỏi rồi mới dùng (xem dưới)
 bash $T noise on                                   # giảm nhiễu, tên nổi tiếng, nhãn dài (cần words trước)
 bash $T designs on                                 # kiểm thiết kế và kho ảnh; không cần sidecar, không cần 12 GB RAM
 bash $T preview on                                 # tab "Xem trước" của listing và kho ảnh; cũng không cần sidecar
@@ -394,40 +392,33 @@ mức, thời gian kiểm một listing, tỉ lệ "Báo nhầm" và nguyên nh�
 ([ADR-132](adr/ADR-132-the-server-shows-how-well-the-check-does.md)). Cách dùng:
 [kiểm thiết kế](design-check.md), [thiết kế đã bị gỡ](taken-down-designs.md), [thư viện logo](logo-gallery.md) (thư viện trống thì `logos on` chỉ báo và vẫn bật).
 
-**Catalog mỗi tháng.** Nhập lại tháng đang dùng không đổi gì: cùng file thì script nói "Catalog này đã có sẵn trong database", thêm `--pin` thì
-"Catalog này đang được dùng", `.env` giữ nguyên. File khác mà cùng tên thì bị từ chối. Muốn có dữ liệu mới thì làm trọn các bước dưới đây với tháng
-mới: thư mục mới `catalogs/raw/hf-<yyyy-mm>`, tên file mới, nhập, rồi `--pin`. Lần đầu cũng làm như vậy. `bash $T status` cho biết bản đang dùng.
+**Catalog mỗi tháng** ([ADR-140](adr/ADR-140-the-monthly-catalog-with-one-command.md)). Trang **Quản trị** và `check` báo khi dữ liệu đã hơn 45 ngày. Không có gì tự tải:
+một người chạy:
 
 ```bash
 cd ~/listing-guard
-T=scripts/vps/trademark-setup.sh
-M=<yyyy-mm>                                        # SỬA: tháng của dữ liệu trong bản mới
-D=catalogs/raw/hf-$M
-REV=$(curl -fsSL --retry 3 https://huggingface.co/api/datasets/illeatmyhat/uspto-trademarks | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])')
-echo "REV=$REV"                                    # commit mới nhất của dataset, ghi lại số này
-B=https://huggingface.co/datasets/illeatmyhat/uspto-trademarks/resolve/$REV
-mkdir -p $D/profile && curl -fsSL --retry 3 "$B/profile/build_lineage.json" -o $D/profile/build_lineage.json
-DAY=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data_current_through"])' $D/profile/build_lineage.json)
-if [[ -n $REV && $DAY == $M-* ]]; then
-  echo "Dữ liệu tới ngày $DAY, đúng tháng $M. Tải file lớn."
-  for f in lookups/status_codes.csv lookups/_sources.json data/intl_class/data_0.parquet data/case_file/data_0.parquet; do
-    mkdir -p "$D/$(dirname $f)" && curl -fL --retry 3 "$B/$f" -o "$D/$f" || { echo "DỪNG: tải $f lỗi."; break; }
-  done
-else echo "DỪNG: dữ liệu tới ngày '$DAY', không thuộc tháng $M. Chưa tải file lớn. Sửa M rồi làm lại từ đầu, hoặc đợi bản mới."; fi
-docker compose --profile prod --profile tools run --rm --build hf-convert --input=hf-$M --output=hf-uspto-$M.jsonl \
-  --distinctiveness=distinctiveness-2026-11        # tên của một bộ ngưỡng, không phải tháng: giữ nguyên
-bash $T catalog catalogs/raw/hf-uspto-$M.jsonl          # nhập, in số nhãn và ngày nguồn, chưa dùng
-bash $T catalog catalogs/raw/hf-uspto-$M.jsonl --pin    # dùng bản mới; về lại bản cũ: bash $T catalog --back
-bash $T check
+bash scripts/vps/trademark-setup.sh catalog latest
 ```
 
-- Thấy `DỪNG` thì đừng chạy các dòng sau.
-- `hf-convert` in `the conversion is INCOMPLETE` thì không nhập: đọc các dòng lý do nó in ra, tải lại rồi chuyển đổi lại. Lỡ dán tiếp cũng không sao: `catalog` đọc báo cáo cạnh file,
-  từ chối và nói "Chưa đổi gì"; bản đang dùng giữ nguyên.
-- `REV` là bản mới nhất lúc chạy. Đọc card ở [trang dataset](https://huggingface.co/datasets/illeatmyhat/uspto-trademarks) khi có bản mới: điều khoản có thể đổi.
+Lệnh này:
 
-Bản mới có thể có thêm file hoặc tên file khác: xem danh sách file ở trang dataset và [trademark-catalog.md](trademark-catalog.md#hugging-face-source-hf-convert).
-Script lấy tên nguồn, giấy phép và ngày từ báo cáo mà `hf-convert` ghi cạnh file. File từ nguồn khác thì ghi rõ
+1. hỏi dataset bản mới nhất, in tháng và dung lượng; dừng ở đó khi không mới hơn bản đang dùng, hoặc khi card ghi giấy phép khác với khi đã đọc;
+2. kiểm đĩa, RAM và (khi kho listing bật) API đã có bước xem trước, rồi hỏi bạn đã đọc điều khoản và đồng ý tải;
+3. tải vào `catalogs/raw/hf-<yyyy-mm>-<commit>`, kiểm kích thước và mã băm từng file; dừng giữa chừng thì chạy lại, phần đã tải được dùng tiếp;
+4. chuyển đổi bằng `hf-convert` (đã chuyển đổi rồi thì không làm lại), nhập thành một bản mới, đếm từ;
+5. xem trước: kiểm tối đa 200 listing đang bán với catalog đang dùng rồi với bản mới, in số listing đổi mức, không ghi gì;
+6. hỏi trước khi ghim bản mới. Về lại: `bash scripts/vps/trademark-setup.sh catalog --back`. `--yes` không hỏi gì, kể cả trước khi ghim.
+
+Sau đó `bash scripts/vps/trademark-setup.sh check`. Lệnh báo không ghi được `catalogs/raw` (máy cài trước ADR-140, thư mục thuộc uid 10001) thì chạy một lần:
+`sudo chgrp "$(id -gn)" catalogs/raw && sudo chmod 2775 catalogs/raw`.
+
+Mỗi lần, ước lượng: tải khoảng 780 MB (khoảng 350 MB trong đó là hai phần `case_file` cũ mà dataset còn để lại; `hf-convert` giữ dòng mới nhất
+của mỗi serial), file chuyển đổi khoảng 500 MB, database thêm khoảng 800 MB cho mỗi bản (bản cũ ở lại để về lại được), cần trống thêm 6 GB đĩa;
+cả lệnh khoảng 10–30 phút tuỳ tốc độ tải (lần đầu còn dựng image `hf-convert`). Thư mục
+`catalogs/raw/hf-*` và file `.jsonl` của tháng trước không còn dùng, xoá tay được. Dataset đổi cách để file thì tải và chuyển đổi tay theo
+[trademark-catalog.md](trademark-catalog.md#hugging-face-source-hf-convert), rồi `catalog <file.jsonl> --pin`.
+
+Với `catalog <file.jsonl>`, script lấy tên nguồn, giấy phép và ngày từ báo cáo mà `hf-convert` ghi cạnh file. File từ nguồn khác thì ghi rõ
 `--source=`, `--url=`, `--license=` và `--source-date=`. Máy 8 GB convert được tại chỗ (64 giây); máy 4 GB thì convert ở máy khác.
 
 **Đo trên thiết kế thật**, ngay trên máy chủ, chỉ in tổng số, không lưu gì:
@@ -486,6 +477,8 @@ Cần biết trước khi bật:
    Chép thêm `~/lg-catalogs/` và `catalogs/raw/*.jsonl` nếu muốn import lại catalog (catalog đã nằm trong dump).
 4. **Máy mới:** chạy `docker compose --profile prod up -d postgres`, rồi `./deploy/oracle/restore.sh backups/<file>.dump`
    (script hỏi xác nhận, restore xong sẽ bật API). Kiểm tra `curl -fsS http://127.0.0.1:18080/health` và [mục 7](#7-kiểm-tra) trên loopback.
+   Dump được phục hồi không kèm chủ sở hữu và quyền (`--no-owner --no-acl`), nên role riêng của máy cũ không làm nó dừng; role nào đã cấp
+   thêm (ví dụ `lg_eval` của [runbook đo](matching/real-catalog-operator-runbook.md), mục 2) thì cấp lại.
 5. **Đổi tunnel:**
    - Cách đơn giản là dùng lại token cũ: `docker compose --profile prod up -d cloudflared` trên máy mới, rồi **dừng
      cloudflared trên máy cũ**. Hai connector cùng chạy thì Cloudflare chia request cho cả hai.

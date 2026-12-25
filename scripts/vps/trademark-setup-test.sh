@@ -8,8 +8,17 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 SCRIPT=$ROOT/scripts/vps/trademark-setup.sh
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/trademark-setup-test.XXXXXX")
-trap 'rm -rf -- "${TMP:?}"' EXIT
+SERVER=''
+trap '[[ -z $SERVER ]] || kill "$SERVER" 2>/dev/null || true; rm -rf -- "${TMP:?}"' EXIT
 mkdir -p "$TMP/bin"
+export REAL_CURL; REAL_CURL=$(command -v curl)
+# Windows: "python3" có thể chỉ là lối tắt tới cửa hàng, và Python ở đó in CRLF
+PYTHON=python3
+if ! python3 -c '' 2>/dev/null; then
+  PYTHON=$(command -v python)
+  printf '#!/usr/bin/env bash\nset -o pipefail\n"%s" -X utf8 "$@" | tr -d "\\r"\n' "$PYTHON" > "$TMP/bin/python3"
+  chmod +x "$TMP/bin/python3"
+fi
 
 # ---- bản giả ----
 cat > "$TMP/bin/docker" <<'EOF'
@@ -25,6 +34,7 @@ while [[ $1 == --profile ]]; do shift 2; done
 command=$1; shift
 case $command in
   exec)
+    if [[ ${2:-} == api ]]; then [[ ! -f $FAKE/old-api ]]; exit; fi
     sql=$(cat)
     [[ ! -f $FAKE/db-down ]] || exit 1
     case $sql in
@@ -32,6 +42,7 @@ case $command in
       *trademark_catalog_word_count*) cat "$FAKE/uncounted" ;;
       *common_english_words*) cat "$FAKE/words" ;;
       *logo_gallery*) cat "$FAKE/logos" ;;
+      *"SELECT source_date FROM"*|*"SELECT v.source_date FROM"*) cat "$FAKE/served-date" 2>/dev/null || true ;;
       *"ORDER BY id DESC LIMIT 10"*) while read -r v; do echo "$v|3|2026-10-01|2026-12-22"; done < "$FAKE/catalogs" ;;
       *"SELECT version FROM"*) want=$(sed -E "s/.*version = '([^']*)'.*/\1/" <<< "$sql"); grep -xF "$want" "$FAKE/catalogs" || true ;;
       *"' nhãn, ngày nguồn '"*) echo '3 nhãn, ngày nguồn 2026-10-01' ;;
@@ -56,7 +67,9 @@ case $command in
       case $1 in
         --name) name=$2; shift 2 ;;
         -v) case $2 in *:/catalogs/manifest.yaml:ro) manifest=${2%%:/catalogs*} ;; *:/words:ro) words=${2%%:/words*} ;; esac; shift 2 ;;
-        --rm|-T) shift ;;
+        --rm|-T|--build) shift ;;
+        --user) shift 2 ;;
+        -e) echo "$2" >> "$FAKE/run-env"; shift 2 ;;
         *) break ;;
       esac
     done
@@ -68,6 +81,18 @@ case $command in
       [[ -s $words/${4##*/} ]] || exit 1
       wc -l < "$words/${4##*/}" | tr -d ' ' > "$FAKE/words"
       echo "Stored the common word list x"
+    elif [[ $1 == hf-convert ]]; then
+      input=''; output=''
+      for a in "$@"; do case $a in --input=*) input=${a#*=} ;; --output=*) output=${a#*=} ;; esac; done
+      raw=$LG_REPO/catalogs/raw
+      [[ -f $raw/$input/data/case_file/data_1.parquet ]] || exit 1
+      printf '{"mark":"zonqora"}\n' > "$raw/$output"
+      sha=$(sha256sum "$raw/$output" | cut -d' ' -f1)
+      printf '{"completeness":"COMPLETE","outputSha256":"%s","source":{"source_name":"Fake","url":"https://example.invalid","license":"synthetic","source_date":"2026-11-30"}}' "$sha" > "$raw/$output.report.json"
+      echo "sha256: $sha"
+    elif [[ $1 == api ]]; then
+      [[ ! -f $FAKE/preview-bad ]] || { echo 'preview failed: secret-in-log'; exit 1; }
+      printf '%s\n' 'starting: secret-in-log' '=== catalog-preview ===' "Xem trước catalog ${2#--catalog=}: kiểm thử 2 trên 2 listing đang bán, không ghi gì." 'Đổi mức: 1' '=== catalog-preview: end ==='
     else
       label=${2#--catalog=}
       grep -q "version: $label\$" "$manifest" || { echo "no such catalog"; exit 1; }
@@ -84,6 +109,7 @@ cat > "$TMP/bin/curl" <<'EOF'
 printf 'curl %s\n' "$*" >> "$FAKE/calls"
 out=''; for ((i = 1; i <= $#; i++)); do [[ ${!i} == -o ]] && { j=$((i + 1)); out=${!j}; }; done
 case "$*" in
+  *"${LG_DATASET_URL:-no-dataset}"/*) exec "$REAL_CURL" "$@" ;;
   */health*) cat "$FAKE/health" ;;
   *capabilities*) cat > /dev/null; echo '{"trademarkCatalog":{"state":"READY"}}' ;;
   *SCOWL*) cp "$FAKE/scowl.tar.gz" "$out" ;;
@@ -126,7 +152,7 @@ LISTING_GUARD_CONSOLE_MODE=workspace
 LISTING_GUARD_TSDR_API_KEY=secret-key
 EOF
   echo 0 > "$FAKE/words"; echo 0 > "$FAKE/uncounted"; echo 0 > "$FAKE/logos"; : > "$FAKE/quality"; echo old-9z > "$FAKE/catalogs"; echo 200 > "$FAKE/health"; echo none > "$FAKE/sidecar"
-  echo 'MemTotal:       16000000 kB' > "$FAKE/meminfo"; : > "$FAKE/calls"
+  printf 'MemTotal:       16000000 kB\nMemAvailable:   12000000 kB\n' > "$FAKE/meminfo"; : > "$FAKE/calls"
 }
 ALL=$TMP/all-output; : > "$ALL"
 run() { local rc=0; bash "$SCRIPT" "$@" > "$TMP/out" 2>&1 < /dev/null || rc=$?; cat "$TMP/out" >> "$ALL"; echo $rc > "$TMP/rc"; }
@@ -441,6 +467,143 @@ if command -v script >/dev/null; then
   env_has LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED=true
   cat "$TMP/out" >> "$ALL"
 fi
+
+# ---- catalog latest (ADR-140): dataset bịa trên một máy chủ file ở 127.0.0.1, không có gì ra mạng ----
+REV=$(printf 'a%.0s' {1..40})
+DS=datasets/illeatmyhat/uspto-trademarks
+SITE=$TMP/site
+FILES=$SITE/$DS/resolve/$REV
+mkdir -p "$FILES/data/case_file" "$FILES/data/intl_class" "$FILES/lookups" "$FILES/profile" "$SITE/api/$DS/revision" "$SITE/api/$DS/tree"
+printf 'case-file %s\n' {1..400} > "$FILES/data/case_file/data_0.parquet"
+printf 'case-file-two %s\n' {1..100} > "$FILES/data/case_file/data_1.parquet"
+printf 'class %s\n' {1..200} > "$FILES/data/intl_class/data_0.parquet"
+printf '"code","label"\n"1","made up"\n' > "$FILES/lookups/status_codes.csv"
+printf '{"made":"up"}\n' > "$FILES/lookups/_sources.json"
+printf '{"data_current_through":"2026-11-30"}\n' > "$FILES/profile/build_lineage.json"
+echo 'a card that is not downloaded' > "$FILES/README.md"
+card() { printf '{"sha":"%s","cardData":{"license":"other","license_name":"%s"}}\n' "$REV" "$1" > "$SITE/api/$DS/revision/main"; }
+card us-government-work
+python3 -I - "$FILES" "$SITE/api/$DS/tree/$REV" <<'PY'
+import hashlib, json, os, sys
+root, out = sys.argv[1], sys.argv[2]
+entries = [{"type": "directory", "path": "data", "size": 0, "oid": "0" * 40}]
+for folder, _, names in os.walk(root):
+    for name in sorted(names):
+        path = os.path.join(folder, name)
+        with open(path, "rb") as source:
+            data = source.read()
+        entry = {"type": "file", "path": os.path.relpath(path, root).replace(os.sep, "/"), "size": len(data),
+                 "oid": hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()}
+        if name.endswith(".parquet"):
+            entry["lfs"] = {"oid": hashlib.sha256(data).hexdigest(), "size": len(data)}
+        entries.append(entry)
+with open(out, "w", encoding="utf-8") as target:
+    json.dump(entries, target)
+PY
+# như trang dataset: file tải tiếp được theo Range; "no-range" tắt Range, "paged" nói danh sách file còn trang sau
+cat > "$TMP/serve.py" <<'PY'
+import http.server, os, sys
+
+root, log, port_file = sys.argv[1], sys.argv[2], sys.argv[3]
+
+
+class Files(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        path = os.path.join(root, *self.path.split("?")[0].strip("/").split("/"))
+        wanted = self.headers.get("Range", "")
+        with open(log, "a", encoding="utf-8") as out:
+            out.write(self.path + " " + wanted + "\n")
+        if not os.path.isfile(path):
+            self.send_error(404)
+            return
+        with open(path, "rb") as source:
+            data = source.read()
+        start = 0
+        if wanted.startswith("bytes=") and not os.path.exists(os.path.join(root, "no-range")):
+            start = int(wanted[6:].split("-")[0])
+            self.send_response(206)
+            self.send_header("Content-Range", f"bytes {start}-{len(data) - 1}/{len(data)}")
+        else:
+            self.send_response(200)
+        if "/tree/" in self.path and os.path.exists(os.path.join(root, "paged")):
+            self.send_header("Link", '<next-page>; rel="next"')
+        self.send_header("Content-Length", str(len(data) - start))
+        self.end_headers()
+        self.wfile.write(data[start:])
+
+    def log_message(self, *args):
+        pass
+
+
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Files)
+with open(port_file, "w", encoding="utf-8") as out:
+    out.write(str(server.server_address[1]))
+server.serve_forever()
+PY
+"$PYTHON" -I "$TMP/serve.py" "$SITE" "$TMP/server.log" "$TMP/port" &
+SERVER=$!
+for _ in {1..200}; do [[ -s $TMP/port ]] && break; sleep 0.1; done
+[[ -s $TMP/port ]] || { echo 'FAIL: máy chủ file không chạy'; exit 1; }
+export LG_DATASET_URL=http://127.0.0.1:$(cat "$TMP/port") LG_CATALOG_DISK=1000000
+
+RAW=catalogs/raw/hf-2026-11-${REV:0:8}
+NEW=hf-uspto-2026-11-${REV:0:8}-0a1b
+latest() { : > "$TMP/server.log"; : > "$FAKE/calls"; : > "$FAKE/run-env"; run catalog latest "$@"; }
+fetched() { grep -c "resolve/$REV/data/" "$TMP/server.log" || true; }   # số lần xin file lớn
+nothing_fetched() { [[ $(fetched) == 0 ]] || fail "$1: đã tải file lớn"; }
+
+# không mới hơn bản đang dùng thì dừng ở đó
+reset; keep_env; echo 2026-11-30 > "$FAKE/served-date"
+latest --yes; ok 'latest khi không có gì mới'; says 'Không có gì mới'; same_env 'không có gì mới'; nothing_fetched 'không có gì mới'
+# không tải gì khi chưa được đồng ý, khi giấy phép đổi hay khi máy không đủ chỗ
+echo 2026-10-31 > "$FAKE/served-date"
+latest; no 'latest không có ai để hỏi'; says '--yes'; says 'tháng 2026-11'; nothing_fetched 'chưa đồng ý'
+latest --pin; no 'latest --pin'; says 'không nhận thêm tuỳ chọn'
+card something-else; latest --yes; no 'giấy phép đổi'; says 'ghi giấy phép khác'; nothing_fetched 'giấy phép đổi'; card us-government-work
+touch "$SITE/paged"; latest --yes; no 'danh sách file hai trang'; says 'dài hơn một trang'; nothing_fetched 'hai trang'; rm "$SITE/paged"
+printf 'MemTotal: 16000000 kB\nMemAvailable: 900000 kB\n' > "$FAKE/meminfo"; latest --yes; no 'thiếu RAM'; says 'RAM trống'; nothing_fetched 'thiếu RAM'
+printf 'MemTotal: 16000000 kB\nMemAvailable: 12000000 kB\n' > "$FAKE/meminfo"
+export LG_CATALOG_DISK=999999999999999; latest --yes; export LG_CATALOG_DISK=1000000; no 'thiếu đĩa'; says 'Thiếu đĩa'; nothing_fetched 'thiếu đĩa'
+touch "$FAKE/old-api"; latest --yes; no 'API cũ'; says 'chưa có bước xem trước'; nothing_fetched 'API cũ'; rm "$FAKE/old-api"
+same_env 'latest bị từ chối'
+
+# dừng giữa chừng thì tải tiếp; file sai mã băm (cùng kích thước) bị xoá và không được chuyển đổi
+mkdir -p "$REPO/$RAW/data/case_file"
+head -c 100 "$FILES/data/case_file/data_0.parquet" > "$REPO/$RAW/data/case_file/data_0.parquet.part"
+cp "$FILES/data/case_file/data_1.parquet" "$TMP/data_1"
+sed -i 's/^case-file-two 1$/case-file-two 9/' "$FILES/data/case_file/data_1.parquet"
+latest --yes; no 'file sai mã băm'; says 'mã băm'; same_env 'file sai mã băm'
+grep -q "data/case_file/data_0.parquet bytes=100-" "$TMP/server.log" || fail 'không tải tiếp từ phần đã có'
+[[ ! -e $REPO/$RAW/data/case_file/data_1.parquet && ! -e $REPO/$RAW/data/case_file/data_1.parquet.part ]] || fail 'file sai mã băm được giữ'
+! grep -q hf-convert "$FAKE/calls" || fail 'đã chuyển đổi khi tải chưa xong'
+cp "$TMP/data_1" "$FILES/data/case_file/data_1.parquet"
+# máy chủ không tải tiếp được thì tải lại file đó; xem trước hỏng thì chưa dùng bản mới
+touch "$SITE/no-range" "$FAKE/preview-bad"
+head -c 50 "$FILES/data/case_file/data_1.parquet" > "$REPO/$RAW/data/case_file/data_1.parquet.part"
+latest --yes; no 'xem trước hỏng'; says 'chưa dùng bản mới'; says_not 'secret-in-log'; same_env 'xem trước hỏng'
+rm "$SITE/no-range" "$FAKE/preview-bad"
+for f in data/case_file/data_0.parquet data/case_file/data_1.parquet data/intl_class/data_0.parquet lookups/status_codes.csv lookups/_sources.json profile/build_lineage.json; do
+  cmp -s "$FILES/$f" "$REPO/$RAW/$f" || fail "file tải về khác file trên máy chủ: $f"
+done
+[[ ! -e $REPO/$RAW/README.md ]] || fail 'đã tải cả file không cần'
+
+# chạy lại: không tải, không chuyển đổi lại; xem trước rồi mới ghim
+latest --yes; ok 'catalog latest'; says 'Đã chuyển đổi rồi'; says 'đã có sẵn'; says 'Đổi mức: 1'; says_not 'secret-in-log'; says_not 'với --pin'
+nothing_fetched 'chạy lại'; env_has "TRADEMARK_CATALOG_VERSION=$NEW"; env_has TRADEMARK_FOLLOW_ACTIVATION=false; runs_env 'catalog latest'
+grep -qx 'SPRING_PROFILES_ACTIVE=prod,catalog-preview' "$FAKE/run-env" || fail 'xem trước không chạy với profile của API'
+echo 2026-11-30 > "$FAKE/served-date"; keep_env
+latest --yes; ok 'latest sau khi đã dùng'; says 'Không có gì mới'; same_env 'latest sau khi đã dùng'
+run catalog --back --yes; ok 'catalog --back sau latest'; env_has TRADEMARK_CATALOG_VERSION=old-9z
+# kiểm tra nền tắt: không xem trước được, vẫn hỏi rồi mới ghim
+echo 2026-10-31 > "$FAKE/served-date"
+sed -i 's/^LISTING_GUARD_WORKSPACE_AUDIT_ENABLED=.*/LISTING_GUARD_WORKSPACE_AUDIT_ENABLED=false/' "$REPO/.env"
+latest --yes; ok 'latest khi kiểm tra nền tắt'; says 'Không xem trước được'; env_has "TRADEMARK_CATALOG_VERSION=$NEW"
+! grep -q SPRING_PROFILES_ACTIVE "$FAKE/run-env" || fail 'đã chạy xem trước khi kiểm tra nền tắt'
+
+# check nói khi dữ liệu cũ hơn 45 ngày, và nói lệnh
+echo 4 > "$FAKE/words"; echo 2020-01-01 > "$FAKE/served-date"; run check
+says 'WARN  Dữ liệu nhãn hiệu tới ngày 2020-01-01'; says 'trademark-setup.sh catalog latest'
+date -u +%F > "$FAKE/served-date"; run check; says_not 'Dữ liệu nhãn hiệu tới ngày'
 
 # ---- không có giá trị nào của .env trong mọi thứ đã in ----
 if grep -nE 'secret-|18080|with=equals' "$ALL"; then fail 'đã in một giá trị của .env hoặc nhật ký của job'; fi

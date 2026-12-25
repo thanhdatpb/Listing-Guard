@@ -71,6 +71,9 @@ file. Its card says the data is a US government work (public domain). The `hf-co
 `trademark-import` loads like any other ([ADR-030](adr/ADR-030-hugging-face-uspto-parquet-source.md), which also holds the column
 names, the measurements and the open questions). The job needs no USPTO key, no database and no network.
 
+On a deployed server one command does all the steps below, and the preview of the stored listings:
+`bash scripts/vps/trademark-setup.sh catalog latest` ([deploy-vps section 9](deploy-vps.md), [ADR-140](adr/ADR-140-the-monthly-catalog-with-one-command.md)).
+
 1. **Check the terms.** Read the dataset card. The rebuild is a third party's and Listing Guard has not checked it; you are
    responsible for the use.
 2. **Download** into `catalogs/raw/hf/` (git-ignored), keeping the repository's layout: the `case_file` and `intl_class` Parquet
@@ -100,14 +103,14 @@ names, the measurements and the open questions). The job needs no USPTO key, no 
    ```
 
    It writes `catalogs/raw/hf-uspto-2026-10.jsonl`, keeping for each serial number its latest row, a live status code (the
-   dataset's Live/Registered and Live/Pending codes), at least one of the Nice classes 14, 16, 18, 20, 21, 24, 25 and 28, and only
+   dataset's Live/Registered and Live/Pending codes), at least one of the Nice classes 9, 14, 16, 18, 20, 21, 24, 25, 27 and 28, and only
    marks with words of at least two letters or digits. It also writes `hf-uspto-2026-10.jsonl.report.json`: rows read, serial
    numbers, written, removed as not live by status code, filtered by each reason, the files with their SHA-256, the build and its
-   date. Finally it prints the `sha256` and a manifest entry. The filters are `hf/hf-convert-filters-2026-11.yaml` (every value
+   date. Finally it prints the `sha256` and a manifest entry. The filters are `hf/hf-convert-filters-2026-12.yaml` (every value
    `unverified`); to change one, copy it with a new `version` into `catalogs/raw/` and pass
    `HF_FILTERS=file:/catalogs/raw/<copy>.yaml`. An `INCOMPLETE` run (a missing lineage or lookup, a file of the build missing, two
    different rows for one serial number) still writes the file but says why: do not deploy it before you read the problems. On the
-   dev machine the default run wrote 1,224,122 marks (104 MB) in about a minute with DuckDB at 2 GB.
+   dev machine the default run wrote 1,761,839 marks (505 MB) of the October 2026 data in about two minutes with DuckDB at 2 GB.
 
    The job is also a plain jar: `./mvnw -B -pl hf-convert -am package`, then
    `CATALOGS_DIR=catalogs java -jar hf-convert/target/listing-guard-hf-convert.jar --input=hf --output=<name>.jsonl`.

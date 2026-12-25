@@ -68,7 +68,7 @@ docker compose --env-file "$ENV_FILE" "${compose_args[@]}" --profile prod exec -
   sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_restore --list' < "$DUMP_FILE" >/dev/null
 docker compose --env-file "$ENV_FILE" "${compose_args[@]}" --profile prod stop api
 docker compose --env-file "$ENV_FILE" "${compose_args[@]}" --profile prod exec -T postgres \
-  sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner --exit-on-error' \
+  sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner --no-acl --exit-on-error' \
   < "$DUMP_FILE"
 # The pictures that go with this dump (ADR-081): the folder is emptied and filled from the archive. Without an archive it is left as it is.
 if [[ -f $ASSETS_FILE ]]; then

@@ -99,7 +99,7 @@ final class ReadOnlyJdbcCatalog implements TrademarkCatalog {
         try {
             try (PreparedStatement settings = connection.prepareStatement(
                     "SELECT set_config('pg_trgm.similarity_threshold', ?, true), "
-                            + "set_config('plan_cache_mode', 'force_custom_plan', true)")) {
+                            + "set_config('plan_cache_mode', 'force_custom_plan', true), set_config('enable_seqscan', 'off', true)")) {
                 settings.setString(1, BigDecimal.valueOf(threshold).toPlainString());
                 settings.execute();
             }

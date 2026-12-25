@@ -173,6 +173,10 @@ class PostgresTrademarkCatalogContractTest {
             var rows = statement.getResultSet();
             rows.next();
             assertThat(rows.getString(1)).isEqualTo("auto");
+            statement.execute("SELECT current_setting('enable_seqscan')");
+            var scans = statement.getResultSet();
+            scans.next();
+            assertThat(scans.getString(1)).isEqualTo("on");
         }
     }
 }
