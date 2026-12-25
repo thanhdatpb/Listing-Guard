@@ -1,10 +1,13 @@
 package com.thanhdatpb.listingguard.trademark.rules;
 
+import com.thanhdatpb.listingguard.trademark.AdjustmentReason;
 import com.thanhdatpb.listingguard.trademark.MatchType;
+import com.thanhdatpb.listingguard.trademark.RiskAdjustment;
 import com.thanhdatpb.listingguard.trademark.RiskLevel;
 import com.thanhdatpb.listingguard.trademark.config.FamousNameSettings;
 import com.thanhdatpb.listingguard.trademark.config.OrdinaryWords;
 import com.thanhdatpb.listingguard.trademark.config.RuleIds;
+import com.thanhdatpb.listingguard.trademark.config.Templates;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
 import com.thanhdatpb.listingguard.trademark.normalize.NormalizedField;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
@@ -12,14 +15,15 @@ import com.thanhdatpb.listingguard.trademark.normalize.Token;
 import com.thanhdatpb.listingguard.trademark.scoring.FamousNames;
 import com.thanhdatpb.listingguard.trademark.scoring.MisspelledBrands;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * Names of the lists of well-known names (ADR-115). It needs no catalog, like the watchlist, and a finding has no source record: being on a list says nothing about
- * a registration. Where the catalog finds the same place, {@link Precedence} keeps the one of the higher level.
+ * Names of the lists of well-known names (ADR-115). It needs no catalog, like the watchlist, and a finding claims a registration only where the catalog holds the
+ * same words (ADR-138). Where the catalog finds the same place, {@link Precedence} keeps the one of the higher level.
  */
 final class FamousNameRule implements TrademarkRule {
 
@@ -27,6 +31,9 @@ final class FamousNameRule implements TrademarkRule {
     static final String INSTEAD = "instead";
     /** The placeholder that tells the scanner which group's sentence to use. */
     static final String GROUP = "group";
+    /** What kind of name it is, in the ruleset's words, and the sentence about the catalog's mark (ADR-138). */
+    private static final String KIND = "kind";
+    private static final String CATALOG = "catalog";
 
     private final FamousNames names;
     /** Null when the ruleset looks for no misspelled brand (ADR-131). */
@@ -63,34 +70,48 @@ final class FamousNameRule implements TrademarkRule {
     @Override
     public List<Candidate> apply(ScanContext context, List<Candidate> soFar) {
         FamousNameSettings settings = context.ruleset().famousName();
+        FamousNameSettings.Fame fame = settings.fame();
         List<NormalizedField> fields = context.fields();
         List<Candidate> result = new ArrayList<>(soFar);
         List<List<String>> texts = fields.stream().map(field -> field.tokens().stream().map(Token::text).toList()).toList();
-        for (FamousNames.Match match : names.find(texts, context::beside)) {
+        for (FamousNames.Match match : names.find(texts, context::beside, context.printed(), context.manyMarks())) {
             if (match.group() == FamousNames.Group.CHARACTER_ORDINARY_SENSE && !writtenAsName(context, settings, match)) {
                 continue;
             }
+            NormalizedField field = fields.get(match.text());
+            // ADR-138: without a word of its field an everyday word is a name only in the title, or as the whole printed text
+            if (match.group() == FamousNames.Group.EVERYDAY_NAME && !(context.printed()
+                    ? match.start() == 0 && match.endExclusive() == field.tokens().size() : base(field.name()).equals("title"))) {
+                continue;
+            }
             // a full name is FULL_NAME in the fields the ruleset names and in printed text; elsewhere it is a person's name as of the Wikidata snapshot
-            FamousNames.Group group = match.group() == FamousNames.Group.FULL_NAME && !context.printed() && !fullNameField(settings, fields.get(match.text()))
+            FamousNames.Group group = match.group() == FamousNames.Group.FULL_NAME && !context.printed() && !settings.fullNameFields().contains(base(field.name()))
                     ? FamousNames.Group.PERSON : match.group();
             RiskLevel risk = settings.of(group).risk();
-            if (match.review() && risk == RiskLevel.HIGH) {
+            // a match to review is "Nên xem"; with ADR-138 so is a name outside the fields buyers and marketplaces read first
+            if (risk == RiskLevel.HIGH && (match.review() || fame != null && !context.printed() && !fame.fields().contains(base(field.name())))) {
                 risk = RiskLevel.MEDIUM;
             }
-            result.add(candidate(context, group, risk, match.text(), match.start(), match.endExclusive(), match.name(), match.detail(), match.instead()));
+            Candidate candidate = candidate(context, group, risk, match.text(), match.start(), match.endExclusive(), match.name(), match.detail(), match.instead(),
+                    fame == null ? "" : fame.kinds().getOrDefault(match.kind(), ""));
+            result.add(fame == null ? candidate : withCatalog(fame, soFar, candidate));
         }
         if (misspellings != null) {
             RiskLevel risk = settings.of(FamousNames.Group.BRAND_MISSPELLED).risk();
             for (MisspelledBrands.Match match : misspellings.find(texts)) {
-                result.add(candidate(context, FamousNames.Group.BRAND_MISSPELLED, risk, match.text(), match.start(), match.endExclusive(), match.brand(), "", ""));
+                result.add(candidate(context, FamousNames.Group.BRAND_MISSPELLED, risk, match.text(), match.start(), match.endExclusive(), match.brand(), "", "", ""));
             }
+        }
+        if (fame != null) {
+            result.replaceAll(candidate -> otherSense(context, fame, texts, candidate));
         }
         return result;
     }
 
-    private static boolean fullNameField(FamousNameSettings settings, NormalizedField field) {
-        int bracket = field.name().indexOf('[');
-        return settings.fullNameFields().contains(bracket < 0 ? field.name() : field.name().substring(0, bracket));
+    /** The field's name without the index of a list item: {@code tags} for {@code tags[2]}. */
+    private static String base(String field) {
+        int bracket = field.indexOf('[');
+        return bracket < 0 ? field : field.substring(0, bracket);
     }
 
     /** A name that is mostly ordinary English (ADR-134) counts without a cue only where it is written as a name; every other name as before. */
@@ -102,14 +123,48 @@ final class FamousNameRule implements TrademarkRule {
                 field.text().substring(field.tokens().get(match.start()).start(), field.tokens().get(last).end()), context.printed());
     }
 
+    /** The catalog holds the same words at the same place: the finding keeps the records and says so (ADR-138). */
+    private static Candidate withCatalog(FamousNameSettings.Fame fame, List<Candidate> soFar, Candidate candidate) {
+        List<Candidate> marks = soFar.stream().filter(other -> other.mark() != null && RuleIds.CATALOG.contains(other.ruleId())
+                && other.field().equals(candidate.field()) && other.start() == candidate.start() && other.end() == candidate.end()).toList();
+        if (marks.isEmpty()) {
+            return candidate;
+        }
+        Map<String, String> placeholders = new HashMap<>(candidate.placeholders());
+        placeholders.put(CATALOG, " " + Templates.fill(fame.catalogNote(), Map.of("mark", marks.get(0).mark())));
+        return new Candidate(candidate.ruleId(), candidate.risk(), candidate.field(), candidate.tokenFrom(), candidate.tokenTo(), candidate.start(), candidate.end(),
+                candidate.normalizedToken(), candidate.mark(), candidate.type(), candidate.score(), placeholders, candidate.insideColorPhrase(),
+                candidate.otherRuleIds(), marks.stream().flatMap(mark -> mark.sourceIds().stream()).distinct().toList());
+    }
+
+    /** A level of "Cần sửa ngay" beside a word of another sense of the same words, such as an animal or a train, is "Nên xem" (ADR-138). */
+    private Candidate otherSense(ScanContext context, FamousNameSettings.Fame fame, List<List<String>> texts, Candidate candidate) {
+        // in the brand or the shop name the words stand as a brand, whatever else the listing says
+        if (candidate.risk() != RiskLevel.HIGH || candidate.field().equals("brand") || candidate.field().equals("shop_name")) {
+            return candidate;
+        }
+        int text = 0;
+        while (!context.fields().get(text).name().equals(candidate.field())) {
+            text++;
+        }
+        String word = names.otherSense(candidate.normalizedToken(), texts, context::beside, text, candidate.tokenFrom(), candidate.tokenTo() + 1);
+        if (word == null) {
+            return candidate;
+        }
+        String mark = candidate.mark() == null ? candidate.normalizedToken() : candidate.mark();
+        return candidate.withAdjustment(RiskLevel.MEDIUM, List.of(new RiskAdjustment(AdjustmentReason.OTHER_SENSE, RiskLevel.HIGH, RiskLevel.MEDIUM,
+                Templates.fill(fame.senseNote(), Map.of("mark", mark, "word", word)))));
+    }
+
     private Candidate candidate(ScanContext context, FamousNames.Group group, RiskLevel risk, int text, int from, int endExclusive, String name, String detail,
-                                String instead) {
+                                String instead, String kind) {
         NormalizedField field = context.fields().get(text);
         int last = endExclusive - 1;
         int start = field.tokens().get(from).start();
         int end = field.tokens().get(last).end();
         return new Candidate(id(), risk, field.name(), from, last, start, end, field.join(from, last), name, from == last ? MatchType.EXACT : MatchType.PHRASE, 1.0,
-                Map.of(GROUP, group.name(), "token", context.snippet(field, start, end), "field", field.name(), "name", name, "detail", detail, INSTEAD, instead),
+                Map.of(GROUP, group.name(), "token", context.snippet(field, start, end), "field", field.name(), "name", name, "detail", detail, INSTEAD, instead,
+                        KIND, kind, CATALOG, ""),
                 false, List.of());
     }
 }

@@ -68,6 +68,8 @@ public final class TrademarkScanner {
     private final Set<String> catalogWords;
     /** The ruleset reads them and the catalog version has no count: nothing is ordinary because of the catalog. */
     private final boolean catalogWordsMissing;
+    /** The same count at the limit of the list of ADR-138, with the words of every list; null without the list or without a count. */
+    private final Set<String> manyMarks;
 
     public TrademarkScanner(TrademarkRuleset ruleset, TrademarkCatalog catalog) {
         this(ruleset, catalog, TrademarkRules.create(ruleset), RiskSignalLookup.EMPTY, false);
@@ -94,12 +96,21 @@ public final class TrademarkScanner {
         this.scorerEnabled = scorerEnabled;
         int minMarks = ruleset.ordinaryWords().commonInCatalogMinMarks();
         Optional<Set<String>> counted = catalog == null || minMarks == 0 ? Optional.empty() : catalog.commonMarkWords(minMarks);
-        this.catalogWordsMissing = catalog != null && minMarks > 0 && counted.isEmpty();
+        int everyday = everydayMinMarks();
+        Optional<Set<String>> many = catalog == null || everyday == 0 ? Optional.empty() : everyday == minMarks ? counted : catalog.commonMarkWords(everyday);
+        this.manyMarks = many.orElse(null);
+        this.catalogWordsMissing = catalog != null && (minMarks > 0 && counted.isEmpty() || everyday > 0 && many.isEmpty());
         if (catalogWordsMissing) {
             log.warn("The words of catalog version {} were not counted: no word is ordinary because the catalog holds it often. "
                     + "Count them with `admin catalog word-counts` and restart", catalog.version());
         }
         this.catalogWords = counted.map(this::unlisted).orElse(Set.of());
+    }
+
+    /** How many marks of several words make a word an everyday one for the list of ADR-138; 0 when the ruleset names none. */
+    private int everydayMinMarks() {
+        var famous = ruleset.famousName();
+        return famous == null || famous.fame() == null ? 0 : famous.fame().minMarks();
     }
 
     /** Without the words of the rules' own lists and of the brand words (ADR-134): a name of a list is never ordinary because a catalog holds it often. */
@@ -155,7 +166,7 @@ public final class TrademarkScanner {
 
     /** The fingerprint of this scanner's ruleset and algorithms plus the components only the caller knows. */
     public AnalysisFingerprint fingerprint(Map<String, String> externalComponents) {
-        if (catalog != null && ruleset.ordinaryWords().commonInCatalogMinMarks() > 0) {
+        if (catalog != null && (ruleset.ordinaryWords().commonInCatalogMinMarks() > 0 || everydayMinMarks() > 0)) {
             externalComponents = new HashMap<>(externalComponents);
             externalComponents.put("catalog_common_words", catalogWordsMissing ? "not_counted" : "counted");
         }
@@ -270,7 +281,7 @@ public final class TrademarkScanner {
         ScanContext context = null;
         try {
             context = ScanContext.create(ruleset, lookup, normalizer, canonical, productType, productClasses, listing,
-                    watched(watchlist), printed, beside, catalogWords);
+                    watched(watchlist), printed, beside, catalogWords, manyMarks);
             context.fields().forEach(field -> fieldOrder.add(field.name()));
         } catch (RuntimeException e) {
             log.error("Trademark scan could not normalize the input; every rule is reported as failed", e);

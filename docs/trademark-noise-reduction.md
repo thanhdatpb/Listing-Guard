@@ -126,6 +126,20 @@ Pack 12j còn đọc ba danh sách mới và bản 3 của danh sách câu nổi
 "Army green", "navy blue", "air dry", "Red Cross stitch" không báo gì. "Let It Go" chỉ báo khi có từ về phim hoặc ca sĩ. Trang "Chất lượng kiểm" xếp nguyên nhân ở ô thương hiệu lên đầu, để lead cho phép
 thương hiệu của chính shop trong dự án.
 
+## Tên nổi tiếng đứng trước từ thường (ADR-138, pack 12k, chưa phục vụ)
+
+Bản `trademark-risk-2026-12k` là 12j cộng các điểm dưới đây ([ADR-138](adr/ADR-138-a-famous-name-is-never-lost-among-ordinary-words.md)). Bật thử:
+`LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12k.yaml` rồi khởi động lại api.
+
+- Tên nổi tiếng ở **title, tags hoặc chữ in** là "Cần sửa ngay", kể cả khi toàn từ thường (STAR WARS), khi nhãn khác nhóm (ELSA trên áo, NFL trên cốc) hay catalog không có nhãn. Ở ô khác: "Nên xem".
+- Tên **một từ** chỉ là tên nổi tiếng khi không phải từ thường (đứng trong ít hơn 10 nhãn nhiều từ của catalog, hoặc nằm trong danh sách ngoại lệ có ghi lý do). Từ thường cũng là tên (Target, Apple, Shell, Coach,
+  Frozen, Wicked, Prince, Mario, Stitch) là "Nên xem" ở title, và "Cần sửa ngay" khi có từ cùng lĩnh vực (Elsa với Frozen; Luigi, Nintendo với Mario).
+- Tên cũng là con vật, đồ vật hay địa điểm (Puma, Jaguar, Subway, Black Panther) đứng cạnh từ của nghĩa đó (mountain lion, jungle, train) là "Nên xem", kèm câu nói vì sao.
+- "Case for iPhone", "compatible with Samsung" là "Nên xem": đó là thứ hàng vừa với máy nào.
+- Câu của phát hiện nói đây là tên nổi tiếng, loại tên (phim, thương hiệu, đội...), và cách làm: bỏ, hoặc chỉ giữ khi shop có giấy phép. Câu chỉ nhắc nhãn của catalog khi catalog có đúng cụm đó.
+- Danh sách mới: `famous-entities.v3` (8.040 tên Wikidata, CC0), `famous-people.v2`, `fame.v1.json` (ngoại lệ, từ thường, cụm cần ngữ cảnh, từ chỉ nghĩa khác). Mọi mục là `unverified`.
+- **Quay về:** bỏ biến trên (mặc định là 12i), hoặc đặt 12j.
+
 ## Nice Class của listing
 
 Với 12i (đang phục vụ):

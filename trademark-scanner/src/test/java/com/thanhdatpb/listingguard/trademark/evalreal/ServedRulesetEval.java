@@ -60,6 +60,10 @@ public final class ServedRulesetEval {
     private static final String UNSEEN = "unseen-pod-120.v1.jsonl";
     /** Totals only: a report never names one of their records, and nothing is chosen by looking at them. */
     private static final List<String> HELD_OUT = List.of("heldout-2026-12.v1.jsonl", "heldout-2027-01.v2.jsonl");
+    /** Written before the lists of ADR-138 were changed: famous names, each alone as title and printed text of a shirt and of a mug; totals by kind. */
+    private static final String NAMES = "famous-names-200.v1.jsonl";
+    /** Written before the lists of ADR-138 were changed: made-up clean and risky listings; totals by marketplace and label. */
+    private static final String FAME = "fame-pod-120.v1.jsonl";
     private static final String NOW = "Cần sửa ngay";
     private static final String WATCH = "Nên xem";
     private static final String OK = "Ổn";
@@ -106,7 +110,9 @@ public final class ServedRulesetEval {
 
             List<Row> open = rows(OPEN, ruleset);
             List<Row> heldOut = rows(HELD_OUT, ruleset);
-            List<Row> unseen = unseenRows(ruleset);
+            List<Row> unseen = labelledRows(ruleset, UNSEEN);
+            List<Row> fame = labelledRows(ruleset, FAME);
+            List<Row> names = nameRows(ruleset);
 
             progress("levels of " + (open.size() + heldOut.size()) + " listings");
             Counter counter = new Counter(new Memo(database));
@@ -156,9 +162,24 @@ public final class ServedRulesetEval {
                 }
             }
             for (Row row : unseen) {
+                addByMarketplace(byMarketplace, row, check(scanner, row));
+            }
+            Map<String, Totals> fameTotals = new LinkedHashMap<>();
+            int cleanOnlyByBrand = 0;
+            for (Row row : fame) {
                 Outcome outcome = check(scanner, row);
-                byMarketplace.computeIfAbsent(row.set() + " | " + row.expected(), key -> new Totals()).add(outcome);
-                byMarketplace.computeIfAbsent("both | " + row.expected(), key -> new Totals()).add(outcome);
+                addByMarketplace(fameTotals, row, outcome);
+                // a brand field that is itself a live mark is counted apart: every HIGH finding of the row stands there
+                if (row.expected().equals(OK) && outcome.level().equals(NOW) && outcome.findings().stream()
+                        .filter(finding -> finding.risk() == RiskLevel.HIGH).allMatch(finding -> finding.evidence().field().startsWith("brand"))) {
+                    cleanOnlyByBrand++;
+                }
+            }
+            Map<String, Totals> nameTotals = new LinkedHashMap<>();
+            for (Row row : names) {
+                Outcome outcome = check(scanner, row);
+                nameTotals.computeIfAbsent(row.set() + " | " + row.expected(), key -> new Totals()).add(outcome);
+                nameTotals.computeIfAbsent(row.set() + " | all", key -> new Totals()).add(outcome);
             }
 
             int timed = number(env, "LG_EVAL_TIMED", DEFAULT_TIMED);
@@ -198,8 +219,17 @@ public final class ServedRulesetEval {
             connection.rollback();
 
             return report(ruleset, version, entries, byLabel, clean, risky, mustCatch, mustCatchAtOk, listsFlagged, listsLower, open, cleanByRule, forms,
-                    millis, throughput, throughputMillis) + unseenReport(byMarketplace);
+                    millis, throughput, throughputMillis)
+                    + labelTable("## The unseen set (ADR-134), totals only", "Marketplace | Label", byMarketplace)
+                    + labelTable("## The listings of ADR-138, totals only", "Marketplace | Label", fameTotals)
+                    + "\n- clean rows at Cần sửa ngay only because of the brand field: " + cleanOnlyByBrand + "\n"
+                    + labelTable("## The 200 famous names of ADR-138, alone as title and printed text", "Product | Kind", nameTotals);
         }
+    }
+
+    private static void addByMarketplace(Map<String, Totals> totals, Row row, Outcome outcome) {
+        totals.computeIfAbsent(row.set() + " | " + row.expected(), key -> new Totals()).add(outcome);
+        totals.computeIfAbsent("both | " + row.expected(), key -> new Totals()).add(outcome);
     }
 
     /** The catalog as the server reads it, or without the cache of the similar search when LG_EVAL_CACHE is false (how long the lookups themselves take). */
@@ -239,10 +269,10 @@ public final class ServedRulesetEval {
         return out.toString();
     }
 
-    private static String unseenReport(Map<String, Totals> byMarketplace) {
-        StringBuilder out = new StringBuilder("\n## The unseen set (ADR-134), totals only\n\n");
-        out.append("| Marketplace | Label | Rows | Cần sửa ngay | Nên xem | Ổn | Findings a listing: HIGH / MEDIUM / LOW |\n|---|---|---:|---:|---:|---:|---|\n");
-        byMarketplace.forEach((key, totals) -> out.append("| ").append(key).append(" | ").append(totals.row()).append(" |\n"));
+    private static String labelTable(String heading, String keys, Map<String, Totals> byKey) {
+        StringBuilder out = new StringBuilder("\n").append(heading).append("\n\n");
+        out.append("| ").append(keys).append(" | Rows | Cần sửa ngay | Nên xem | Ổn | Findings a listing: HIGH / MEDIUM / LOW |\n|---|---|---:|---:|---:|---:|---|\n");
+        byKey.forEach((key, totals) -> out.append("| ").append(key).append(" | ").append(totals.row()).append(" |\n"));
         return out.toString();
     }
 
@@ -301,10 +331,25 @@ public final class ServedRulesetEval {
         return rows;
     }
 
-    /** The unseen set as the server checks an imported listing: its classes by its marketplace, product type or category and title. */
-    private static List<Row> unseenRows(TrademarkRuleset ruleset) throws IOException {
+    /** Each name alone as the title and the printed text of a product, with that product's classes. */
+    private static List<Row> nameRows(TrademarkRuleset ruleset) throws IOException {
         List<Row> rows = new ArrayList<>();
-        for (JsonNode node : RealCatalogEval.readJsonl(UNSEEN)) {
+        for (String product : List.of("SHIRT", "MUG")) {
+            for (JsonNode node : RealCatalogEval.readJsonl(NAMES)) {
+                String name = node.path("name").asText();
+                ListingClasses classes = ListingClasses.resolve(ruleset.noise(), "AMAZON", new ListingClasses.Product(product, null, name), Set.of())
+                        .orElse(null);
+                rows.add(new Row(product.toLowerCase(Locale.ROOT), node.path("id").asText(), node.path("kind").asText(),
+                        new TrademarkCheckInput(name, List.of(), List.of(), "", "", null, "", null), name, List.of(name), classes));
+            }
+        }
+        return rows;
+    }
+
+    /** A set as the server checks an imported listing: its classes by its marketplace, product type or category and title. */
+    private static List<Row> labelledRows(TrademarkRuleset ruleset, String file) throws IOException {
+        List<Row> rows = new ArrayList<>();
+        for (JsonNode node : RealCatalogEval.readJsonl(file)) {
             String marketplace = node.path("marketplace").asText().toUpperCase(Locale.ROOT);
             String title = node.path("title").asText("");
             List<String> tags = strings(node.path("tags"));

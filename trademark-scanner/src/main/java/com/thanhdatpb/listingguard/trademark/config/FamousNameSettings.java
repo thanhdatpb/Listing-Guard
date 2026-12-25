@@ -25,9 +25,34 @@ import java.util.regex.Pattern;
  * @param guards        names of the list of characters that are mostly ordinary English, by their match form (ADR-134); empty when the ruleset has none
  * @param namedLists    the lists of college sports, organisations and people the ruleset names (ADR-135); empty when it names none
  * @param fullNameFields the fields of a listing where the full name of a person is {@code FULL_NAME} and not {@code PERSON}; printed text always is
+ * @param entities      the Wikidata list of well-known names
+ * @param fame          what the list of ADR-138 decides, null when the ruleset names none
  */
 public record FamousNameSettings(Map<FamousNames.Group, Text> groups, int ownerCueWords, int minLetters, Set<String> ordinary, Set<String> cueOnly, String characters,
-                                 String phrases, boolean allTexts, String instead, Map<String, Guard> guards, List<String> namedLists, Set<String> fullNameFields) {
+                                 String phrases, boolean allTexts, String instead, Map<String, Guard> guards, List<String> namedLists, Set<String> fullNameFields,
+                                 String entities, Fame fame) {
+
+    /**
+     * The list of ADR-138 and what comes with it: a famous name is "Cần sửa ngay" where buyers and marketplaces read it, whatever its words and its class.
+     *
+     * @param list        the file, {@code fame.vN.json}
+     * @param fields      the fields of a listing where a name of the lists keeps its level; printed text always does, another field is "Nên xem" at most
+     * @param minMarks    how many marks of several words of the served catalog make a one-word name an everyday word
+     * @param kinds       the words a finding uses for each of {@link #KINDS}
+     * @param catalogNote put behind the message when the catalog holds the same mark, with {@code {mark}}
+     * @param senseNote   why a name beside a word of another sense is lower, with {@code {mark}} and {@code {word}}
+     */
+    public record Fame(String list, Set<String> fields, int minMarks, Map<String, String> kinds, String catalogNote, String senseNote) {
+
+        public Fame {
+            fields = Set.copyOf(fields);
+            kinds = Map.copyOf(kinds);
+        }
+    }
+
+    /** What kind of name a finding can name. */
+    public static final List<String> KINDS = List.of("brand", "character", "franchise", "team", "person", "film", "series", "game", "toy", "shop", "restaurant",
+            "food", "drink", "car", "fashion", "company", "band", "league", "event");
 
     /**
      * A name of the list of characters that is mostly ordinary English (ADR-134). It is the character only with a cue of the list or of these; without one it is
@@ -71,8 +96,12 @@ public record FamousNameSettings(Map<FamousNames.Group, Text> groups, int ownerC
     public record Text(RiskLevel risk, String message, String suggestion) {
     }
 
-    /** The lists a ruleset must name beside one of the {@link #CHARACTERS}, with the SHA-256 of their content. */
-    static final List<String> LISTS = List.of("us-sports-teams.v1.json", "event-terms.v1.json", "famous-entities.v2.jsonl.gz");
+    /** The lists a ruleset must name beside one of the {@link #CHARACTERS} and one of the {@link #ENTITIES}, with the SHA-256 of their content. */
+    static final List<String> LISTS = List.of("us-sports-teams.v1.json", "event-terms.v1.json");
+    /** The versions of the Wikidata list. */
+    static final Pattern ENTITIES = Pattern.compile("famous-entities\\.v[0-9]+\\.jsonl\\.gz");
+    /** The versions of the list of ADR-138, named together with the key {@code famous_fields} and the group {@link FamousNames.Group#OF_FAME}. */
+    static final Pattern FAME = Pattern.compile("fame\\.v[0-9]+\\.json");
     /** The versions of the list of characters. */
     static final Pattern CHARACTERS = Pattern.compile("characters\\.v[0-9]+\\.json");
     /** The versions of the list a ruleset may name, together with the groups {@link FamousNames.Group#OF_PHRASES}. */

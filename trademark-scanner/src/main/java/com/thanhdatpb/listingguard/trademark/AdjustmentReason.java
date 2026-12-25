@@ -29,6 +29,9 @@ public enum AdjustmentReason {
     /** The mark is a phrase of ordinary words (ADR-130): its level depends on where it stands and how many words say something. */
     ORDINARY_PHRASE("ordinary_phrase"),
 
+    /** The name stands beside a word of another sense of it (ADR-138), such as an animal or a train: it says what the text is about, not the name. */
+    OTHER_SENSE("other_sense"),
+
     CATALOG_WEAK_EXACT("catalog_weak_exact"),
     CATALOG_ORDINARY_EXACT("catalog_ordinary_exact"),
 

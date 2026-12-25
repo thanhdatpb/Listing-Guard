@@ -325,7 +325,8 @@ public record TrademarkCheckResult(
                     + "the match and thinks the word describes the product (only when the operator turned the LLM judge on, "
                     + "ADR-036); the finding is kept and its note starts with the label. `ordinary_word`, `brand_word` and `ordinary_phrase` (ADR-130): "
                     + "the level comes from the words of the mark: one ordinary word, one word that is also a well-known brand, or a phrase made of "
-                    + "ordinary words.", example = "outside_product_classes") String reason,
+                    + "ordinary words. `other_sense` (ADR-138): the name stands beside a word of another sense of it, such as an animal or a train, "
+                    + "or beside the plain sense of an everyday word.", example = "outside_product_classes") String reason,
             @Schema(description = "The level the rule assigned before any adjustment.") RiskLevel from,
             @Schema(description = "The level this reason alone gives; lower than `from`.") RiskLevel to,
             @Schema(description = "Human text, currently Vietnamese.") String note,

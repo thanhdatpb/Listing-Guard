@@ -8,6 +8,10 @@ Paths in code formatting are repository-relative. This page includes historical 
 - ADR-043 awaits maintainer approval of labelled examples and catalog policy. ADR-044 has a working experimental API and queue, with the final retention policy awaiting the maintainer.
 - Other Proposed ADRs with implemented work and an explicit approval convention include ADR-008–010, ADR-012–013, ADR-015–016, ADR-018, ADR-022–023, ADR-033–034, ADR-036–037 and ADR-040–041. Consult each ADR for scope and approval conditions. ADR-036 additionally requires the maintainer's measurement.
 
+## Famous names first (ADR-138, proposed)
+
+- `feature/famous-names-first`: ruleset `trademark-risk-2026-12k`, **not served** by this branch (the gate is decided with the next part): a famous name is "Cần sửa ngay" in title, tags and printed text whatever its words and class; lists `famous-entities.v3` (8,040), `famous-people.v2`, `fame.v1`. With the October catalog: open risky "Cần sửa ngay" 254 to 282 of 339, open clean 15 to 18 of 301 and "Nên xem" 137 to 136, own 200 names on a shirt 130 to 183 "Cần sửa ngay", p95 397 ms. Synthetic data only. [ADR-138](../adr/ADR-138-a-famous-name-is-never-lost-among-ordinary-words.md)
+
 ## Clearer import and quality screens, and a count on the server (ADR-137, proposed)
 
 - `feature/import-and-quality-clarity` (on top of `feature/read-more-text`): the Etsy import preview names required fields without a column and how many listings will be "Cần sửa ngay"; "Chất lượng kiểm" and `trademark-setup.sh check` show the trademark check apart from missing fields and rules; "Báo nhầm" from the page of a cause; `scripts/vps/measure-listings.sh` counts the stored listings by level and cause without their content. No migration, no change to `/api/v1`. Not run on the server. [ADR-137](../adr/ADR-137-clearer-import-and-quality-screens.md)

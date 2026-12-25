@@ -48,6 +48,15 @@ OCCUPATIONS = [
 ]
 US_SITELINKS = 25
 OTHER_SITELINKS = 50
+# from list v2 (ADR-138): gymnasts and combat sports too, and the athletes of these sports from other countries from fewer sitelinks
+OCCUPATIONS_V2 = [("Q13381572", "sport"), ("Q24037210", "sport"), ("Q6665249", "sport"), ("Q13382533", "sport"), ("Q9017214", "sport"),
+                  ("Q11296761", "sport"),
+                  # many are filed only under the professional form of the occupation
+                  ("Q490253", "sport"), ("Q11336312", "sport"), ("Q22269196", "sport")]
+LOWER_FROM = 40
+# gymnasts, baseball, golf, tennis, boxing, martial arts, judo, taekwondo, karate, kickboxing and wrestling
+LOWER_SPORTS = ["Q16947675", "Q13381572", "Q24037210", "Q10871364", "Q11303721", "Q10833314", "Q11338576", "Q11607585", "Q6665249",
+                "Q13382533", "Q9017214", "Q11296761", "Q13474373", "Q490253", "Q11336312", "Q22269196"]
 # Names of people that a listing means as words of its own ("wall art farmer gift"): they count only beside a word of the person's work
 PHRASE_NAMES = {"art farmer", "gig young", "lake bell", "red buttons", "rip torn", "son house"}
 # A name is not read when the word after it makes its last word part of a phrase of goods: "Dallas long sleeve", "St John wall art"
@@ -396,8 +405,8 @@ def organisation_entries():
     return entries + greek_entries()
 
 
-def people_rows(low, high, only_us):
-    occupations = " ".join("wd:" + occupation for occupation, _ in OCCUPATIONS)
+def people_rows(low, high, only_us, wanted):
+    occupations = " ".join("wd:" + occupation for occupation in wanted)
     upper = f" && ?links < {high}" if high else ""
     citizen = "?item wdt:P27 wd:Q30 ." if only_us else ""
     # the range of sitelinks first: asked for occupation by occupation the service runs out of time
@@ -424,11 +433,14 @@ def year(date):
     return int(found.group()) if found else None
 
 
-def people_entries(lists):
-    kinds = dict(OCCUPATIONS)
+def people_entries(lists, later):
+    kinds = dict(OCCUPATIONS + (OCCUPATIONS_V2 if later else []))
+    ranges = [(low, high, only_us, list(kinds)) for low, high, only_us in PEOPLE_RANGES]
+    if later:
+        ranges.append((LOWER_FROM, OTHER_SITELINKS, False, LOWER_SPORTS))
     people = {}
-    for low, high, only_us in PEOPLE_RANGES:
-        for row in people_rows(low, high, only_us):
+    for low, high, only_us, wanted in ranges:
+        for row in people_rows(low, high, only_us, wanted):
             item = qid(value(row, "item"))
             name = " ".join(value(row, "name").split())
             born, died = year(value(row, "born")), year(value(row, "died"))
@@ -503,9 +515,11 @@ def main():
         document["entries"] = organisation_entries()
         write_json(RESOURCES / f"organisations.{version}.json", document)
     if arguments.only in (None, "people"):
+        later = version != "v1"
+        lower = f" Athletes of gymnastics, baseball, golf, tennis and combat sports of other countries from {LOWER_FROM} (ADR-138)." if later else ""
         head = header(version, "Well-known people (ADR-135), from Wikidata (CC0): citizens of the United States with at least "
-                      f"{US_SITELINKS} sitelinks and others with at least {OTHER_SITELINKS}, born from 1900, alive or died from 1955.")
-        write_gzip(RESOURCES / f"famous-people.{version}.jsonl.gz", head, people_entries(lists))
+                      f"{US_SITELINKS} sitelinks and others with at least {OTHER_SITELINKS}, born from 1900, alive or died from 1955.{lower}")
+        write_gzip(RESOURCES / f"famous-people.{version}.jsonl.gz", head, people_entries(lists, later))
 
 
 if __name__ == "__main__":

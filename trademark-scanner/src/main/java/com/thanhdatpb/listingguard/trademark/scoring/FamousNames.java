@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -59,7 +60,9 @@ public final class FamousNames {
         /** A Scout organisation, the Red Cross or a Greek letter society, and one that is only to look at (ADR-135). */
         ORGANISATION, ORGANISATION_REVIEW,
         /** The full name of a well-known person, and a single name beside a word of their work (ADR-135). */
-        FULL_NAME, SINGLE_NAME;
+        FULL_NAME, SINGLE_NAME,
+        /** An everyday word that is also a famous name, without a word of its field (ADR-138). */
+        EVERYDAY_NAME;
 
         /** The groups of the list of phrases (ADR-122): a ruleset has them together with that list, or not at all. */
         public static final Set<Group> OF_PHRASES = Collections.unmodifiableSet(EnumSet.range(SLOGAN, PHRASE_ORDINARY_SENSE));
@@ -67,6 +70,8 @@ public final class FamousNames {
         public static final Set<Group> OF_COLLEGES = Collections.unmodifiableSet(EnumSet.of(COLLEGE, COLLEGE_REVIEW));
         public static final Set<Group> OF_ORGANISATIONS = Collections.unmodifiableSet(EnumSet.of(SERVICE, ORGANISATION, ORGANISATION_REVIEW));
         public static final Set<Group> OF_PEOPLE = Collections.unmodifiableSet(EnumSet.of(FULL_NAME, SINGLE_NAME));
+        /** The group of the list of ADR-138, which a ruleset has together with that list. */
+        public static final Set<Group> OF_FAME = Collections.unmodifiableSet(EnumSet.of(EVERYDAY_NAME));
     }
 
     /**
@@ -77,11 +82,12 @@ public final class FamousNames {
      * @param detail       the franchise, the league, the event or whose phrase it is; empty for the other groups
      * @param review       the list suggests to look at it, not to fix it
      * @param instead      how to write the kind of product without the name; empty when the list does not say
+     * @param kind         what kind of name it is, one of {@link FamousNameSettings#KINDS}; empty where the group says it
      */
-    public record Match(Group group, int text, int start, int endExclusive, String name, String detail, boolean review, String instead) {
+    public record Match(Group group, int text, int start, int endExclusive, String name, String detail, boolean review, String instead, String kind) {
 
         Match(Group group, int text, int start, int endExclusive, String name, String detail, boolean review) {
-            this(group, text, start, endExclusive, name, detail, review, "");
+            this(group, text, start, endExclusive, name, detail, review, "", "");
         }
     }
 
@@ -89,10 +95,14 @@ public final class FamousNames {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Set<String> ARTICLES = Set.of("the", "a", "an");
     private static final int MAX_LABEL_WORDS = 8;
-    /** The snapshot is large and never changes, and a process builds several scanners: one a normalization. */
-    private static final Map<NormalizationSettings, FamousEntitySnapshot> SNAPSHOTS = new ConcurrentHashMap<>();
-    /** The lists of ADR-135 by their file and the normalization, for the same reason. */
+    /** The snapshot is large and never changes, and a process builds several scanners: one a file and normalization. */
+    private static final Map<Map.Entry<String, NormalizationSettings>, FamousEntitySnapshot> SNAPSHOTS = new ConcurrentHashMap<>();
+    /** The lists of ADR-135 and ADR-138 by their file and the normalization, for the same reason. */
     private static final Map<Map.Entry<String, NormalizationSettings>, NamedEntries> ENTRIES = new ConcurrentHashMap<>();
+    private static final Map<Map.Entry<String, NormalizationSettings>, FameList> FAME = new ConcurrentHashMap<>();
+    /** Of several entries of one label the finding takes the first of these kinds. */
+    private static final List<FamousEntity.Kind> KIND_ORDER = List.of(FamousEntity.Kind.CHARACTER, FamousEntity.Kind.BRAND, FamousEntity.Kind.FRANCHISE,
+            FamousEntity.Kind.CELEBRITY, FamousEntity.Kind.SPORTS_TEAM);
 
     private record Name(String name, String franchise, boolean needsCue, boolean ordinarySense, Set<List<String>> cues) {
     }
@@ -116,13 +126,18 @@ public final class FamousNames {
     private final Set<String> characterWords = new HashSet<>();
     /** The lists of college sports, organisations and people the ruleset names (ADR-135); empty when it names none. */
     private final List<NamedEntries> named = new ArrayList<>();
+    /** The list of ADR-138, null when the ruleset names none: then every name is read as before. */
+    private final FameList fame;
 
     public FamousNames(FamousNameSettings settings, NormalizationSettings normalization) {
         TextNormalizer normalizer = new TextNormalizer(normalization);
         this.settings = settings;
         this.teams = SportsTeams.shipped(normalizer);
         this.events = EventTerms.shipped(normalizer);
-        this.entities = SNAPSHOTS.computeIfAbsent(normalization, key -> FamousEntitySnapshot.loadClasspath(FamousEntitySnapshot.DEFAULT_RESOURCE, normalizer));
+        this.entities = SNAPSHOTS.computeIfAbsent(Map.entry("matching/" + settings.entities(), normalization),
+                key -> FamousEntitySnapshot.loadClasspath(key.getKey(), normalizer));
+        this.fame = settings.fame() == null ? null
+                : FAME.computeIfAbsent(Map.entry(settings.fame().list(), normalization), key -> FameList.load(key.getKey(), normalizer));
         readCharacters(normalizer);
         if (settings.hasPhrases()) {
             readPhrases(normalizer);
@@ -133,6 +148,9 @@ public final class FamousNames {
         characters.values().stream().filter(name -> name.needsCue() || name.ordinarySense()).forEach(name -> everyCue.addAll(name.cues()));
         phrases.values().stream().flatMap(List::stream).filter(Phrase::needsCue).forEach(phrase -> everyCue.addAll(phrase.cues()));
         named.forEach(list -> everyCue.addAll(list.everyCue()));
+        if (fame != null) {
+            everyCue.addAll(fame.everyCue());
+        }
         settings.guards().keySet().stream().filter(form -> !characters.containsKey(form)).findFirst().ifPresent(form -> {
             throw new TrademarkRulesetException("famous_name.guarded_characters names '" + form + "', which is not in " + settings.characters());
         });
@@ -152,7 +170,8 @@ public final class FamousNames {
                 words.add(phrase.tokens().get(0));
             }
         });
-        words.addAll(entities.singleWordLabels(ARTICLES));
+        // with the list of ADR-138 a label of the snapshot that many marks hold is an everyday word, not a name: only the words the list calls names count
+        words.addAll(fame == null ? entities.singleWordLabels(ARTICLES) : fame.ownWords());
         named.forEach(list -> words.addAll(list.ownWords()));
         return Set.copyOf(words);
     }
@@ -267,6 +286,14 @@ public final class FamousNames {
      *               They count for a phrase, and for a character and a team when the ruleset says so ({@link FamousNameSettings#allTexts})
      */
     public List<Match> find(List<List<String>> texts, Supplier<List<List<String>>> beside) {
+        return find(texts, beside, false, null);
+    }
+
+    /**
+     * @param printed   the texts are printed on the product, so that a whole text is a whole printed text (ADR-138)
+     * @param manyMarks the words that many marks of several words of the served catalog hold; null while nobody counted them
+     */
+    public List<Match> find(List<List<String>> texts, Supplier<List<List<String>>> beside, boolean printed, Set<String> manyMarks) {
         List<Match> found = new ArrayList<>();
         for (int text = 0; text < texts.size(); text++) {
             List<String> tokens = texts.get(text);
@@ -277,10 +304,13 @@ public final class FamousNames {
             others.remove(text);
             List<NamedEntries.Found> entries = new ArrayList<>();
             for (int start = 0; start < tokens.size(); start++) {
-                character(texts, settings.allTexts() ? beside : List::of, text, start, found);
+                character(texts, settings.allTexts() ? beside : List::of, printed, manyMarks, text, start, found);
                 phrase(texts, beside, text, start, found);
                 for (NamedEntries list : named) {
                     list.find(texts, beside, text, start, entries);
+                }
+                if (fame != null) {
+                    fame.find(texts, beside, printed, text, start, found);
                 }
             }
             for (NamedEntries.Found entry : entries) {
@@ -290,17 +320,32 @@ public final class FamousNames {
                     ? teams.findNamed(tokens, () -> Stream.concat(others.stream(), beside.get().stream()).toList()) : teams.find(tokens, others);
             for (SportsTeams.TeamMatch match : named) {
                 found.add(new Match(match.cue() ? Group.TEAM : Group.TEAM_NICKNAME, text, match.start(), match.endExclusive(), match.team().fullName(),
-                        match.team().league(), false));
+                        match.team().league(), false, "", "team"));
+            }
+            // ADR-138: a nickname the team list calls ordinary, such as "Lakers", is one of its written exceptions: it needs no team cue
+            for (int start = 0; fame != null && start < tokens.size(); start++) {
+                int at = start;
+                if (fame.listedFamous(tokens.get(start)) && named.stream().noneMatch(match -> match.start() <= at && at < match.endExclusive())) {
+                    for (SportsTeams.Team team : teams.forMark(tokens.get(start))) {
+                        found.add(new Match(Group.TEAM_NICKNAME, text, at, at + 1, team.fullName(), team.league(), false, "", "team"));
+                        break;
+                    }
+                }
             }
             for (EventTerms.EventMatch match : events.find(tokens, others)) {
                 if (match.level() != Step5Level.OK) {
                     found.add(new Match(Group.EVENT, text, match.start(), match.endExclusive(), match.term().term(), match.term().event(),
-                            match.level() != Step5Level.FIX_NOW));
+                            match.level() != Step5Level.FIX_NOW, "", "event"));
                 }
             }
-            entities(tokens, text, found);
+            entities(texts, beside, printed, manyMarks, text, found);
         }
         return found;
+    }
+
+    /** The word beside these tokens, outside them, that gives their words another sense (ADR-138); null without one, and without the list. */
+    public String otherSense(String form, List<List<String>> texts, Supplier<List<List<String>>> beside, int text, int start, int end) {
+        return fame == null ? null : fame.otherSense(form, texts, beside, text, start, end);
     }
 
     /**
@@ -318,23 +363,28 @@ public final class FamousNames {
         return found;
     }
 
-    private void character(List<List<String>> texts, Supplier<List<List<String>>> beside, int text, int start, List<Match> found) {
+    private void character(List<List<String>> texts, Supplier<List<List<String>>> beside, boolean printed, Set<String> manyMarks, int text, int start,
+                           List<Match> found) {
         List<String> tokens = texts.get(text);
         StringBuilder form = new StringBuilder();
         for (int end = start + 1; end <= tokens.size() && end - start <= longestCharacter; end++) {
             form.append(form.isEmpty() ? "" : " ").append(tokens.get(end - 1));
             Name name = characters.get(form.toString());
-            if (name == null) {
+            if (name == null || fame != null && fame.lists(form.toString())) {
                 continue;
             }
             FamousNameSettings.Guard guard = settings.guards().get(form.toString());
             if (guard != null && guard.ordinaryNeighbour(tokens, start, end)) {
                 continue;
             }
-            boolean cue = !name.needsCue() && !name.ordinarySense() || hasCue(name, texts, text, start, end)
+            // ADR-138: a one-word name that is no everyday word is the name on its own, and so is one with an everyday sense printed alone on the product
+            boolean famous = fame != null && (end - start == 1 && !fame.everyday(form.toString(), manyMarks)
+                    || name.ordinarySense() && printed && start == 0 && end == tokens.size());
+            boolean cue = famous || !name.needsCue() && !name.ordinarySense() || hasCue(name, texts, text, start, end)
                     || anyStands(name.cues(), beside.get(), -1, -1, -1, false);
             if (cue || name.ordinarySense()) {
-                found.add(new Match(cue ? Group.CHARACTER : Group.CHARACTER_ORDINARY_SENSE, text, start, end, name.name(), name.franchise(), false));
+                found.add(new Match(cue ? Group.CHARACTER : Group.CHARACTER_ORDINARY_SENSE, text, start, end, name.name(), name.franchise(), false, "",
+                        "character"));
             }
         }
     }
@@ -348,14 +398,14 @@ public final class FamousNames {
                         || anyStands(phrase.cues(), beside.get(), -1, -1, -1, true);
                 if (cued || !phrase.cueOnly()) {
                     found.add(new Match(cued ? phrase.group() : Group.PHRASE_ORDINARY_SENSE, text, start, end, phrase.text(), phrase.owner(), false,
-                            phrase.instead()));
+                            phrase.instead(), ""));
                 }
             }
         }
     }
 
     /** Whether one of the cues stands in any of the texts, outside the name itself; {@code around}: a longer cue may hold the name, as "Cleveland Cavs" does. */
-    private static boolean anyStands(Set<List<String>> cues, List<List<String>> texts, int text, int start, int end, boolean around) {
+    static boolean anyStands(Set<List<String>> cues, List<List<String>> texts, int text, int start, int end, boolean around) {
         for (int i = 0; i < texts.size(); i++) {
             List<String> tokens = texts.get(i);
             for (List<String> cue : cues) {
@@ -390,7 +440,8 @@ public final class FamousNames {
         return false;
     }
 
-    private void entities(List<String> tokens, int text, List<Match> found) {
+    private void entities(List<List<String>> texts, Supplier<List<List<String>>> beside, boolean printed, Set<String> manyMarks, int text, List<Match> found) {
+        List<String> tokens = texts.get(text);
         record Window(int start, int endExclusive, String form) {
         }
         List<Window> windows = new ArrayList<>();
@@ -406,22 +457,68 @@ public final class FamousNames {
         }
         Map<String, List<FamousEntity>> known = entities.findByNormalizedForms(forms);
         for (Window window : windows) {
-            for (String form : List.of(window.form(), "the " + window.form())) {
-                for (FamousEntity entity : known.getOrDefault(form, List.of())) {
+            List<FamousEntity> labelled = Stream.of(window.form(), "the " + window.form())
                     // the label only: an alias of the snapshot may be an abbreviation or a first name
-                    if (entity.normalizedLabel().equals(form) && entity.kind() != FamousEntity.Kind.SPORTS_TEAM && !ordinary(form)) {
-                        found.add(new Match(entity.kind() == FamousEntity.Kind.CELEBRITY ? Group.PERSON : Group.ENTITY, text, window.start(),
-                                window.endExclusive(), entity.label(), "", true));
-                    }
-                }
+                    .flatMap(form -> known.getOrDefault(form, List.of()).stream().filter(entity -> entity.normalizedLabel().equals(form)))
+                    .toList();
+            if (fame == null) {
+                labelled.stream().filter(entity -> entity.kind() != FamousEntity.Kind.SPORTS_TEAM && !ordinary(entity.normalizedLabel()))
+                        .forEach(entity -> found.add(new Match(entity.kind() == FamousEntity.Kind.CELEBRITY ? Group.PERSON : Group.ENTITY, text, window.start(),
+                                window.endExclusive(), entity.label(), "", true)));
+                continue;
             }
+            boolean oneWord = window.endExclusive() - window.start() == 1;
+            if (labelled.isEmpty() || characters.containsKey(window.form()) || fame.lists(window.form()) || settings.ordinary().contains(window.form())
+                    || oneWord && (window.form().length() < settings.minLetters() || fame.everyday(window.form(), manyMarks))) {
+                continue;
+            }
+            labelled.stream().filter(entity -> !decidedElsewhere(entity.normalizedLabel()))
+                    .min(Comparator.comparingInt(entity -> KIND_ORDER.indexOf(entity.kind())))
+                    .ifPresent(entity -> {
+                        String kind = kind(entity);
+                        String core = core(entity.normalizedLabel());
+                        // "the crown", "the voice": an article before one everyday word is the name only with a word of its field, or printed alone
+                        if (!core.equals(entity.normalizedLabel()) && core.indexOf(' ') < 0 && fame.everyday(core, manyMarks)
+                                && !(printed && window.start() == 0 && window.endExclusive() == tokens.size())
+                                && !anyStands(fame.kindCues(kind), texts, text, window.start(), window.endExclusive(), false)
+                                && !anyStands(fame.kindCues(kind), beside.get(), -1, -1, -1, false)) {
+                            return;
+                        }
+                        found.add(new Match(entity.kind() == FamousEntity.Kind.CELEBRITY ? Group.PERSON : Group.ENTITY, text, window.start(),
+                                window.endExclusive(), entity.label(), "", false, "", kind));
+                    });
         }
+    }
+
+    /** A label the ruleset calls ordinary, one the list of ADR-138 decides, or a name of the list of characters, which is read there. */
+    private boolean decidedElsewhere(String label) {
+        String core = core(label);
+        return settings.ordinary().contains(label) || settings.ordinary().contains(core) || fame.lists(label) || characters.containsKey(core);
+    }
+
+    /** The label without its leading article. */
+    private static String core(String label) {
+        int space = label.indexOf(' ');
+        return space > 0 && ARTICLES.contains(label.substring(0, space)) ? label.substring(space + 1) : label;
+    }
+
+    /** What the list says the name is, or what its group says. */
+    private static String kind(FamousEntity entity) {
+        if (entity.type() != null) {
+            return entity.type();
+        }
+        return switch (entity.kind()) {
+            case CHARACTER -> "character";
+            case BRAND -> "brand";
+            case FRANCHISE -> "franchise";
+            case SPORTS_TEAM -> "team";
+            case CELEBRITY -> "person";
+        };
     }
 
     /** One common word (with or without an article), a short one, a name the ruleset calls ordinary, or a character that needs a cue. */
     private boolean ordinary(String label) {
-        int space = label.indexOf(' ');
-        String form = space > 0 && ARTICLES.contains(label.substring(0, space)) ? label.substring(space + 1) : label;
+        String form = core(label);
         Name character = characters.get(form);
         return settings.ordinary().contains(form) || character != null && character.needsCue()
                 || form.indexOf(' ') < 0 && (form.length() < settings.minLetters() || CommonWordFilter.shipped().isScowlWord(form));

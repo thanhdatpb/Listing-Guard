@@ -26,6 +26,13 @@ For each API change, run `./mvnw -B -pl contract-tools verify` and record additi
 - The similar search is asked only about words that are not ordinary and not the listing's own brand, and remembers its answers.
 - No migration, no change to `/api/v1`. [ADR-131](../adr/ADR-131-faster-similar-search-and-misspelled-brands.md)
 
+## A famous name is never lost among ordinary words (ADR-138)
+
+- New ruleset `trademark-risk-2026-12k` (not served by this change): a well-known name in the title, the tags or a printed text is "Cần sửa ngay" whatever its words and class, also when the catalog has no mark; elsewhere "Nên xem". An everyday word that is also a name (Target, Frozen, Mario) needs a word of its field; a name beside a word of another sense (Puma with "mountain lion") is "Nên xem". New lists: 8,040 Wikidata names, more athletes, and a hand-written list of exceptions.
+- With the October catalog, 282 of 339 open risky rows are "Cần sửa ngay" (12j: 254) and 18 of 301 open clean rows (12j: 15), p95 397 ms. Numbers and open questions: [ADR-138](../adr/ADR-138-a-famous-name-is-never-lost-among-ordinary-words.md).
+- The keyword check of the app calls a famous name "tên nổi tiếng" instead of a registered mark, with any ruleset.
+- `riskAdjustments.reason` of `/api/v1` can be `other_sense` (additive). No migration.
+
 ## Clearer import and quality screens (ADR-137)
 
 - The preview of an Etsy import names the required fields the file has no column for and how many listings will be "Cần sửa ngay" for it, before anything is written. It does not block.

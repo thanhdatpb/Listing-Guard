@@ -110,8 +110,10 @@ public final class FamousEntitySnapshot implements FamousEntityLookup {
                     .filter(alias -> !alias.isEmpty() && !alias.equals(normalizedLabel))
                     .distinct()
                     .toList();
+            // the finer kind of the list v3 (film, shop, drink); null in a list without it
+            String type = row.path("type").isTextual() ? row.path("type").asText() : null;
             FamousEntity entity = new FamousEntity(id, label, normalizedLabel, aliases, normalizedAliases, kind,
-                    version, sourceUrl, retrievedDate);
+                    version, sourceUrl, retrievedDate, type);
             if (byId.putIfAbsent(id, entity) != null) {
                 throw invalid(lineNumber, "duplicate Wikidata QID " + id);
             }
