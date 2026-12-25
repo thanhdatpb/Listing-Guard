@@ -84,6 +84,8 @@ class Slot:
             raise ApiError(503, "busy", retry=True)
         try:
             return work(self.engine)
+        except ApiError:
+            raise
         except Exception as e:
             # only the type: the message of a library error can quote the input
             log.error("%s failed: %s", self.name, type(e).__name__)
@@ -213,10 +215,12 @@ def create_app(ocr: OcrEngine, embedder: Embedder, looker: Looker, load_in_backg
                 for slot in (ocr_slot, embed_slot, look_slot)}
 
     # plain functions: FastAPI runs them on a worker thread, so /health answers while a model works
+    # a picture is decoded inside its engine's turn: decoded before it, each request of a burst held its pixels and the container
+    # ran out of memory (ADR-136)
     @app.post("/internal/ocr")
     def read_text(image: UploadFile = File()):
-        picture = decode_image(image.file.read(limits.MAX_IMAGE_BYTES + 1))
-        lines = ocr_slot.run(lambda engine: engine.read(picture), ocr_wait_seconds)
+        data = image.file.read(limits.MAX_IMAGE_BYTES + 1)
+        lines = ocr_slot.run(lambda engine: engine.read(decode_image(data)), ocr_wait_seconds)
         return {
             "engine": models.OCR_ENGINE,
             "model": models.OCR_MODEL_ID,
@@ -229,19 +233,19 @@ def create_app(ocr: OcrEngine, embedder: Embedder, looker: Looker, load_in_backg
     # ``vectors=true`` also the image vector of every part, for the caller's gallery of logos (ADR-118)
     @app.post("/internal/look")
     def look(image: UploadFile = File(), vectors: bool = False):
-        picture = decode_image(image.file.read(limits.MAX_IMAGE_BYTES + 1))
+        data = image.file.read(limits.MAX_IMAGE_BYTES + 1)
         if not vectors:
-            found = look_slot.run(lambda engine: objects.look(engine, picture), look_wait_seconds)
+            found = look_slot.run(lambda engine: objects.look(engine, decode_image(data)), look_wait_seconds)
             return {"model": models.LOOK.id, "list": objects.LIST_VERSION, "objects": found}
-        found, parts = look_slot.run(lambda engine: logos.look(engine, picture, logo_grid), look_wait_seconds)
+        found, parts = look_slot.run(lambda engine: logos.look(engine, decode_image(data), logo_grid), look_wait_seconds)
         return {"model": models.LOOK.id, "list": objects.LIST_VERSION, "objects": found, "dims": models.LOOK_DIMENSIONS,
                 "parts": parts}
 
     # one logo in, its image vector out, without the empty paper around it (ADR-118)
     @app.post("/internal/logo")
     def logo(image: UploadFile = File()):
-        picture = decode_image(image.file.read(limits.MAX_IMAGE_BYTES + 1))
-        return logos.answer_of(look_slot.run(lambda engine: logos.vector(engine, picture), look_wait_seconds))
+        data = image.file.read(limits.MAX_IMAGE_BYTES + 1)
+        return logos.answer_of(look_slot.run(lambda engine: logos.vector(engine, decode_image(data)), look_wait_seconds))
 
     @app.post("/internal/embed")
     def embed(request: EmbedRequest):

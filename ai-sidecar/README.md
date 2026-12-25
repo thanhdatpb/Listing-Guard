@@ -35,6 +35,13 @@ line repeats a text, a picture or a vector.
 
 The embedding model reads at most 256 word pieces of a text; the rest is cut off without an error.
 
+## Reading text
+
+Lines are looked for on a copy of at most 640 px and then on one of at most 960 px, and read from the picture as sent; the 640 px reading stands and the 960 px one only adds the lines it does not have
+([ADR-136](../docs/adr/ADR-136-reading-more-text-from-designs.md), with the measurement; script [eval/ocr/compare_ocr_engines.py](../eval/ocr/compare_ocr_engines.py)).
+A picture is decoded inside its engine's turn, so a burst of requests holds no decoded pictures. The image sets `MALLOC_ARENA_MAX=2`. With only `ocr` loaded, reading peaked at 1.05 GiB on the
+development machine; `trademark-setup.sh pictures text` limits the container to 1.5 GB.
+
 ## Models
 
 Pinned to a Hugging Face commit in [app/models.py](app/models.py), downloaded while the image is built, read from the image at run time.
