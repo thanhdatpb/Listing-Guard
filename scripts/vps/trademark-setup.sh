@@ -3,7 +3,7 @@
 # Chạy lại bao nhiêu lần cũng được: bước đã xong thì được bỏ qua. Dán từng dòng một.
 #
 #   trademark-setup.sh status                    đang bật gì, có gì trong database (chỉ đọc)
-#   trademark-setup.sh words                     tải danh sách từ thông thường SCOWL, kiểm SHA-256, dựng và nạp
+#   trademark-setup.sh words                     tải danh sách từ thông thường SCOWL, kiểm SHA-256, dựng và nạp; đếm từ của các catalog chưa đếm
 #   trademark-setup.sh catalog <file.jsonl> [--pin] [--label=<tên>] [--source-date=yyyy-mm-dd] [--license=<điều khoản>]
 #                              [--source=<tên nguồn>] [--url=<địa chỉ nguồn>] [--classes=14,16,...]
 #                                                nhập một catalog, in số nhãn và ngày nguồn; --pin dùng nó và nhớ bản cũ
@@ -197,12 +197,30 @@ GROUP BY c.id, c.name, t.p50, t.p95 ORDER BY c.name;"
 pct() { echo $(( (200 * $1 + $2) / (2 * $2) )); }   # phần trăm, làm tròn như trang
 logos_loaded() { query "SELECT count(*) FROM logo_gallery;" || echo ''; }
 
+# Bản catalog trong database chưa đếm từ (ADR-134); rỗng khi không đọc được (API chưa lên bản có phần này).
+catalogs_uncounted() {
+  query "SELECT count(*) FROM trademark_catalog_version v WHERE NOT EXISTS (SELECT 1 FROM trademark_catalog_word_count c WHERE c.catalog_version_id = v.id);" || echo ''
+}
+# Mỗi bản được đếm một lần, lúc nhập hoặc kích hoạt; bản có từ trước thì đếm ở đây. API đọc số đếm khi nạp catalog nên được khởi động lại.
+count_words() {
+  local left
+  left=$(catalogs_uncounted)
+  if [[ -z $left ]]; then echo "  Chưa đếm được từ của catalog: API đang chạy chưa có phần này. Chạy lg-update.sh rồi chạy lại lệnh này."; return 0; fi
+  (( left > 0 )) || return 0
+  say "Sẽ đếm từ của $left bản catalog có từ trước (mỗi bản một lần, vài phút với một triệu nhãn), rồi khởi động lại API."
+  confirm "Làm bây giờ?"
+  run_job 'A running API reads the counts' admin catalog word-counts || die "Không đếm được từ của catalog. Nhật ký của job: $STATE/last-job.log"
+  dc restart api >/dev/null 2>&1 || die "Đã đếm, nhưng không khởi động lại được API: docker compose --profile prod restart api"
+  wait_health || die "API chưa trả /health 200 sau khi khởi động lại. Xem: docker compose --profile prod logs --tail=100 api"
+  echo "  Đã đếm từ của $left bản catalog."
+}
+
 # ---- lệnh ----
 cmd_words() {
   local count archive pinned list
   count=$(words_loaded)
   [[ -n $count ]] || die "Không đọc được database. API và Postgres có đang chạy không?"
-  if (( count > 0 )); then echo "Danh sách từ thông thường đã có trong database ($count từ). Không làm gì."; return 0; fi
+  if (( count > 0 )); then echo "Danh sách từ thông thường đã có trong database ($count từ)."; count_words; return 0; fi
   pinned=$(sed -n 's/^ARCHIVE_SHA256 = "\([0-9a-f]\{64\}\)"$/\1/p' "$REPO/scripts/build-common-words.py")
   [[ -n $pinned ]] || die "Không thấy SHA-256 đã ghim trong scripts/build-common-words.py"
   say "Sẽ tải danh sách từ SCOWL 2020.12.07 (khoảng 3 MB) từ SourceForge vào $WORDS, kiểm SHA-256, dựng danh sách và nạp vào database."
@@ -222,6 +240,7 @@ cmd_words() {
   run_job '(Stored the common word list|The common word list is already loaded:)' -v "$list:/words:ro" admin catalog common-words "/words/$WORD_LIST.txt" \
     || die "Không nạp được danh sách từ. Nhật ký của job: $STATE/last-job.log"
   echo "  Đã nạp $(words_loaded) từ. Bước sau: trademark-setup.sh noise on"
+  count_words
 }
 
 sql_catalogs() {
@@ -387,6 +406,7 @@ cmd_noise() {
       local count; count=$(words_loaded)
       [[ -n $count ]] || die "Không đọc được database. API và Postgres có đang chạy không?"
       (( count > 0 )) || die "Chưa có danh sách từ thông thường: chạy trademark-setup.sh words trước. Chưa đổi gì."
+      count_words
       change_env "Bật giảm nhiễu. Mọi listing trong kho được kiểm lại một lượt ở nền." LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED=true ;;
     off)
       change_env "Tắt giảm nhiễu. Mọi listing trong kho được kiểm lại một lượt ở nền." LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED=false ;;
@@ -594,12 +614,16 @@ cmd_logos() {
 }
 
 cmd_status() {
-  local count pinned rows logos
+  local count pinned rows logos left
   say "Phần trademark trên máy này"
   echo "  /health                : $( [[ $(health_code) == 200 ]] && echo '200' || echo 'chưa đạt')"
   count=$(words_loaded)
   echo "  Từ thông thường        : ${count:-không đọc được database}${count:+ từ trong database}"
   echo "  Giảm nhiễu             : $(on_off LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED)"
+  left=$(catalogs_uncounted)
+  if [[ -n $left ]]; then
+    if (( left > 0 )); then echo "  Đếm từ của catalog     : còn $left bản chưa đếm (trademark-setup.sh words)"; else echo "  Đếm từ của catalog     : đủ"; fi
+  fi
   if is_on TRADEMARK_FOLLOW_ACTIVATION; then echo "  Catalog đang dùng      : theo lần kích hoạt mới nhất"
   elif [[ -z $(envget TRADEMARK_CATALOG_VERSION) ]]; then echo "  Catalog đang dùng      : không có"
   else
@@ -652,6 +676,10 @@ cmd_check() {
   elif is_on LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED; then report FAIL 'Giảm nhiễu bật nhưng chưa có danh sách từ'
   else report WARN 'Chưa nạp danh sách từ thông thường (trademark-setup.sh words)'; fi
   if is_on LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED; then report PASS 'Giảm nhiễu bật'; else report WARN 'Giảm nhiễu tắt (trademark-setup.sh noise on)'; fi
+  if is_on LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED; then
+    count=$(catalogs_uncounted)
+    if [[ -n $count ]] && (( count > 0 )); then report WARN "$count bản catalog chưa đếm từ: từ hay gặp trong catalog chưa được hạ mức (trademark-setup.sh words)"; fi
+  fi
   if is_on TRADEMARK_FOLLOW_ACTIVATION; then
     if [[ -n $(envget TRADEMARK_CATALOG_VERSION) ]]; then report FAIL 'Vừa ghim catalog vừa đi theo lần kích hoạt'; else report PASS 'Catalog theo lần kích hoạt mới nhất'; fi
   elif [[ -z $(envget TRADEMARK_CATALOG_VERSION) ]]; then report FAIL 'Chưa dùng catalog nào (trademark-setup.sh catalog <file.jsonl> --pin)'
