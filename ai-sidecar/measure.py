@@ -1,6 +1,8 @@
-"""Times the calls of a running sidecar with a made-up picture and made-up texts. Run inside the container:
+"""Times the calls of a running sidecar with made-up pictures and made-up texts, and says the peak memory of its container. Run inside the container:
 
     docker compose exec -T ai-sidecar python - < ai-sidecar/measure.py
+
+An engine that is off (AI_SIDECAR_ENGINES, ADR-133) is not timed. The peak counts what the container held since it started, file cache included.
 """
 
 import io
@@ -15,17 +17,31 @@ from PIL import Image, ImageDraw, ImageFont
 BASE = "http://127.0.0.1:8000"
 ROUNDS = 10
 WORDS = ["MOONLIT OTTER CLUB", "best dad ever", "Est. 2041", "Paper Lantern Co", "coffee then chaos"]
+# a design sent for print and a large original; twenty lines of text are more than a design usually has
+PICTURES = ((1500, 20), (4000, 20))
 
 
-def picture() -> bytes:
-    image = Image.new("RGB", (1200, 1200), "white")
+def picture(side: int, lines: int) -> bytes:
+    image = Image.new("RGB", (side, side), "white")
     draw = ImageDraw.Draw(image)
-    font = ImageFont.load_default(size=72)
-    for index, words in enumerate(WORDS):
-        draw.text((120, 150 + index * 190), words, fill="black", font=font)
+    step = side // (lines + 1)
+    font = ImageFont.load_default(size=step * 2 // 3)
+    for index in range(lines):
+        draw.text((side // 12, step // 2 + index * step), f"{WORDS[index % len(WORDS)]} {index}", fill="black", font=font)
     out = io.BytesIO()
     image.save(out, format="PNG")
     return out.getvalue()
+
+
+def peak() -> str:
+    """The most the container held, from its control group (version 2, else version 1)."""
+    for path in ("/sys/fs/cgroup/memory.peak", "/sys/fs/cgroup/memory/memory.max_usage_in_bytes"):
+        try:
+            with open(path, encoding="ascii") as file:
+                return f"{int(file.read()) / 2 ** 30:.2f} GiB"
+        except OSError:
+            continue
+    return "unknown"
 
 
 def post(path: str, body: bytes, content_type: str):
@@ -55,9 +71,16 @@ def report(name: str, times: list[float]) -> None:
 
 
 if __name__ == "__main__":
-    data = picture()
-    answers = [ocr(data) for _ in range(ROUNDS)]
-    print("lines read:", [line["text"] for line in answers[0][0]["lines"]])
-    report("ocr 1200x1200", [elapsed for _, elapsed in answers])
-    for count in (1, 16, 64):
-        report(f"embed {count} texts", [embed(count)[1] for _ in range(ROUNDS)])
+    with urllib.request.urlopen(BASE + "/health", timeout=10) as response:
+        health = json.load(response)
+    print("engines on:", [name for name, state in health.items() if not state.get("off")])
+    if not health["ocr"].get("off"):
+        for side, lines in PICTURES:
+            data = picture(side, lines)
+            answers = [ocr(data) for _ in range(ROUNDS)]
+            print(f"ocr {side}x{side}: {len(answers[0][0]['lines'])} lines read of {lines}")
+            report(f"ocr {side}x{side}", [elapsed for _, elapsed in answers])
+    if not health["embed"].get("off"):
+        for count in (1, 16, 64):
+            report(f"embed {count} texts", [embed(count)[1] for _ in range(ROUNDS)])
+    print("peak memory of the container:", peak())

@@ -60,6 +60,20 @@ Trên ngưỡng 0,78, cặp khó bị nhận nhầm: MiniLM 17 / 60, bge 59 / 60
 "Cùng số, ghi khác chữ": giá ghi dạng `19.50` hay `10.00` được ghi lại thành `19.5`, `10`. **Mẫu hư cấu không chứng minh template thật đi qua được** (ADR-082).
 File `.csv` ghi lại giữ nguyên chữ bắt đầu bằng `=`, `+`, `@` như file gốc: đây là công cụ so sánh trên file của chính người chạy, không phải file để mở trong bảng tính.
 
+## Chỉ đọc chữ trong ảnh, cho máy 8 GB (2026-12-25)
+
+Sidecar với `AI_SIDECAR_ENGINES=ocr` ([ADR-133](adr/ADR-133-reading-the-text-of-designs-on-an-8-gb-server.md)), 2 luồng, máy dev amd64 12 nhân đang chạy cả chương trình khác, ảnh tự tạo bằng
+[ai-sidecar/measure.py](../ai-sidecar/measure.py), mỗi cỡ 10 lần.
+
+| Trần RAM của container | RAM không trả lại được, đỉnh | Đỉnh của container (cả cache file) | 1500 px, 20 dòng: trung vị | 4000 px, 20 dòng: trung vị |
+| --- | --- | --- | --- | --- |
+| 4 GB | 1,45 GiB | 1,87 GiB | 5,9 s | 1,8 s |
+| 2 GB, lần 1 | 1,51 GiB | 1,62 GiB | 2,3 s | 2,3 s |
+| 2 GB, lần 2 | 1,59 GiB | 2,00 GiB (chạm trần, cache file được lấy lại) | 1,8 s | 1,8 s |
+| 1,5 GB | bị OOM ở 4000 px | | 1,2 s | |
+
+Ảnh lớn nhất sidecar nhận (25 megapixel, ở đây 5000 px) dưới trần 2 GB: 20 dòng trung vị 2,4 s; 80 dòng 1,58 GiB, trung vị 8 s, lâu nhất 20 s. Ảnh đầu tiên sau khi khởi động mất tới 9 s.
+
 ## Tìm trùng nội bộ: thời gian truy vấn và độ phủ của chỉ mục (2026-12-03)
 
 Đo bằng `DuplicatePerformanceTest` (`LG_RUN_DUPLICATE_PERF=1`), PostgreSQL 16 cục bộ, **pgvector 0.6.0** (chưa có `hnsw.iterative_scan`, mã dùng `hnsw.ef_search = 1000`).

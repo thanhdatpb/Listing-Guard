@@ -99,6 +99,7 @@ class AdminChecksTest {
     void aPartThatAnswersNothingOrBreaksIsAFailingPart() {
         assertThat(AdminChecks.ask(true, () -> SidecarState.READY).join()).isEqualTo(Part.READY);
         assertThat(AdminChecks.ask(true, () -> SidecarState.NOT_READY).join()).isEqualTo(Part.FAILING);
+        assertThat(AdminChecks.ask(true, () -> SidecarState.OFF).join()).as("left out on purpose (ADR-133)").isEqualTo(Part.OFF);
         assertThat(AdminChecks.ask(true, () -> {
             throw new IllegalStateException("synthetic");
         }).join()).isEqualTo(Part.FAILING);

@@ -2,6 +2,8 @@ package com.thanhdatpb.listingguard.api.workspace.duplicates;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.thanhdatpb.listingguard.api.ai.SidecarEmbeddingProvider;
+import com.thanhdatpb.listingguard.image.sidecar.SidecarState;
 import com.thanhdatpb.listingguard.rag.embedding.EmbeddingException;
 import com.thanhdatpb.listingguard.rag.embedding.EmbeddingProvider;
 import java.sql.Timestamp;
@@ -86,7 +88,8 @@ public class DuplicateIndex {
                 toEmbed.add(item);
             }
         }
-        if (!toEmbed.isEmpty()) {
+        // a sidecar told to leave out the embeddings is not asked (ADR-133): the listings stay on the list until one loads them
+        if (!toEmbed.isEmpty() && !(provider instanceof SidecarEmbeddingProvider sidecar && sidecar.state() == SidecarState.OFF)) {
             List<float[]> vectors;
             try {
                 vectors = provider.embed(toEmbed.stream().map(Prepared::paragraph).toList(), EmbeddingProvider.Kind.DOCUMENT);

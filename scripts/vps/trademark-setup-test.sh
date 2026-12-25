@@ -38,7 +38,8 @@ case $command in
     esac ;;
   config) exit 0 ;;
   up)
-    if [[ $* == *ai-sidecar* ]]; then [[ ! -f $FAKE/sidecar-bad ]] || exit 1; echo healthy > "$FAKE/sidecar"; exit 0; fi
+    if [[ $* == *ai-sidecar* ]]; then [[ ! -f $FAKE/sidecar-bad ]] || exit 1; echo healthy > "$FAKE/sidecar"
+      echo "${AI_SIDECAR_ENGINES:-} ${AI_SIDECAR_MEM_LIMIT:-}" > "$FAKE/sidecar-env"; exit 0; fi
     cp "$LG_REPO/.env" "$FAKE/running-env"
     if [[ -s $FAKE/bad-setting ]] && grep -qxF "$(cat "$FAKE/bad-setting")" "$FAKE/running-env"; then echo 503 > "$FAKE/health"
     # như API thật: không khởi động khi kiểm thiết kế, tìm vật thể hoặc phần thiết kế đã bị gỡ bật mà kho ảnh tắt
@@ -200,6 +201,34 @@ run catalog "$TMP/other.jsonl" --label=third --pin --yes; no 'bản chuyển đ�
 cmp -s "$manifest" "$TMP/manifest-before" || fail 'bản chuyển đổi chưa đầy đủ đã sửa manifest'
 ! grep -q trademark-import "$FAKE/calls" || fail 'bản chuyển đổi chưa đầy đủ đã được nhập'
 run catalog "$TMP/none.jsonl" --yes; no 'không có file'
+
+# ---- pictures text (ADR-133): chỉ đọc chữ, từ 8 GB ----
+sidecar_runs() { [[ $(cat "$FAKE/sidecar-env") == "$1" ]] || fail "$2: sidecar chạy với '$(cat "$FAKE/sidecar-env")'"; }
+reset; keep_env
+echo 'MemTotal:        7000000 kB' > "$FAKE/meminfo"
+run pictures text --yes; no '7 GB RAM'; says '8 GB'; same_env '7 GB RAM'; ! grep -q ai-sidecar "$FAKE/calls" || fail 'đã động tới sidecar'
+echo 'MemTotal:        8000000 kB' > "$FAKE/meminfo"
+echo LISTING_GUARD_WORKSPACE_DESIGN_CHECK_CONFIRM_READ_TEXT=true > "$FAKE/bad-setting"
+run pictures text --yes; no 'API không lên khi chỉ đọc chữ'; same_env 'API không lên khi chỉ đọc chữ'; [[ $(cat "$FAKE/sidecar") == none ]] || fail 'sidecar vẫn chạy'
+rm "$FAKE/bad-setting"
+run pictures text --yes; ok 'pictures text'; sidecar_runs 'ocr 2g' 'pictures text'; says 'KHÔNG được kiểm'; says 'POSTGRES_MEM_LIMIT=3g'
+for line in LISTING_GUARD_WORKSPACE_ASSETS_ENABLED=true LISTING_GUARD_AI_SIDECAR_BASE_URL=http://ai-sidecar:8000 LISTING_GUARD_WORKSPACE_IMAGE_TEXT_COLUMNS=true \
+  LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED=true LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED=false LISTING_GUARD_WORKSPACE_DESIGN_CHECK_CONFIRM_READ_TEXT=true \
+  AI_SIDECAR_ENGINES=ocr AI_SIDECAR_MEM_LIMIT=2g; do env_has "$line"; done
+keep_env; run pictures text --yes; ok 'pictures text lần hai'; same_env 'pictures text lần hai'
+run status; ok status; says 'bật, sẵn sàng, chỉ đọc chữ'
+echo 4 > "$FAKE/words"; run check; says 'máy chỉ đọc chữ trên ảnh'
+run logos on --yes; no 'logos on khi chỉ đọc chữ'; says 'vật thể trong ảnh'
+echo 'MemTotal:       16000000 kB' > "$FAKE/meminfo"
+echo LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED=true > "$FAKE/bad-setting"
+keep_env; run pictures on --yes; no 'API không lên khi bật đầy đủ'; same_env 'API không lên khi bật đầy đủ'; [[ $(cat "$FAKE/sidecar") == healthy ]] || fail 'sidecar chỉ đọc chữ đã dừng'
+sidecar_runs ' ' 'về sidecar theo .env'
+rm "$FAKE/bad-setting"
+run pictures on --yes; ok 'pictures on sau pictures text'; sidecar_runs 'all 3g' 'pictures on sau pictures text'
+for line in LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED=true LISTING_GUARD_WORKSPACE_DESIGN_CHECK_CONFIRM_READ_TEXT=false AI_SIDECAR_ENGINES=all AI_SIDECAR_MEM_LIMIT=3g; do env_has "$line"; done
+run pictures text --yes; ok 'pictures text sau pictures on'; run pictures off --yes; ok 'pictures off sau pictures text'
+env_has LISTING_GUARD_WORKSPACE_DESIGN_CHECK_CONFIRM_READ_TEXT=false; env_has LISTING_GUARD_AI_SIDECAR_BASE_URL=; [[ $(cat "$FAKE/sidecar") == none ]] || fail 'sidecar chưa dừng'
+env_has AI_SIDECAR_ENGINES=all; env_has AI_SIDECAR_MEM_LIMIT=3g
 
 # ---- pictures ----
 reset; keep_env

@@ -163,6 +163,13 @@ class SidecarOcrReaderTest {
     }
 
     @Test
+    void anEngineTheSidecarDoesNotLoadIsOffNotLate() {
+        body = "{\"ocr\":{\"ready\":true,\"model\":\"m\"},\"look\":{\"ready\":false,\"off\":true,\"model\":\"m\"}}";
+        assertThat(client.state("look")).isEqualTo(SidecarState.OFF);
+        assertThat(client.state("ocr")).isEqualTo(SidecarState.READY);
+    }
+
+    @Test
     void withoutASidecarNothingIsRead() {
         assertThat(OcrReader.disabled().state()).isEqualTo(SidecarState.NOT_ENABLED);
         assertThat(OcrReader.disabled().read(new byte[] {1}).status()).isEqualTo(OcrReading.Status.NOT_ENABLED);

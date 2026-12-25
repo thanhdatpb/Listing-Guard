@@ -9,7 +9,7 @@ from PIL import Image
 
 from app import limits, models, objects
 from app.engines import OcrLine
-from app.main import create_app
+from app.main import ENGINES, create_app, engines_of
 
 SECRET_TEXT = "moonlit otter club"
 
@@ -70,9 +70,9 @@ class FakeLooker:
         return [1.0] + [0.0] * (models.LOOK_DIMENSIONS - 1)
 
 
-def client(ocr=None, embedder=None, looker=None):
+def client(ocr=None, embedder=None, looker=None, **settings):
     return TestClient(create_app(ocr or FakeOcr(), embedder or FakeEmbedder(), looker or FakeLooker(),
-                                 load_in_background=False))
+                                 load_in_background=False, **settings))
 
 
 def picture(fmt="PNG", size=(40, 20), mode="RGB", color=(255, 255, 255)):
@@ -197,6 +197,33 @@ def test_a_failing_engine_logs_and_answers_without_the_input(caplog):
         assert (answer.status_code, answer.json()) == (500, {"error": "engine_failed"})
     assert "RuntimeError" in caplog.text
     assert SECRET_TEXT not in caplog.text
+
+
+@pytest.mark.parametrize("text, engines", [("", ENGINES), ("all", ENGINES), (" ALL ", ENGINES), ("ocr", ("ocr",)), ("look, ocr", ("ocr", "look"))])
+def test_the_engines_of_the_setting(text, engines):
+    assert engines_of(text) == engines
+
+
+@pytest.mark.parametrize("text", ["ocr,text", "everything", "all,ocr"])
+def test_an_unknown_engine_stops_the_start(text):
+    with pytest.raises(ValueError):
+        engines_of(text)
+
+
+def test_an_engine_that_is_off_is_never_loaded_and_says_off():
+    looker = FakeLooker(load_error=AssertionError("loaded"))
+    with client(looker=looker, engines=("ocr",)) as service:
+        health = service.get("/health").json()
+        assert health["ocr"] == {"ready": True, "model": models.OCR_MODEL_ID}
+        assert health["embed"] == {"ready": False, "model": models.EMBEDDING.id, "off": True}
+        assert health["look"] == {"ready": False, "model": models.LOOK.id, "off": True}
+        for answer in (service.post("/internal/look", files={"image": ("design", picture())}),
+                       service.post("/internal/logo", files={"image": ("design", picture())}),
+                       service.post("/internal/embed", json={"texts": ["made up words"]})):
+            assert (answer.status_code, answer.json()) == (503, {"error": "off"})
+            assert "retry-after" not in answer.headers
+        assert service.post("/internal/ocr", files={"image": ("design", picture())}).status_code == 200
+    assert looker.seen == []
 
 
 def test_there_is_no_documentation_route():

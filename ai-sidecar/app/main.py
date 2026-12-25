@@ -25,6 +25,19 @@ log = logging.getLogger("ai-sidecar")
 
 RETRY_AFTER_SECONDS = "5"
 
+# the names of the engines, as /health and AI_SIDECAR_ENGINES say them
+ENGINES = ("ocr", "embed", "look")
+
+
+def engines_of(text: str) -> tuple[str, ...]:
+    """``AI_SIDECAR_ENGINES`` (ADR-133): the engines to load, separated by commas; empty or ``all`` is every one. An unknown name stops the start."""
+    names = {name.strip().lower() for name in text.split(",") if name.strip()}
+    if not names or names == {"all"}:
+        return ENGINES
+    if names - set(ENGINES):
+        raise ValueError("AI_SIDECAR_ENGINES names ocr, embed and look, or all")
+    return tuple(engine for engine in ENGINES if engine in names)
+
 
 class ApiError(Exception):
     def __init__(self, status: int, code: str, retry: bool = False):
@@ -40,16 +53,20 @@ def _error(status: int, code: str, retry: bool = False) -> JSONResponse:
 
 
 class Slot:
-    """One engine: loaded once in the background, then used by one request at a time."""
+    """One engine: loaded once in the background, then used by one request at a time. An engine that is off is never loaded."""
 
-    def __init__(self, name: str, model_id: str, engine):
+    def __init__(self, name: str, model_id: str, engine, off: bool = False):
         self.name = name
         self.model_id = model_id
         self.engine = engine
+        self.off = off
         self.ready = False
         self._busy = threading.Lock()
 
     def load(self) -> None:
+        if self.off:
+            log.info("%s is off", self.name)
+            return
         try:
             self.engine.load()
             self.ready = True
@@ -58,6 +75,9 @@ class Slot:
             log.error("%s could not be loaded: %s", self.name, type(e).__name__)
 
     def run(self, work, wait_seconds: float):
+        if self.off:
+            # not a delay: it is not loaded on this server, so no Retry-After
+            raise ApiError(503, "off")
         if not self.ready:
             raise ApiError(503, "not_ready", retry=True)
         if not self._busy.acquire(timeout=wait_seconds):
@@ -146,12 +166,12 @@ def decode_image(data: bytes) -> Image.Image:
 
 def create_app(ocr: OcrEngine, embedder: Embedder, looker: Looker, load_in_background: bool = True,
                ocr_wait_seconds: float = 0.0, embed_wait_seconds: float = 8.0,
-               look_wait_seconds: float = 0.0, logo_grid: str = "standard") -> FastAPI:
+               look_wait_seconds: float = 0.0, logo_grid: str = "standard", engines: tuple[str, ...] = ENGINES) -> FastAPI:
     if logo_grid not in logos.GRIDS:
         raise ValueError("The grid of the logo search is standard or fine")
-    ocr_slot = Slot("ocr", models.OCR_MODEL_ID, ocr)
-    embed_slot = Slot("embed", models.EMBEDDING.id, embedder)
-    look_slot = Slot("look", models.LOOK.id, looker)
+    ocr_slot = Slot("ocr", models.OCR_MODEL_ID, ocr, off="ocr" not in engines)
+    embed_slot = Slot("embed", models.EMBEDDING.id, embedder, off="embed" not in engines)
+    look_slot = Slot("look", models.LOOK.id, looker, off="look" not in engines)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -189,7 +209,8 @@ def create_app(ocr: OcrEngine, embedder: Embedder, looker: Looker, load_in_backg
 
     @app.get("/health")
     def health():
-        return {slot.name: {"ready": slot.ready, "model": slot.model_id} for slot in (ocr_slot, embed_slot, look_slot)}
+        return {slot.name: {"ready": slot.ready, "model": slot.model_id} | ({"off": True} if slot.off else {})
+                for slot in (ocr_slot, embed_slot, look_slot)}
 
     # plain functions: FastAPI runs them on a worker thread, so /health answers while a model works
     @app.post("/internal/ocr")
@@ -239,4 +260,5 @@ def production_app() -> FastAPI:
     listed = objects.load_list(Path(__file__).resolve().parent.parent / f"{objects.LIST_VERSION}.yaml")
     looker = SiglipLooker(root / models.LOOK.directory, [one.code for one in listed], threads)
     return create_app(PaddleOcrEngine(root, threads), SentenceEmbedder(root, threads), looker,
-                      logo_grid=os.environ.get("AI_SIDECAR_LOGO_GRID", "standard"))
+                      logo_grid=os.environ.get("AI_SIDECAR_LOGO_GRID", "standard"),
+                      engines=engines_of(os.environ.get("AI_SIDECAR_ENGINES", "all")))

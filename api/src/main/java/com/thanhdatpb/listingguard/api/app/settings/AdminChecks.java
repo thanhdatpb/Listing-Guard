@@ -140,7 +140,7 @@ class AdminChecks {
         SidecarEmbeddingProvider embedding = embeddings.getIfAvailable();
         // each question waits for an answer as long as a connection may take: asked one after the other they could hold the page
         CompletableFuture<Part> text = ask(texts.getIfAvailable() != null, ocr::state);
-        CompletableFuture<Part> objects = ask(look != null, () -> look.configured() ? looker.state() : SidecarState.NOT_ENABLED);
+        CompletableFuture<Part> objects = ask(look != null, () -> look.sidecar() ? looker.state() : SidecarState.NOT_ENABLED);
         CompletableFuture<Part> content = ask(duplicates.comparesContents() && embedding != null, () -> embedding.state());
         var famous = rulesets.ruleset().famousName();
         TsdrRecheck recheck = uspto.getIfAvailable();
@@ -162,8 +162,13 @@ class AdminChecks {
 
     /** The page that says what is broken must open when something is: a question that fails is an answer too. */
     static CompletableFuture<Part> ask(boolean on, Supplier<SidecarState> state) {
-        return on ? CompletableFuture.supplyAsync(() -> state.get() == SidecarState.READY ? Part.READY : Part.FAILING, Thread::startVirtualThread)
-                .exceptionally(problem -> Part.FAILING) : CompletableFuture.completedFuture(Part.OFF);
+        return on ? CompletableFuture.supplyAsync(() -> part(state.get()), Thread::startVirtualThread).exceptionally(problem -> Part.FAILING)
+                : CompletableFuture.completedFuture(Part.OFF);
+    }
+
+    /** An engine the sidecar was told to leave out (ADR-133) is off, not failing. */
+    private static Part part(SidecarState state) {
+        return state == SidecarState.READY ? Part.READY : state == SidecarState.OFF ? Part.OFF : Part.FAILING;
     }
 
     // ------------------------------------------------------------------ the rows

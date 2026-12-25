@@ -209,8 +209,8 @@ public class DesignHandoffScreen {
         return new Handoff(label(check.version().number()), versions.stream().map(version -> new Version(version.id().toString(), label(version.number()))).toList(),
                 check.version().newest(), check.handoff() == null ? null : check.handed().name(), line(actor, check, story.kept.given(), story.names),
                 check.handed() == Handed.RETURNED && story.kept.returned() != null ? story.kept.returned().note() : null,
-                standing.confirmed() ? messages.get("app.designcheck.confirmed", name(story.names, story.kept.confirmed().actorId()), when(story.kept.confirmed().at()))
-                        : null,
+                standing.confirmed() ? messages.get(check.readFull() ? "app.designcheck.confirmed.read" : "app.designcheck.confirmed",
+                        name(story.names, story.kept.confirmed().actorId()), when(story.kept.confirmed().at())) : null,
                 mayConfirm, change, tasks.parts(standing).stream().map(part -> story.keep(part.subject(), part.label())).toList(), mayGive, left,
                 mayGive && left == null ? sellers(check, story.names) : List.of(), checks.canRevise(actor, check),
                 handoffs.mayTakeBack(actor, check) && !handoffs.used(check), handoffs.canReturn(actor, check),
@@ -282,7 +282,7 @@ public class DesignHandoffScreen {
             if (checks.canChange(actor, check) && !check.readFull() && !standings.mayConfirm(check, Kept.NONE) && !standings.mayConfirm(check, kept(actor, check))) {
                 return answers.refused("reading");
             }
-            handoffs.confirm(actor, check, text);
+            handoffs.confirm(actor, check, text, standings.readNeedsPerson());
             return answers.done("app.designcheck.done.confirm", id);
         });
     }

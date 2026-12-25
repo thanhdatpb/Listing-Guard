@@ -75,11 +75,11 @@ public final class SidecarClient implements AutoCloseable {
         return timeout;
     }
 
-    /** Whether the part {@code "ocr"} or {@code "embed"} says it is ready. Never throws. */
+    /** Whether the part {@code "ocr"}, {@code "embed"} or {@code "look"} says it is ready, or that the sidecar does not load it. Never throws. */
     public SidecarState state(String part) {
         try {
-            JsonNode health = send(HttpRequest.newBuilder(resolve("/health")).GET(), healthTimeout);
-            return health.path(part).path("ready").asBoolean(false) ? SidecarState.READY : SidecarState.NOT_READY;
+            JsonNode health = send(HttpRequest.newBuilder(resolve("/health")).GET(), healthTimeout).path(part);
+            return health.path("off").asBoolean(false) ? SidecarState.OFF : health.path("ready").asBoolean(false) ? SidecarState.READY : SidecarState.NOT_READY;
         } catch (SidecarUnavailableException e) {
             return SidecarState.NOT_READY;
         }

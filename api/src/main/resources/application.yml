@@ -79,6 +79,9 @@ listing-guard:
     # (assets above, with their folder), the projects and the background audit, or the application does not start. Off: no menu entry and /app-api/design-checks is a 404.
     design-check:
       enabled: ${LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED:false}
+      # ADR-133: a person confirms even the text the machine read in full, and the page says that objects and logos were not checked. For a server that only reads
+      # text ("trademark-setup.sh pictures text" sets it). It is also so when the AI sidecar says it leaves out the object search (AI_SIDECAR_ENGINES).
+      confirm-read-text: ${LISTING_GUARD_WORKSPACE_DESIGN_CHECK_CONFIRM_READ_TEXT:false}
     # ADR-112: listed objects (a phone, a sneaker...) drawn in the pictures of listings and of the design check. Off by default; needs the pictures (assets
     # above). Without the AI sidecar every picture says it was not checked. It adds no finding to an audit and blocks nothing.
     design-objects:

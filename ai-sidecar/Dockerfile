@@ -53,9 +53,9 @@ ENV HF_HUB_OFFLINE=1 \
 
 EXPOSE 8000
 
-# healthy only when every model is loaded
+# healthy only when every model this server loads is loaded (AI_SIDECAR_ENGINES, ADR-133)
 HEALTHCHECK --interval=15s --timeout=5s --start-period=120s --retries=3 \
-    CMD ["python", "-c", "import json,sys,urllib.request as u; h=json.load(u.urlopen('http://127.0.0.1:8000/health', timeout=4)); sys.exit(0 if h['ocr']['ready'] and h['embed']['ready'] and h['look']['ready'] else 1)"]
+    CMD ["python", "-c", "import json,sys,urllib.request as u; h=json.load(u.urlopen('http://127.0.0.1:8000/health', timeout=4)); sys.exit(0 if all(h[e]['ready'] or h[e].get('off') for e in ('ocr', 'embed', 'look')) else 1)"]
 
 # one process: each model is held once; no access log
 CMD ["uvicorn", "app.main:production_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log"]

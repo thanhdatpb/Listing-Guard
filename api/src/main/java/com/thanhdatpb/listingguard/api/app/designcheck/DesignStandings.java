@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.app.designcheck;
 
+import com.thanhdatpb.listingguard.api.ai.SidecarEngines;
 import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignTasks.Standing;
 import com.thanhdatpb.listingguard.api.app.look.PictureObjectsScreen;
@@ -20,6 +21,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
@@ -81,9 +83,14 @@ class DesignStandings {
     private final ObjectProvider<PictureObjectsScreen> pictureObjects;
     private final ObjectProvider<TakedownScreen> takedowns;
     private final Clock clock;
+    private final SidecarEngines engines;
+    private final boolean confirmReadText;
 
     DesignStandings(DesignTasks tasks, DesignHandoffs handoffs, ObjectProvider<ImageTextReader> reader, ObjectProvider<PictureObjectsScreen> pictureObjects,
-                    ObjectProvider<TakedownScreen> takedowns, Clock clock) {
+                    ObjectProvider<TakedownScreen> takedowns, Clock clock, SidecarEngines engines,
+                    @Value("${listing-guard.workspace.design-check.confirm-read-text:false}") boolean confirmReadText) {
+        this.engines = engines;
+        this.confirmReadText = confirmReadText;
         this.tasks = tasks;
         this.handoffs = handoffs;
         this.reader = reader;
@@ -101,6 +108,19 @@ class DesignStandings {
         return reader.getIfAvailable() != null;
     }
 
+    /**
+     * Whether a person confirms even text the machine read in full (ADR-133): this server reads the text of a picture and nothing else in it. It is so when the
+     * setting says it ("pictures text" of the server script) and when the sidecar says it does not load the object search.
+     */
+    boolean readNeedsPerson() {
+        return confirmReadText || engines.looksOff();
+    }
+
+    /** Whether the sidecar says it does not load the object search, so that nothing waits for objects or logos (ADR-133). */
+    boolean objectsOff() {
+        return engines.looksOff();
+    }
+
     /** What is kept about each of these checks; one that has nothing is not in the map. One statement. */
     Map<UUID, Kept> kept(Actor actor, List<Check> checks) {
         return handoffs.latest(actor.clientId(), checks.stream().map(Check::id).toList()).stream().collect(Collectors.groupingBy(Step::checkId)).entrySet().stream()
@@ -115,10 +135,14 @@ class DesignStandings {
         TakedownScreen down = takedowns.getIfAvailable();
         Map<UUID, TakedownScreen.Likeness> alike = down == null || ids.isEmpty() ? Map.of() : down.likenesses(actor, ids);
         boolean reading = readingOn();
+        boolean person = readNeedsPerson();
+        boolean off = objects != null && objectsOff();
         Map<UUID, Standing> standings = new HashMap<>();
         for (Check check : checks) {
-            PictureObjectsScreen.Summary picture = pictures.get(check.id());
-            standings.put(check.id(), tasks.standing(check, reading, late(check), kept.getOrDefault(check.id(), Kept.NONE).confirmed() != null,
+            PictureObjectsScreen.Summary seen = pictures.get(check.id());
+            // nothing looks here: a picture never looked at waits for nothing, and one looked at keeps what was found
+            PictureObjectsScreen.Summary picture = off && seen != null && !seen.done() ? null : seen;
+            standings.put(check.id(), tasks.standing(check, reading, late(check), kept.getOrDefault(check.id(), Kept.NONE).confirmed() != null, person,
                     picture == null ? null : picture.level(), picture == null || picture.finished(), picture != null && picture.pending(),
                     picture == null ? List.of() : picture.objects(), alike.get(check.id())));
         }
@@ -128,10 +152,10 @@ class DesignStandings {
     /**
      * Whether a person may vouch for the text on the picture: the machine did not read it in full, and is not about to. That is so when nothing reads pictures here,
      * when the reading failed or was cut, and when the picture has waited so long that nothing seems to read them. Whoever vouched may correct their words at once,
-     * although confirming checked the design anew.
+     * although confirming checked the design anew. Where only the text is read (ADR-133) a person confirms what the machine read in full too.
      */
     boolean mayConfirm(Check check, Kept kept) {
-        return !check.readFull() && (kept.confirmed() != null || check.ocrStatus() != null || !readingOn() || late(check));
+        return check.readFull() ? readNeedsPerson() : kept.confirmed() != null || check.ocrStatus() != null || !readingOn() || late(check);
     }
 
     /** Whether the design was sent, or asked to be checked or read again, so long ago that what still waits for the machine waits for one that is not there. */

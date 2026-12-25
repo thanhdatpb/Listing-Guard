@@ -6,5 +6,7 @@ public enum SidecarState {
     NOT_ENABLED,
     /** A sidecar is configured but cannot do this work now: down, loading, slow or answering wrongly. */
     NOT_READY,
+    /** The sidecar says it does not load this engine (AI_SIDECAR_ENGINES, ADR-133): there is nothing to wait for. */
+    OFF,
     READY
 }
