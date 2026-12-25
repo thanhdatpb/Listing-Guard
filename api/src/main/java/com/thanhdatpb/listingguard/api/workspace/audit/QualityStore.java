@@ -48,8 +48,8 @@ public class QualityStore {
     public record Cause(String key, String mark, String pack, String ruleId, boolean watched, boolean brandName, long listings) {
     }
 
-    /** A listing held back by one cause. */
-    public record Held(UUID listingId, String sku, String title, String account, long total) {
+    /** A listing held back by one cause. {@code wrong}: somebody answered "Báo nhầm" to what holds it, in the check that is stored now. */
+    public record Held(UUID listingId, String sku, String title, String account, boolean wrong, long total) {
     }
 
     /**
@@ -190,14 +190,30 @@ public class QualityStore {
         return arguments;
     }
 
+    /** A "Báo nhầm" at the place of this finding, given on the very check that is stored (as {@link #REASONS} matches one). */
+    private static final String ANSWERED_WRONG = """
+             EXISTS (SELECT 1 FROM workspace_finding_verdict v JOIN workspace_listing_audit au ON au.listing_id = v.listing_id AND au.client_id = v.client_id
+                    AND au.input_hash = v.input_hash AND au.analysis_version = v.analysis_version
+                WHERE v.client_id = f.client_id AND v.listing_id = f.listing_id AND v.pack_id = f.pack AND v.rule_id = f.rule_id AND v.finding_position = f.position
+                    AND v.verdict = 'FALSE_POSITIVE')""";
+
     /** The first listings a cause holds back, by SKU; each row says how many there are in all. */
     public List<Held> held(Scope scope, String mark, String pack, String rule, int limit) {
-        String sql = "SELECT id, sku, title, account, count(*) OVER () AS total FROM (SELECT DISTINCT l.id, l.sku, l.title, a.name AS account "
-                + "FROM workspace_listing_finding f " + LISTINGS + of(mark) + ") x ORDER BY sku, id LIMIT ?";
+        String sql = "SELECT id, sku, title, account, bool_or(wrong) AS wrong, count(*) OVER () AS total FROM (SELECT l.id, l.sku, l.title, a.name AS account, "
+                + ANSWERED_WRONG + " AS wrong FROM workspace_listing_finding f " + LISTINGS + of(mark)
+                + ") x GROUP BY id, sku, title, account ORDER BY sku, id LIMIT ?";
         List<Object> arguments = arguments(scope, mark, pack, rule);
         arguments.add(limit);
         return jdbc.query(sql, (rs, n) -> new Held(rs.getObject("id", UUID.class), rs.getString("sku"), rs.getString("title"), rs.getString("account"),
-                rs.getLong("total")), arguments.toArray());
+                rs.getBoolean("wrong"), rs.getLong("total")), arguments.toArray());
+    }
+
+    /** Where in the stored check of one listing the findings of a cause stand; empty when the listing is not one of the scope or the cause does not hold it. */
+    public List<Integer> positions(Scope scope, String mark, String pack, String rule, UUID listingId) {
+        String sql = "SELECT f.position FROM workspace_listing_finding f " + LISTINGS + of(mark) + " AND l.id = ? ORDER BY f.position";
+        List<Object> arguments = arguments(scope, mark, pack, rule);
+        arguments.add(listingId);
+        return jdbc.queryForList(sql, Integer.class, arguments.toArray());
     }
 
     /** The projects a cause stands in, the one with the most listings first. */

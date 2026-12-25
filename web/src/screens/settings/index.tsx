@@ -34,7 +34,7 @@ function endpoint(pathname: string, params: URLSearchParams): string {
   if (pathname === '/projects/hints') return '/settings/hints' + keep(['scope', 'code', 'project']);
   if (pathname === '/projects/watchlist') return '/settings/watchlist' + keep(['project', 'edit', 'q', 'class', 'status', 'page']);
   if (pathname === '/projects/requirements') return '/settings/requirements' + keep(['template', 'level', 'page', 'column']);
-  if (pathname === '/projects/quality') return '/settings/quality' + keep(['project', 'cause', 'view']);
+  if (pathname === '/projects/quality') return '/settings/quality' + keep(['project', 'cause', 'view', 'listing']);
   const id = params.get('id');
   return id ? '/settings/projects/' + encodeURIComponent(id) : '/settings/projects';
 }

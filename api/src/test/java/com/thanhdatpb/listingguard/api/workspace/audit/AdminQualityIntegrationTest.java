@@ -87,12 +87,16 @@ class AdminQualityIntegrationTest extends DashboardBase {
     }
 
     private MockHttpServletResponse allow(ConsoleAccount who, Map<String, String> values) throws Exception {
+        return send(who, "allow", values);
+    }
+
+    private MockHttpServletResponse send(ConsoleAccount who, String action, Map<String, String> values) throws Exception {
         nextRequest();
         MockHttpSession session = new MockHttpSession();
         String token = json.readTree(mvc.perform(get("/app-api/nav").session(session).with(signedIn(userOf(who)))).andReturn().getResponse()
                 .getContentAsString(StandardCharsets.UTF_8)).path("csrfToken").asText();
         nextRequest();
-        return mvc.perform(post(QUALITY + "/allow").session(session).with(signedIn(userOf(who))).header("X-XSRF-TOKEN", token).contentType("application/json")
+        return mvc.perform(post(QUALITY + "/" + action).session(session).with(signedIn(userOf(who))).header("X-XSRF-TOKEN", token).contentType("application/json")
                 .content(json.writeValueAsString(Map.of("values", values)))).andReturn().getResponse();
     }
 
@@ -355,5 +359,45 @@ class AdminQualityIntegrationTest extends DashboardBase {
         assertThat(later).hasSize(1);
         assertThat(later.get(0).get(3)).isNotEqualTo(CATALOG_MARK);
         assertThat(later.get(0).get(5)).isEqualTo("synthetic: our own name");
+    }
+
+    @Test
+    void aLeadAnswersBaoNhamOnAListingFromTheCauseWithTheVerdictThatExists() throws Exception {
+        Marked m = held();
+        World w = m.w();
+        JsonNode cause = block(data(w.lead(), causeOf(data(w.lead(), QUALITY), CATALOG_CAUSE)), "cause");
+        JsonNode table = table(cause);
+        assertThat(texts(table.path("columns"), "label")).containsExactly("SKU", "Title", "Account", "False positive");
+        JsonNode offered = table.path("rows").get(0).get(3);
+        String sku = table.path("rows").get(0).get(0).path("text").asText();
+        String address = offered.path("href").asText();
+        assertThat(address).contains("cause=m%3Aquorlfix&listing=");
+        UUID listing = UUID.fromString(address.substring(address.indexOf("&listing=") + "&listing=".length()));
+
+        JsonNode form = block(data(w.lead(), address.replace("/app/projects/quality", QUALITY)), "wrong").path("forms").get(0);
+        assertThat(form.path("action").asText()).isEqualTo("quality/wrong");
+        Map<String, String> values = new HashMap<>();
+        form.path("fields").forEach(field -> values.put(field.path("name").asText(), field.path("value").asText()));
+        assertThat(values).containsKeys("listing", "cause", "project", "reason");
+
+        assertThat(said(send(w.lead(), "wrong", values)).path("status").asText()).as("a reason is needed").isEqualTo("error");
+        values.put("reason", "synthetic: the shop's own word");
+        assertThat(send(w.seller(), "wrong", values).getStatus()).isEqualTo(404);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM workspace_finding_verdict WHERE client_id = ?", Long.class, w.client())).isZero();
+
+        JsonNode done = said(send(w.lead(), "wrong", values));
+        assertThat(done.path("status").asText()).as(done.toString()).isEqualTo("ok");
+        assertThat(done.path("next").asText()).isEqualTo("/app/projects/quality?cause=m%3Aquorlfix");
+        List<Map<String, Object>> verdicts = jdbc.queryForList("SELECT listing_id, verdict, note FROM workspace_finding_verdict WHERE client_id = ?", w.client());
+        assertThat(verdicts).isNotEmpty().allSatisfy(row -> {
+            assertThat(row.get("listing_id")).isEqualTo(listing);
+            assertThat(row.get("verdict")).isEqualTo("FALSE_POSITIVE");
+            assertThat(row.get("note")).isEqualTo("synthetic: the shop's own word");
+        });
+
+        // the listing stays held: an answer changes no level; the row says it was answered
+        List<List<String>> after = rows(block(data(w.lead(), causeOf(data(w.lead(), QUALITY), CATALOG_CAUSE)), "cause"));
+        assertThat(after).filteredOn(row -> row.get(0).equals(sku)).singleElement().satisfies(row -> assertThat(row.get(3)).isEqualTo("Answered \"False positive\""));
+        assertThat(totals(w).wrong()).isEqualTo(verdicts.size());
     }
 }

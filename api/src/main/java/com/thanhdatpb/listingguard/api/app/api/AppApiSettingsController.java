@@ -167,14 +167,15 @@ class AppApiSettingsController {
         return quality;
     }
 
-    /** "Chất lượng kiểm" (ADR-132): the levels of the audited listings, the causes that hold them back, one cause, or the reasons people wrote. */
+    /** "Chất lượng kiểm" (ADR-132): the levels of the audited listings, the causes that hold them back, one cause, the answer on one listing of it, or the reasons people wrote. */
     @GetMapping(path = "/quality", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<AppResponse<SettingsViews.Page>> settingsQuality(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
                                                                     @RequestParam(required = false) String project, @RequestParam(required = false) String cause,
-                                                                    @RequestParam(required = false) String view) {
+                                                                    @RequestParam(required = false) String view,
+                                                                    @RequestParam(required = false) String listing) {
         AdminQuality quality = quality();
         Viewer viewer = support.viewer(user, request);
-        return support.ok(quality.page(viewer, project, cause, view).orElseThrow(support::missing), request);
+        return support.ok(quality.page(viewer, project, cause, view, listing).orElseThrow(support::missing), request);
     }
 
     /** Everybody of the client with their projects (ADR-126). */
