@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -120,6 +121,11 @@ public final class SportsTeams {
         } catch (IOException | RuntimeException e) {
             throw new IllegalArgumentException("Invalid sports-team resource", e);
         }
+    }
+
+    /** The names of one word: a full name or a nickname (ADR-134). */
+    Set<String> singleWordNames() {
+        return byMark.keySet().stream().filter(mark -> mark.indexOf(' ') < 0).collect(Collectors.toUnmodifiableSet());
     }
 
     /** Teams whose full name or nickname is exactly the normalized mark. */

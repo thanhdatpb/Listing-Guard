@@ -22,9 +22,48 @@ import java.util.regex.Pattern;
  * @param phrases       the list of phrases, null when the ruleset names none
  * @param allTexts      the words that say whose name a character's or a team's is count anywhere in the listing or design, not only in the texts scanned together
  * @param instead       the sentence behind the suggestion of an entry that says what to write instead, null when the ruleset has none
+ * @param guards        names of the list of characters that are mostly ordinary English, by their match form (ADR-134); empty when the ruleset has none
  */
 public record FamousNameSettings(Map<FamousNames.Group, Text> groups, int ownerCueWords, int minLetters, Set<String> ordinary, Set<String> cueOnly, String characters,
-                                 String phrases, boolean allTexts, String instead) {
+                                 String phrases, boolean allTexts, String instead, Map<String, Guard> guards) {
+
+    /**
+     * A name of the list of characters that is mostly ordinary English (ADR-134). It is the character only with a cue of the list or of these; without one it is
+     * "Nên xem" where it is written exactly like this in one of these fields or in printed text, and otherwise nothing; beside one of these words it is nothing.
+     *
+     * @param cues           words that say the name is meant as the character, beside those of the list; each as match tokens
+     * @param exactSpellings the ways it is written as a name, such as with capitals
+     * @param fields         the fields of a listing where such a spelling counts; printed text always does
+     * @param notAfter       words right before it that make it ordinary English, in match form
+     * @param notBefore      words right after it that make it ordinary English, in match form
+     */
+    public record Guard(Set<List<String>> cues, Set<String> exactSpellings, Set<String> fields, Set<String> notAfter, Set<String> notBefore) {
+
+        public Guard {
+            cues = Set.copyOf(cues);
+            exactSpellings = Set.copyOf(exactSpellings);
+            fields = Set.copyOf(fields);
+            notAfter = Set.copyOf(notAfter);
+            notBefore = Set.copyOf(notBefore);
+        }
+
+        /** Whether the words around the name, the tokens of its text from {@code start} up to {@code end}, make it ordinary English. */
+        public boolean ordinaryNeighbour(List<String> tokens, int start, int end) {
+            return start > 0 && notAfter.contains(tokens.get(start - 1)) || end < tokens.size() && notBefore.contains(tokens.get(end));
+        }
+
+        /**
+         * Whether the text is written as a name: exactly one of the spellings, in a field that counts.
+         *
+         * @param field   a field path such as {@code title} or {@code tags[2]}
+         * @param written the name as the text writes it
+         * @param printed the text is printed on the product
+         */
+        public boolean writtenAsName(String field, String written, boolean printed) {
+            int bracket = field.indexOf('[');
+            return (printed || fields.contains(bracket < 0 ? field : field.substring(0, bracket))) && exactSpellings.contains(written);
+        }
+    }
 
     /** @param risk the level of the group; for an event the highest one, the list suggests the level of each term */
     public record Text(RiskLevel risk, String message, String suggestion) {
@@ -41,6 +80,7 @@ public record FamousNameSettings(Map<FamousNames.Group, Text> groups, int ownerC
         groups = Map.copyOf(new EnumMap<>(groups));
         ordinary = Set.copyOf(ordinary);
         cueOnly = Set.copyOf(cueOnly);
+        guards = Map.copyOf(guards);
     }
 
     public Text of(FamousNames.Group group) {

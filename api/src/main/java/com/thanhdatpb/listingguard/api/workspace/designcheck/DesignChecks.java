@@ -3,6 +3,7 @@ package com.thanhdatpb.listingguard.api.workspace.designcheck;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.thanhdatpb.listingguard.api.trademark.TrademarkCheckService;
 import com.thanhdatpb.listingguard.api.workspace.ListingContent;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
@@ -37,6 +38,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -96,10 +98,12 @@ public class DesignChecks implements ReadingQueue {
      * One design, in one of its versions, and what was found in it. {@code ocrStatus} is null until the picture was read; {@code ocrBoxes} says where the lines
      * read stand ({@link PictureBoxes}), null for a picture not read or read before ADR-123. {@code trademarkRan} says whether the trademark part ran in full over
      * the texts there are, null for a check made before ADR-124; {@code complete} is false when it did not, or when the picture was not read in full.
-     * {@code handoff} is null for a version that was never given to a seller.
+     * {@code handoff} is null for a version that was never given to a seller. {@code products} are the products the person named for the design (ADR-134),
+     * product types of the ruleset, empty for none.
      */
     public record Check(UUID id, UUID clientId, UUID projectId, UUID uploadedBy, String name, Marketplace marketplace, String mime, long bytes, int width,
-                        int height, String sha256, String ocrStatus, String ocrEngine, String ocrText, String ocrBoxes, String typedText, List<Finding> findings,
+                        int height, String sha256, String ocrStatus, String ocrEngine, String ocrText, String ocrBoxes, String typedText, List<String> products,
+                        List<Finding> findings,
                         Level level, Boolean trademarkRan, boolean complete, Version version, Handoff handoff, Instant checkedAt, Instant createdAt) {
 
         /** Whether the text on the picture was read in full, but before the places of its lines were kept: it has no marks until it is read again. */
@@ -154,7 +158,7 @@ public class DesignChecks implements ReadingQueue {
     };
 
     private static final String COLUMNS = "id, client_id, project_id, uploaded_by, name, marketplace, mime, bytes, width, height, sha256, ocr_status, "
-            + "ocr_engine, ocr_text, ocr_boxes::text AS ocr_boxes, typed_text, findings::text AS findings, level, trademark_ran, complete, design_id, version, "
+            + "ocr_engine, ocr_text, ocr_boxes::text AS ocr_boxes, typed_text, products, findings::text AS findings, level, trademark_ran, complete, design_id, version, "
             + "newest, handoff, given_to, handoff_at, checked_at, created_at";
     /** A version that is with a seller now, in a statement. */
     private static final String AWAY = "handoff IN ('GIVEN', 'USED')";
@@ -165,6 +169,7 @@ public class DesignChecks implements ReadingQueue {
     private final ListingAssets assets;
     private final ListingAuditor auditor;
     private final AuditContexts contexts;
+    private final TrademarkCheckService trademarks;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final ObjectMapper mapper;
@@ -174,7 +179,9 @@ public class DesignChecks implements ReadingQueue {
     private final Semaphore smallCopies = new Semaphore(SMALL_AT_A_TIME, true);
 
     DesignChecks(AssetStore store, ProjectAccess projects, WorkspaceAccess access, ListingAssets assets, ListingAuditor auditor, AuditContexts contexts,
-                 JdbcTemplate jdbc, TransactionTemplate transactions, ObjectMapper mapper, Clock clock, DesignSteps steps, int concurrentUploads) {
+                 TrademarkCheckService trademarks, JdbcTemplate jdbc, TransactionTemplate transactions, ObjectMapper mapper, Clock clock, DesignSteps steps,
+                 int concurrentUploads) {
+        this.trademarks = trademarks;
         this.store = store;
         this.projects = projects;
         this.access = access;
@@ -348,11 +355,32 @@ public class DesignChecks implements ReadingQueue {
      * @throws DesignCheckException the project is not one the person may use the check in, is switched off, or what was sent is not acceptable
      */
     public Check create(Actor actor, UUID projectId, String name, Marketplace marketplace, String typedText, byte[] bytes) {
+        return create(actor, projectId, name, marketplace, typedText, List.of(), bytes);
+    }
+
+    /**
+     * The same for a design whose products the person named (ADR-134): its texts are checked with their Nice classes, in this check and in every later one of this
+     * design and of its next versions.
+     *
+     * @param products product types of the ruleset ({@link #productChoices}); any other is left out
+     */
+    public Check create(Actor actor, UUID projectId, String name, Marketplace marketplace, String typedText, Collection<String> products, byte[] bytes) {
         DesignScope scope = scope(actor, projectId).orElseThrow(() -> new DesignCheckException(DesignCheckException.Reason.NOT_FOUND));
         if (!scope.project().enabled()) {
             throw new DesignCheckException(DesignCheckException.Reason.PROJECT_OFF);
         }
-        return keep(actor, new Draft(projectId, actor.accountId(), name(name), marketplace == null ? Marketplace.AMAZON : marketplace, typed(typedText), null), bytes);
+        return keep(actor, new Draft(projectId, actor.accountId(), name(name), marketplace == null ? Marketplace.AMAZON : marketplace, typed(typedText),
+                known(products), null), bytes);
+    }
+
+    /** The products a person may name for a design, with their Nice classes, in the ruleset's order; empty while the classes of a product change nothing. */
+    public Map<String, List<Integer>> productChoices() {
+        return trademarks.designProducts();
+    }
+
+    /** Those of these names that are products of the served ruleset, in its order. */
+    private List<String> known(Collection<String> products) {
+        return products == null ? List.of() : productChoices().keySet().stream().filter(products::contains).toList();
     }
 
     /**
@@ -368,7 +396,8 @@ public class DesignChecks implements ReadingQueue {
             throw new DesignCheckException(DesignCheckException.Reason.FORBIDDEN);
         }
         revisable(before);
-        return keep(actor, new Draft(before.projectId(), before.uploadedBy(), before.name(), before.marketplace(), typed(typedText), before), bytes);
+        return keep(actor, new Draft(before.projectId(), before.uploadedBy(), before.name(), before.marketplace(), typed(typedText), before.products(), before),
+                bytes);
     }
 
     /** Whether the person may send the next version of this design now. */
@@ -394,7 +423,7 @@ public class DesignChecks implements ReadingQueue {
     }
 
     /** What a picture is kept as; {@code before} is the version it follows, null for the first one. */
-    private record Draft(UUID projectId, UUID uploadedBy, String name, Marketplace marketplace, String typed, Check before) {
+    private record Draft(UUID projectId, UUID uploadedBy, String name, Marketplace marketplace, String typed, List<String> products, Check before) {
     }
 
     private Check keep(Actor actor, Draft draft, byte[] bytes) {
@@ -411,14 +440,14 @@ public class DesignChecks implements ReadingQueue {
             UploadedImage image = UploadedImage.inspect(bytes).orElseThrow(() -> new DesignCheckException(DesignCheckException.Reason.NOT_A_PICTURE));
             UUID id = UUID.randomUUID();
             Instant now = clock.instant();
-            Verdict verdict = verdict(actor.clientId(), draft.projectId(), draft.marketplace(), draft.typed(), id, null, null);
+            Verdict verdict = verdict(actor.clientId(), draft.projectId(), draft.marketplace(), draft.typed(), draft.products(), id, null, null);
             AssetStore.Key key = new AssetStore.Key(actor.clientId(), draft.projectId(), id);
             String sha = sha256(bytes);
             Version version = draft.before() == null ? new Version(id, 1, true)
                     : new Version(draft.before().version().designId(), draft.before().version().number() + 1, true);
             Check made = new Check(id, actor.clientId(), draft.projectId(), draft.uploadedBy(), draft.name(), draft.marketplace(), image.mime(), bytes.length,
-                    image.width(), image.height(), sha, null, null, null, null, draft.typed(), verdict.findings(), verdict.level(), verdict.trademarkRan(),
-                    verdict.complete(), version, null, now, now);
+                    image.width(), image.height(), sha, null, null, null, null, draft.typed(), draft.products(), verdict.findings(), verdict.level(),
+                    verdict.trademarkRan(), verdict.complete(), version, null, now, now);
             boolean[] written = {false};
             try {
                 transactions.executeWithoutResult(tx -> {
@@ -429,10 +458,11 @@ public class DesignChecks implements ReadingQueue {
                         jdbc.update("UPDATE workspace_design_check SET newest = FALSE WHERE client_id = ? AND id = ?", actor.clientId(), draft.before().id());
                     }
                     jdbc.update("INSERT INTO workspace_design_check (id, client_id, project_id, uploaded_by, name, marketplace, storage, object_key, sha256, mime, "
-                                    + "bytes, width, height, typed_text, findings, level, trademark_ran, complete, design_id, version, checked_at, created_at) "
-                                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?)", id, made.clientId(), made.projectId(),
+                                    + "bytes, width, height, typed_text, products, findings, level, trademark_ran, complete, design_id, version, checked_at, created_at) "
+                                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?)", id, made.clientId(), made.projectId(),
                             made.uploadedBy(), made.name(), made.marketplace().name(), store.storage(), key.path(), sha, made.mime(), made.bytes(), made.width(),
-                            made.height(), made.typedText(), json(verdict.findings()), verdict.level().name(), verdict.trademarkRan(), verdict.complete(),
+                            made.height(), made.typedText(), made.products().isEmpty() ? null : String.join(",", made.products()), json(verdict.findings()),
+                            verdict.level().name(), verdict.trademarkRan(), verdict.complete(),
                             draft.before() == null ? null : version.designId(), version.number(), Timestamp.from(now), Timestamp.from(now));
                     if (draft.before() != null) {
                         steps.add(made, DesignSteps.Kind.VERSION, actor.accountId(), null, null, null, null);
@@ -567,7 +597,7 @@ public class DesignChecks implements ReadingQueue {
      * @return whether it was written
      */
     boolean checkAgain(Check check, String typed) {
-        Verdict verdict = verdict(check.clientId(), check.projectId(), check.marketplace(), typed, check.id(), check.ocrStatus(), check.ocrText());
+        Verdict verdict = verdict(check.clientId(), check.projectId(), check.marketplace(), typed, check.products(), check.id(), check.ocrStatus(), check.ocrText());
         return jdbc.update("UPDATE workspace_design_check SET typed_text = ?, findings = ?::jsonb, level = ?, trademark_ran = ?, complete = ?, checked_at = ? "
                         + "WHERE client_id = ? AND id = ? AND ocr_status IS NOT DISTINCT FROM ? AND ocr_text IS NOT DISTINCT FROM ? AND newest "
                         + "AND (" + AWAY + ") IS NOT TRUE", typed, json(verdict.findings()), verdict.level().name(), verdict.trademarkRan(), verdict.complete(),
@@ -589,7 +619,7 @@ public class DesignChecks implements ReadingQueue {
         if (status == null || status.equals(ImageText.Status.DONE.name()) && !check.readWithoutPlaces()) {
             throw new DesignCheckException(DesignCheckException.Reason.NOTHING_TO_READ);
         }
-        Verdict verdict = verdict(check.clientId(), check.projectId(), check.marketplace(), check.typedText(), check.id(), null, null);
+        Verdict verdict = verdict(check.clientId(), check.projectId(), check.marketplace(), check.typedText(), check.products(), check.id(), null, null);
         jdbc.update("UPDATE workspace_design_check SET ocr_status = NULL, ocr_engine = NULL, ocr_text = NULL, ocr_boxes = NULL, findings = ?::jsonb, level = ?, "
                         + "trademark_ran = ?, complete = ?, checked_at = ? WHERE client_id = ? AND id = ? AND ocr_status = ? AND ocr_text IS NOT DISTINCT FROM ? "
                         // a reading that arrived meanwhile is newer than what was asked to be read again
@@ -695,7 +725,7 @@ public class DesignChecks implements ReadingQueue {
         String text = clip(read.text(), ImageText.MAX_CHARS);
         Verdict verdict;
         try {
-            verdict = verdict(check.clientId(), check.projectId(), check.marketplace(), check.typedText(), check.id(), read.status().name(), text);
+            verdict = verdict(check.clientId(), check.projectId(), check.marketplace(), check.typedText(), check.products(), check.id(), read.status().name(), text);
         } catch (RuntimeException e) {
             // the reading is kept all the same, so that the picture does not stand in front of the others; a check that did not run is never OK
             log.warn("Design check {} not checked after its reading ({})", id, e.getClass().getSimpleName());
@@ -717,9 +747,9 @@ public class DesignChecks implements ReadingQueue {
     record Verdict(List<Finding> findings, Level level, boolean trademarkRan, boolean complete) {
     }
 
-    private Verdict verdict(UUID clientId, UUID projectId, Marketplace marketplace, String typed, UUID pictureId, String status, String text) {
+    private Verdict verdict(UUID clientId, UUID projectId, Marketplace marketplace, String typed, List<String> products, UUID pictureId, String status, String text) {
         ListingAuditor.Env env = auditor.designEnv(clientId, marketplace, contexts.ofDesign(clientId, marketplace.name(), projectId));
-        ListingAuditor.DesignDraft draft = auditor.checkDesign(env, typed, pictureId, status, text);
+        ListingAuditor.DesignDraft draft = auditor.checkDesign(env, typed, pictureId, status, text, trademarks.chosenClasses(products));
         List<Finding> findings = draft.findings().stream().map(DesignChecks::finding).toList();
         return new Verdict(findings, level(draft.findings(), draft.complete()), draft.trademarkRan(), draft.complete());
     }
@@ -744,9 +774,14 @@ public class DesignChecks implements ReadingQueue {
         return new Check(rs.getObject("id", UUID.class), rs.getObject("client_id", UUID.class), rs.getObject("project_id", UUID.class),
                 rs.getObject("uploaded_by", UUID.class), rs.getString("name"), Marketplace.valueOf(rs.getString("marketplace")), rs.getString("mime"),
                 rs.getLong("bytes"), rs.getInt("width"), rs.getInt("height"), rs.getString("sha256"), rs.getString("ocr_status"), rs.getString("ocr_engine"),
-                rs.getString("ocr_text"), rs.getString("ocr_boxes"), rs.getString("typed_text"), findings(rs.getString("findings")),
+                rs.getString("ocr_text"), rs.getString("ocr_boxes"), rs.getString("typed_text"), products(rs.getString("products")),
+                findings(rs.getString("findings")),
                 Level.valueOf(rs.getString("level")), rs.getObject("trademark_ran", Boolean.class), rs.getBoolean("complete"), version(rs), handoff(rs),
                 rs.getTimestamp("checked_at").toInstant(), rs.getTimestamp("created_at").toInstant());
+    }
+
+    private static List<String> products(String stored) {
+        return stored == null ? List.of() : List.of(stored.split(","));
     }
 
     private static Version version(ResultSet rs) throws SQLException {

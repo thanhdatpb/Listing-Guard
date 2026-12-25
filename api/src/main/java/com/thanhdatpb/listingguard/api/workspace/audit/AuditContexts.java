@@ -40,7 +40,15 @@ public class AuditContexts {
      */
     public record Context(String marketplace, String rulesVersion, String trademarkRuleset, String catalogVersion, String watchlistVersion,
                           long watchlistRevision, CatalogAvailability catalogAvailability, String cloneLeftover, UUID projectId, String ruleProfile,
-                          String niceClasses, Long catalogActivation) {
+                          String niceClasses, Long catalogActivation, boolean commonWords) {
+
+        /** A context whose catalog words were not counted, as every context was before ADR-134. */
+        public Context(String marketplace, String rulesVersion, String trademarkRuleset, String catalogVersion, String watchlistVersion,
+                       long watchlistRevision, CatalogAvailability catalogAvailability, String cloneLeftover, UUID projectId, String ruleProfile,
+                       String niceClasses, Long catalogActivation) {
+            this(marketplace, rulesVersion, trademarkRuleset, catalogVersion, watchlistVersion, watchlistRevision, catalogAvailability, cloneLeftover,
+                    projectId, ruleProfile, niceClasses, catalogActivation, false);
+        }
 
         public Context(String marketplace, String rulesVersion, String trademarkRuleset, String catalogVersion, String watchlistVersion,
                        long watchlistRevision, CatalogAvailability catalogAvailability, String cloneLeftover, UUID projectId, String ruleProfile,
@@ -114,6 +122,10 @@ public class AuditContexts {
                 // ADR-082: only with default classes set; the classes are not in a listing's text, so without this a re-audit would keep the old result
                 parts.add("nice:" + niceClasses);
             }
+            if (commonWords) {
+                // ADR-134: the words of a version counted after its listings were audited change what is found in them
+                parts.add("common-words");
+            }
             return AuditHasher.analysis(parts);
         }
 
@@ -183,7 +195,13 @@ public class AuditContexts {
         String ruleProfile = ruleProfiles == null ? null : ruleProfiles.token(clientId, projectId);
         return new Context(code, rulesVersion(code), trademarkRulesets.ruleset().version(), served.version(), watchlistVersion, watchlist.revision(),
                 served.availability(), properties.cloneLeftover() ? clonePack.identity() : null, projectId, ruleProfile,
-                defaultNiceClasses(clientId, projectId), served.activation());
+                defaultNiceClasses(clientId, projectId), served.activation(), served.version() != null && catalog.commonWordsCounted());
+    }
+
+    /** The default Nice classes of a project, as a context of it reads them (ADR-082); empty when it has none or findings are not lowered. */
+    public java.util.Set<Integer> defaultNiceClassesOf(UUID clientId, UUID projectId) {
+        return com.thanhdatpb.listingguard.api.workspace.project.ProjectSettings.niceClasses(defaultNiceClasses(clientId, projectId))
+                .<java.util.Set<Integer>>map(classes -> classes).orElse(java.util.Set.of());
     }
 
     /**

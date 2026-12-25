@@ -174,11 +174,14 @@ scripts/measure-trademark.sh --catalog=catalogs/raw/hf-uspto-2026-10.jsonl --rep
 ```
 
 Trên VPS, dùng lại gói ở mục 1 (đã gồm `ServedRulesetEval`) và role `lg_eval` của mục 2, thêm quyền đọc danh sách
-từ của giảm nhiễu:
+từ của giảm nhiễu và số đếm từ của catalog (ADR-134, V118):
 
 ```sql
-GRANT SELECT ON TABLE common_english_words TO lg_eval;
+GRANT SELECT ON TABLE common_english_words, trademark_catalog_word_count, trademark_catalog_word TO lg_eval;
 ```
+
+Số đếm từ có khi catalog được nhập hay kích hoạt từ bản ứng dụng này; bản catalog nhập trước đó thì chạy
+`trademark-setup.sh words` (hoặc job `admin catalog word-counts` rồi khởi động lại api). Thiếu số đếm thì lượt đo vẫn chạy, nhưng không từ nào là "thường" vì catalog.
 
 Chạy lệnh `docker run` ở mục 4 với class
 `com.thanhdatpb.listingguard.trademark.evalreal.ServedRulesetEval`, thêm `-e LG_EVAL_TIMED` (số listing đo từng cái,

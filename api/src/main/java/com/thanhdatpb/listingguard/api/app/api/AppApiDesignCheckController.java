@@ -13,6 +13,7 @@ import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignChecks;
 import com.thanhdatpb.listingguard.image.upload.UploadedImage;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpHeaders;
@@ -62,10 +63,11 @@ class AppApiDesignCheckController {
                                                                          @RequestParam(name = "project", required = false) String project,
                                                                          @RequestParam(name = "name", required = false) String name,
                                                                          @RequestParam(name = "marketplace", required = false) String marketplace,
-                                                                         @RequestParam(name = "text", required = false) String text) {
+                                                                         @RequestParam(name = "text", required = false) String text,
+                                                                         @RequestParam(name = "product", required = false) List<String> products) {
         DesignCheckScreen screen = screen();
         Viewer viewer = support.viewer(user, request);
-        return support.ok(screen.upload(viewer, project, name, marketplace, text, file == null ? 0 : file.getSize(), sent(file)), request);
+        return support.ok(screen.upload(viewer, project, name, marketplace, text, products, file == null ? 0 : file.getSize(), sent(file)), request);
     }
 
     /** The bytes of a file that was sent; null when there is none, when it is larger than a picture may be (its size is asked before it is read), or unreadable. */

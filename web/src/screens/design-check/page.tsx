@@ -124,6 +124,7 @@ export default function DesignCheckResult({ t, csrf }: { t: Translate; csrf: str
       <div className="editor-title"><h1>{page.name}{handoff.versions.length > 1 && <> · {handoff.label}</>}</h1>{' '}
         <span className="listing-chip design-check-level" data-risk={page.level}>{page.levelLabel}</span></div>
       <p className="files-note">{page.project} · {fill(t('app.designcheck.facts'), page.width, page.height, page.kilobytes, marketplace)}</p>
+      {page.products && <p className="files-note">{page.products}</p>}
     </div></div>
     <Versions t={t} handoff={handoff} id={page.id} to={to} />
     <Place t={t} handoff={handoff} id={page.id} busy={act.isPending} act={run} to={to} />

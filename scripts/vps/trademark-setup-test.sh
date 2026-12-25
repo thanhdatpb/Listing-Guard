@@ -29,6 +29,7 @@ case $command in
     [[ ! -f $FAKE/db-down ]] || exit 1
     case $sql in
       *check_millis*) cat "$FAKE/quality" ;;
+      *trademark_catalog_word_count*) cat "$FAKE/uncounted" ;;
       *common_english_words*) cat "$FAKE/words" ;;
       *logo_gallery*) cat "$FAKE/logos" ;;
       *"ORDER BY id DESC LIMIT 10"*) while read -r v; do echo "$v|3|2026-10-01|2026-12-22"; done < "$FAKE/catalogs" ;;
@@ -59,7 +60,11 @@ case $command in
         *) break ;;
       esac
     done
-    if [[ $1 == admin ]]; then
+    if [[ $1 == admin && $3 == word-counts ]]; then
+      [[ ! -f $FAKE/count-bad ]] || { echo 'count failed: secret-in-log'; exit 1; }
+      echo "Counted: old-9z (5 words in at least 10 marks)"; echo 0 > "$FAKE/uncounted"
+      echo "A running API reads the counts when it loads a catalog: restart it to use them for the served version."
+    elif [[ $1 == admin ]]; then
       [[ -s $words/${4##*/} ]] || exit 1
       wc -l < "$words/${4##*/}" | tr -d ' ' > "$FAKE/words"
       echo "Stored the common word list x"
@@ -120,7 +125,7 @@ LISTING_GUARD_APP_NAV_ENABLED=true
 LISTING_GUARD_CONSOLE_MODE=workspace
 LISTING_GUARD_TSDR_API_KEY=secret-key
 EOF
-  echo 0 > "$FAKE/words"; echo 0 > "$FAKE/logos"; : > "$FAKE/quality"; echo old-9z > "$FAKE/catalogs"; echo 200 > "$FAKE/health"; echo none > "$FAKE/sidecar"
+  echo 0 > "$FAKE/words"; echo 0 > "$FAKE/uncounted"; echo 0 > "$FAKE/logos"; : > "$FAKE/quality"; echo old-9z > "$FAKE/catalogs"; echo 200 > "$FAKE/health"; echo none > "$FAKE/sidecar"
   echo 'MemTotal:       16000000 kB' > "$FAKE/meminfo"; : > "$FAKE/calls"
 }
 ALL=$TMP/all-output; : > "$ALL"
@@ -150,6 +155,14 @@ run words --yes; ok words; says 'Đã nạp 4 từ'; grep -q '^stop lg-trademark
 rm "$FAKE/hang"; : > "$FAKE/calls"
 run words --yes; ok 'words lần hai'; says 'đã có trong database'; ! grep -q ' run ' "$FAKE/calls" || fail 'words lần hai vẫn chạy job'
 same_env words
+# ---- đếm từ của catalog có từ trước (ADR-134) ----
+echo 1 > "$FAKE/uncounted"; : > "$FAKE/calls"
+run status; says 'còn 1 bản chưa đếm'
+run words; no 'đếm từ khi không có ai để hỏi'; ! grep -q ' run ' "$FAKE/calls" || fail 'đã đếm khi chưa được đồng ý'
+touch "$FAKE/count-bad"; run words --yes; no 'job đếm hỏng'; says 'Không đếm được từ'; says_not 'secret-in-log'; rm "$FAKE/count-bad"
+run words --yes; ok 'đếm từ'; says 'Đã đếm từ của 1 bản catalog'; grep -q ' restart api' "$FAKE/calls" || fail 'API không được khởi động lại sau khi đếm'
+: > "$FAKE/calls"; run words --yes; ok 'đếm từ lần hai'; ! grep -qE ' run | restart ' "$FAKE/calls" || fail 'đếm lại catalog đã đếm'
+same_env 'đếm từ'
 reset; keep_env; echo changed >> "$FAKE/scowl.tar.gz"
 run words --yes; no 'SHA sai'; says 'SHA-256'; [[ $(cat "$FAKE/words") == 0 && ! -e $HOME/lg-words/scowl-2020.12.07.tar.gz ]] || fail 'file sai SHA vẫn được dùng'
 

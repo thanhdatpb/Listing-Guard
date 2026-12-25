@@ -98,6 +98,8 @@ public final class FamousNames {
     private final Map<String, List<Phrase>> phrases = new HashMap<>();
     /** The cues of every character and phrase that needs one. */
     private final Set<List<String>> everyCue = new LinkedHashSet<>();
+    /** The words of the names of the list of characters, of their franchises and of their owners. */
+    private final Set<String> characterWords = new HashSet<>();
 
     public FamousNames(FamousNameSettings settings, NormalizationSettings normalization) {
         TextNormalizer normalizer = new TextNormalizer(normalization);
@@ -111,6 +113,27 @@ public final class FamousNames {
         }
         characters.values().stream().filter(name -> name.needsCue() || name.ordinarySense()).forEach(name -> everyCue.addAll(name.cues()));
         phrases.values().stream().flatMap(List::stream).filter(Phrase::needsCue).forEach(phrase -> everyCue.addAll(phrase.cues()));
+        settings.guards().keySet().stream().filter(form -> !characters.containsKey(form)).findFirst().ifPresent(form -> {
+            throw new TrademarkRulesetException("famous_name.guarded_characters names '" + form + "', which is not in " + settings.characters());
+        });
+    }
+
+    /**
+     * The words of the lists that name something on their own (ADR-134), so that a catalog holding one often does not make it ordinary: every word of a character,
+     * of its franchise and of its owner, every word of an event and of its owner, and of a team, a slogan, a product name, a catchphrase or a Wikidata label only
+     * an entry of one word, since a longer one holds cities, nationalities and other words of English.
+     */
+    public Set<String> listWords() {
+        Set<String> words = new HashSet<>(characterWords);
+        words.addAll(events.words());
+        words.addAll(teams.singleWordNames());
+        phrases.values().stream().flatMap(List::stream).forEach(phrase -> {
+            if (phrase.tokens().size() == 1) {
+                words.add(phrase.tokens().get(0));
+            }
+        });
+        words.addAll(entities.singleWordLabels(ARTICLES));
+        return Set.copyOf(words);
     }
 
     /** SHA-256 of a list in the jar; the line ends of a text list do not count, so a checkout on Windows gives the same value. */
@@ -161,7 +184,15 @@ public final class FamousNames {
             cues.removeAll(spellings(name, normalizer));
             cues.remove(tokens);
             cues.remove(List.<String>of());
-            Name entry = new Name(name, franchise, item.path("ambiguous_common_word").asBoolean(), settings.cueOnly().contains(form), Set.copyOf(cues));
+            FamousNameSettings.Guard guard = settings.guards().get(form);
+            if (guard != null) {
+                cues.addAll(guard.cues());
+            }
+            characterWords.addAll(tokens);
+            characterWords.addAll(normalizer.tokenTexts(franchise));
+            owners(item.path("owner").asText()).forEach(owner -> characterWords.addAll(normalizer.tokenTexts(owner)));
+            Name entry = new Name(name, franchise, item.path("ambiguous_common_word").asBoolean(), settings.cueOnly().contains(form) || guard != null,
+                    Set.copyOf(cues));
             characters.put(form, entry);
             characters.putIfAbsent(String.join(" ", normalizer.tokenTexts(name.replace("-", ""))), entry);
             longestCharacter = Math.max(longestCharacter, tokens.size());
@@ -265,6 +296,10 @@ public final class FamousNames {
             form.append(form.isEmpty() ? "" : " ").append(tokens.get(end - 1));
             Name name = characters.get(form.toString());
             if (name == null) {
+                continue;
+            }
+            FamousNameSettings.Guard guard = settings.guards().get(form.toString());
+            if (guard != null && guard.ordinaryNeighbour(tokens, start, end)) {
                 continue;
             }
             boolean cue = !name.needsCue() && !name.ordinarySense() || hasCue(name, texts, text, start, end)

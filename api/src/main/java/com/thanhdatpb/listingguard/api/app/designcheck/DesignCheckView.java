@@ -23,11 +23,18 @@ public final class DesignCheckView {
      * only their own); {@code canUpload} is false when none of them is switched on. The limits are those of a listing's picture and of the printed text;
      * {@code batchMax} is how many designs the form takes in one go, each sent by a request of its own. {@code items} are the newest checks, at most
      * {@code newest}, and {@code filters} count them; {@code cut} is true when there can be older ones that are neither shown nor counted. A seller, who sends none
-     * and has no {@code projects} here, sees the designs that were given to them (ADR-124).
+     * and has no {@code projects} here, sees the designs that were given to them (ADR-124). {@code products} are the products the form may name for a design
+     * (ADR-134), none while naming one changes nothing.
      */
     @Schema(name = "DesignCheckList")
     public record Checks(List<Project> projects, boolean canUpload, long maxMegabytes, long maxMegapixels, int nameMax, int textMax, int batchMax,
-                         boolean readingOn, boolean pending, boolean objectsOn, int newest, boolean cut, List<Filter> filters, List<Row> items) {
+                         boolean readingOn, boolean pending, boolean objectsOn, int newest, boolean cut, List<Product> products, List<Filter> filters,
+                         List<Row> items) {
+    }
+
+    /** A product the form may name for a design (ADR-134). */
+    @Schema(name = "DesignCheckProduct")
+    public record Product(String code, String label) {
     }
 
     /** One choice of the list: a step of {@link Row} or ALL, with how many of the checks shown it holds. */
@@ -59,12 +66,13 @@ public final class DesignCheckView {
      * found in. {@code pending} asks the screen to read the page again while the picture is still waiting for the reading job or the look for objects.
      * {@code objects} is null unless the objects of ADR-112 are looked for; {@code level} is then the worse of the text and of the picture. {@code takedowns} and
      * {@code takenDown} are null unless designs that were taken down are kept (ADR-119); {@code takenDown} also when the picture is like none of them.
-     * {@code handoff} is its versions and where this one stands with a seller (ADR-124).
+     * {@code handoff} is its versions and where this one stands with a seller (ADR-124). {@code products} says which products were named for the design, null
+     * for none (ADR-134).
      */
     @Schema(name = "DesignCheckPage")
     public record Page(String id, String name, String projectId, String project, String marketplace, String level, String levelLabel, boolean complete,
                        String heading, List<Task> tasks, List<PictureMark> marks, List<String> notes, Clear clear, String readStatus, String readLabel,
-                       boolean readFull, List<Line> lines, @Schema(nullable = true) String typedText,
+                       boolean readFull, List<Line> lines, @Schema(nullable = true) String typedText, @Schema(nullable = true) String products,
                        int width, int height, long kilobytes, String createdAt, String checkedAt, @Schema(nullable = true) String uploader,
                        boolean pending, boolean canRecheck, boolean canReadAgain, boolean canAttach,
                        @Schema(nullable = true) PictureObjects objects, @Schema(nullable = true) TakedownView.Takedowns takedowns,

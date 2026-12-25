@@ -159,8 +159,8 @@ public class TrademarkCheckService {
     }
 
     /**
-     * The Nice classes of a stored listing and where they came from (ADR-082 §1.2), by the one function the scan itself uses, so the source the panel names is the source the
-     * scan lowered by. Empty while the ruleset does not lower findings, or when neither the product type nor the project's default says what the product is.
+     * The Nice classes of a stored listing and where they came from (ADR-082 §1.2, ADR-134), by the one function the scan itself uses, so the source the panel names is
+     * the source the scan lowered by. Empty while the ruleset does not lower findings, or when nothing says what the product is.
      */
     public Optional<ListingClasses> listingClassesOf(CheckRequest request, Set<Integer> projectDefault) {
         Normalizer normalizer = normalizers.get(request.marketplace());
@@ -186,9 +186,28 @@ public class TrademarkCheckService {
         if (projectDefault == null) {
             return Optional.empty();
         }
-        // the column of the template that says what the product is: product_type for Amazon, category for Etsy
-        String productType = "ETSY".equals(marketplace) ? listing.category() : listing.productType();
-        return ListingClasses.resolve(rulesets.ruleset().noise(), marketplace, productType, projectDefault);
+        return ListingClasses.resolve(rulesets.ruleset().noise(), marketplace,
+                new ListingClasses.Product(listing.productType(), listing.category(), listing.title()), projectDefault);
+    }
+
+    /**
+     * The products a person may name for a design (ADR-134): the product types of the served ruleset and their Nice classes, empty while the ruleset checks printed
+     * text with no classes.
+     */
+    public Map<String, List<Integer>> designProducts() {
+        var ruleset = rulesets.ruleset();
+        return ruleset.noise().declared() && ruleset.noise().hints().printedText() ? ruleset.productClasses().types() : Map.of();
+    }
+
+    /** The classes of the products named for a design; null when none is named or none of them is known. */
+    public ListingClasses chosenClasses(Collection<String> products) {
+        Set<Integer> classes = new java.util.TreeSet<>();
+        designProducts().forEach((product, of) -> {
+            if (products.contains(product)) {
+                classes.addAll(of);
+            }
+        });
+        return classes.isEmpty() ? null : new ListingClasses(List.copyOf(classes), ListingClasses.Source.CHOSEN);
     }
 
     private static Map<String, String> withClasses(Map<String, String> components, ListingClasses classes) {
@@ -326,14 +345,16 @@ public class TrademarkCheckService {
      * {@link #evaluate(UUID, UUID, CheckRequest)} of text printed on a product (ADR-114), typed by the seller or read from a picture: with a ruleset that has
      * the section {@code printed_text} one ordinary English word that equals a mark is MEDIUM instead of HIGH. With any other ruleset it is the scan above.
      *
-     * @param beside the other texts of the same listing or design: not scanned, but a phrase or a name may be named there as its owner's (ADR-122, ADR-129)
+     * @param classes the Nice classes of the listing the text is printed for, or of the product named for a design, null when none are determined: they count only
+     *                with a ruleset that says so (ADR-134)
+     * @param beside  the other texts of the same listing or design: not scanned, but a phrase or a name may be named there as its owner's (ADR-122, ADR-129)
      */
-    public TrademarkResult evaluatePrinted(UUID clientId, UUID projectId, CheckRequest request, Collection<String> beside) {
+    public TrademarkResult evaluatePrinted(UUID clientId, UUID projectId, CheckRequest request, ListingClasses classes, Collection<String> beside) {
         plans.requirePack(clientId, Pack.TRADEMARK_RISK);
         Normalizer normalizer = normalizers.get(request.marketplace());
         String marketplace = normalizer.marketplace().toUpperCase(Locale.ROOT);
         WatchlistService.Active watchlist = watchlists == null ? WatchlistService.Active.NONE : watchlists.activeFor(clientId, projectId);
-        return scanner(clientId, marketplace, watchlist).scanPrinted(input(normalizer.normalize(request.listing()), null), watchlist.watchlist(), beside);
+        return scanner(clientId, marketplace, watchlist).scanPrinted(input(normalizer.normalize(request.listing()), null), watchlist.watchlist(), classes, beside);
     }
 
     /** The scanner that answers this client on this marketplace now, with this watchlist and no product type. */
@@ -394,8 +415,8 @@ public class TrademarkCheckService {
         }
 
         /** {@link #evaluatePrinted} with this catalog and watchlist. */
-        public TrademarkResult scanPrinted(CheckRequest request, Collection<String> beside) {
-            return scanner.scanPrinted(input(normalizer.normalize(request.listing()), null), watchlist.watchlist(), beside);
+        public TrademarkResult scanPrinted(CheckRequest request, ListingClasses classes, Collection<String> beside) {
+            return scanner.scanPrinted(input(normalizer.normalize(request.listing()), null), watchlist.watchlist(), classes, beside);
         }
 
         public Set<String> restoreSpaces(Set<String> joined, Set<String> splits) {

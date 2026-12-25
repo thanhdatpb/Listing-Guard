@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -36,12 +37,17 @@ public final class ScanContext {
     /** The words of the brand and of the shop name, each as it stands. */
     private final List<List<String>> ownBrand;
     private final Set<String> watched;
+    /** The words of every watched mark: never ordinary only because the catalog holds them often (ADR-134). */
+    private final Set<String> watchedWords;
+    /** The words the served catalog makes ordinary (ADR-134); empty without them. */
+    private final Set<String> catalogCommon;
     private final boolean printed;
     private final Memo<List<List<String>>> beside;
 
     private ScanContext(TrademarkRuleset ruleset, TrademarkCatalog catalog, List<NormalizedField> fields,
                         String productType, Set<Integer> productClasses, ListingClasses listingClasses,
-                        Set<String> brandWords, List<List<String>> ownBrand, Set<String> watched, boolean printed, Supplier<List<List<String>>> beside) {
+                        Set<String> brandWords, List<List<String>> ownBrand, Set<String> watched, boolean printed, Supplier<List<List<String>>> beside,
+                        Set<String> catalogCommon) {
         this.ruleset = ruleset;
         this.catalog = catalog;
         this.fields = List.copyOf(fields);
@@ -50,6 +56,8 @@ public final class ScanContext {
         this.brandWords = Set.copyOf(brandWords);
         this.ownBrand = List.copyOf(ownBrand);
         this.watched = Set.copyOf(watched);
+        this.watchedWords = watched.stream().flatMap(mark -> Stream.of(mark.split(" "))).collect(Collectors.toUnmodifiableSet());
+        this.catalogCommon = catalogCommon;
         this.printed = printed;
         this.beside = new Memo<>(beside);
         if (productClasses == null && listingClasses != null) {
@@ -95,6 +103,13 @@ public final class ScanContext {
     public static ScanContext create(TrademarkRuleset ruleset, TrademarkCatalog catalog, TextNormalizer normalizer,
                                      CanonicalInput canonical, String productType, Set<Integer> productClasses,
                                      ListingClasses listing, Set<String> watched, boolean printed, Collection<String> beside) {
+        return create(ruleset, catalog, normalizer, canonical, productType, productClasses, listing, watched, printed, beside, Set.of());
+    }
+
+    /** @param catalogCommon the words that many marks of several words of the served catalog hold, less every list's (ADR-134); not copied */
+    public static ScanContext create(TrademarkRuleset ruleset, TrademarkCatalog catalog, TextNormalizer normalizer,
+                                     CanonicalInput canonical, String productType, Set<Integer> productClasses,
+                                     ListingClasses listing, Set<String> watched, boolean printed, Collection<String> beside, Set<String> catalogCommon) {
         List<NormalizedField> fields = new ArrayList<>();
         Set<String> brandWords = new HashSet<>();
         List<List<String>> ownBrand = new ArrayList<>();
@@ -110,7 +125,21 @@ public final class ScanContext {
         }
         boolean applies = ruleset.noise().declared() && productType == null;
         return new ScanContext(ruleset, catalog, fields, productType, productClasses, applies ? listing : null, brandWords,
-                ownBrand, watched, printed, () -> beside.stream().map(normalizer::tokenTexts).toList());
+                ownBrand, watched, printed, () -> beside.stream().map(normalizer::tokenTexts).toList(), catalogCommon);
+    }
+
+    /**
+     * A word that says nothing about a brand: by the ruleset's lists, or because many marks of several words of the served catalog hold it (ADR-134) and no list
+     * of names and no watched mark does.
+     */
+    boolean ordinary(String word) {
+        OrdinaryWords ordinary = ruleset.ordinaryWords();
+        return ordinary.isOrdinary(word) || catalogCommon.contains(word) && !ordinary.brandWords().contains(word) && !watchedWords.contains(word);
+    }
+
+    /** An ordinary word that says something, as {@link OrdinaryWords#carriesMeaning}. */
+    boolean carriesMeaning(String word) {
+        return ordinary(word) && ruleset.ordinaryWords().says(word);
     }
 
     /** The determined classes of a stored listing; null for a request with a product type or without classes. */

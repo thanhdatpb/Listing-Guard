@@ -10,13 +10,15 @@ import org.springframework.stereotype.Component;
 
 /**
  * The {@code catalog} commands of the admin job (ADR-009, PR A2d): list the stored catalog versions and the activation log,
- * activate a version, roll back to the one before. {@code activate} and {@code rollback} hold {@link TrademarkCatalogLock},
+ * activate a version, roll back to the one before, count the words of the marks of a version imported before the counts were kept (ADR-134).
+ * {@code activate}, {@code rollback} and {@code word-counts} hold {@link TrademarkCatalogLock},
  * so they never interleave with a {@code uspto-sync} run, and refuse while one runs.
  *
  * <pre>
  * catalog list
  * catalog activate &lt;version&gt; [--note=&lt;text&gt;]
  * catalog rollback [--to=&lt;version&gt;] [--note=&lt;text&gt;]
+ * catalog word-counts [&lt;version&gt;]
  * </pre>
  */
 @Component
@@ -27,7 +29,8 @@ public class CatalogAdminCommands {
               catalog list
               catalog activate <version> [--note=<text>]
               catalog rollback [--to=<version>] [--note=<text>]
-              catalog common-words <file>\
+              catalog common-words <file>
+              catalog word-counts [<version>]\
             """;
 
     // the word list of the noise reduction (ADR-082); set by the container, absent where the commands are built by hand
@@ -57,6 +60,12 @@ public class CatalogAdminCommands {
 
     private final CatalogActivations activations;
     private final TrademarkCatalogLock lock;
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void database(org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
     private final org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.trademark.sync.OdpKeyIdle>
             keyIdle;
 
@@ -85,6 +94,7 @@ public class CatalogAdminCommands {
             }
             case "rollback" -> rollback(option(arguments, "to"), option(arguments, "note"), out);
             case "common-words" -> commonWords(args, out);
+            case "word-counts" -> wordCounts(args, out);
             default -> throw new IllegalArgumentException("Unknown command 'catalog " + command + "'.");
         }
     }
@@ -141,6 +151,28 @@ public class CatalogAdminCommands {
                     + activation.id() + "). The uspto-sync job imports new versions but does not activate one by itself "
                     + "until `catalog activate <version>` ends this rollback.");
         }
+    }
+
+    /** Counts the words of the marks of the named version, or of every stored version that was not counted yet. */
+    private void wordCounts(List<String> args, PrintStream out) {
+        try (TrademarkCatalogLock.Held held = acquire()) {
+            List<CatalogVersion> versions = args.isEmpty() ? activations.catalogs() : List.of(activations.find(args.get(0))
+                    .orElseThrow(() -> new IllegalArgumentException("Catalog version '" + args.get(0) + "' does not exist; "
+                            + "`admin catalog list` shows the stored versions.")));
+            for (CatalogVersion version : versions) {
+                if (CatalogWordCounts.counted(jdbc, version.id())) {
+                    out.println("Already counted: " + version.version());
+                } else {
+                    int words = CatalogWordCounts.count(jdbc, version.id());
+                    out.println("Counted: " + version.version() + " (" + words + " words in at least "
+                            + com.thanhdatpb.listingguard.trademark.catalog.TrademarkCatalog.COUNTED_FROM_MARKS + " marks)");
+                }
+            }
+            if (versions.isEmpty()) {
+                out.println("No catalog version is stored.");
+            }
+        }
+        out.println("A running API reads the counts when it loads a catalog: restart it to use them for the served version.");
     }
 
     private TrademarkCatalogLock.Held acquire() {

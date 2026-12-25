@@ -20,4 +20,9 @@ public interface TrademarkRule {
     default Set<String> cuesIn(List<List<String>> texts) {
         return Set.of();
     }
+
+    /** The words of this rule's lists of names, in match form: the catalog holding one often does not make it an ordinary word (ADR-134). */
+    default Set<String> listWords() {
+        return Set.of();
+    }
 }

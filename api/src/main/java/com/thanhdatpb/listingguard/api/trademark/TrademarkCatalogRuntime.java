@@ -515,6 +515,12 @@ public class TrademarkCatalogRuntime implements SmartInitializingSingleton {
         return snapshot.ready() != null;
     }
 
+    /** Whether the served catalog makes the words it holds often ordinary: the ruleset asks for it and the version was counted (ADR-134). */
+    public boolean commonWordsCounted() {
+        Ready ready = snapshot.ready();
+        return ready != null && rulesets.ruleset().ordinaryWords().commonInCatalogMinMarks() > 0 && !ready.scanner().catalogWordsMissing();
+    }
+
     /** Whether the served ruleset finds names with no catalog at all: the lists of well-known names in the scanner (ADR-115). */
     public boolean namesWithoutCatalog() {
         return rulesets.ruleset().famousName() != null;

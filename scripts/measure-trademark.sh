@@ -146,7 +146,7 @@ PY
 CREATE ROLE lg_eval LOGIN PASSWORD '$READER_PASSWORD';
 GRANT CONNECT ON DATABASE lg TO lg_eval;
 GRANT USAGE ON SCHEMA public TO lg_eval;
-GRANT SELECT ON trademark_catalog_version, trademark_entry, common_english_words TO lg_eval;
+GRANT SELECT ON trademark_catalog_version, trademark_entry, trademark_catalog_word_count, trademark_catalog_word, common_english_words TO lg_eval;
 ALTER ROLE lg_eval SET default_transaction_read_only = on;
 ANALYZE trademark_entry;
 SQL

@@ -73,6 +73,8 @@ export function data(locale: Locale, words: Record<string, string>) {
   const list = {
     projects: [{ id: project, name: 'Project Global', enabled: true, everyone: false }], canUpload: true, maxMegabytes: 10, maxMegapixels: 25, nameMax: 120,
     textMax: 2000, batchMax: 20, readingOn: true, pending: false, objectsOn: false, newest: 200, cut: false,
+    // ADR-134: every product of the served ruleset, so that the longest form is the one that is measured
+    products: ['apparel', 'mug', 'poster', 'sticker', 'phone_case', 'jewelry', 'bag', 'furniture_decor', 'fabric', 'toy'].map(code => coded(code, words['app.check.type.' + code])),
     filters: [['FIX', 1], ['ANSWER', 1], ['CHECKING', 0], ['OK', 1], ['GIVEN', 0], ['ALL', 3]].map(([code, count]) => ({ code, label: say('filter.' + String(code).toLowerCase()), count })),
     items: [
       { id: 'unread', name: 'Spring mug, front', step: 'ANSWER', level: 'WATCH', levelLabel: level('WATCH'), why: say('missing.read'), next: say('do.self'), createdAt: '22/12/2026 10:05' },
@@ -87,7 +89,8 @@ export function data(locale: Locale, words: Record<string, string>) {
     complete: false, notes: [unreadNote], readStatus: 'FAILED', readLabel: unreadLabel, readFull: false, lines: [], typedText: 'Spring is here\nsince forever',
     heading: say('todo.self'), tasks: [] as object[], marks: [] as object[], clear: { label: say('clear.texts'), notes: [] as object[], objects: [] as string[] },
     width: 900, height: 1200, kilobytes: 84, createdAt: '22/12/2026 10:05', checkedAt: '22/12/2026 10:05', uploader: null, pending: false,
-    canRecheck: true, canReadAgain: true, canAttach: false, handoff: handed(say, { canKeep: true, canGive: true, canRevise: true, left: say('left', say('left.confirm')) }),
+    canRecheck: true, canReadAgain: true, canAttach: false, products: null as string | null,
+    handoff: handed(say, { canKeep: true, canGive: true, canRevise: true, left: say('left', say('left.confirm')) }),
   };
   const task = (number: number, kind: string, risk: string, title: string, where: string | null, reasons: object[], object: string | null = null) =>
     ({ number, kind, level: risk, levelLabel: level(risk), title, question: object !== null, where, reasons, object, keep: risk === 'FIX' || object ? null : keep(title) });
@@ -101,6 +104,7 @@ export function data(locale: Locale, words: Record<string, string>) {
     ...unread, id: 'found', name: 'Quilt night tee', marketplace: 'AMAZON', level: 'FIX', levelLabel: level('FIX'), complete: true, notes: [], readStatus: 'DONE',
     readLabel: english ? 'Read' : 'Đã đọc', readFull: true, lines: [{ text: 'ZORVEX QUILT', unsure: false }, { text: 'night owl club', unsure: true }],
     typedText: 'Zorvex Quilt\nnight owl club', uploader: 'mai@example.test', canAttach: true, canReadAgain: false,
+    products: words['app.designcheck.products.line'].replace('{0}', words['app.check.type.apparel'] + ', ' + words['app.check.type.mug']),
     handoff: handed(say, { canKeep: true, canGive: true, canRevise: true,
       left: say('left', [say('todo.fix', 1), say('todo.answer', 1), say('left.reason', 2)].join(', ')), steps: [say('step.version', say('version', 1), 'mai@example.test', '22/12/2026 09:40')] }),
     heading: say('todo.fix', 1).charAt(0).toUpperCase() + say('todo.fix', 1).slice(1) + ', ' + say('todo.answer', 1) + ', ' + say('todo.look', 2),

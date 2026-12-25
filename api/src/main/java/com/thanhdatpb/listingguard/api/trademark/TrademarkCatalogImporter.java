@@ -159,6 +159,8 @@ public class TrademarkCatalogImporter {
                 throw new IllegalStateException("Catalog version " + header.version() + " exists with other "
                         + "content; versions are never changed. Change the label in the manifest.");
             }
+            // an earlier import that did not count the words of the version (ADR-134) is counted now
+            CatalogWordCounts.count(jdbc, ((Number) row.get("id")).longValue());
             return new Result(Outcome.ALREADY_IMPORTED, ((Number) row.get("id")).longValue(), header,
                     new Counts(count(row, "records_read"), count(row, "records_filtered"),
                             count(row, "records_merged"), count(row, "records_loaded")));
@@ -201,6 +203,7 @@ public class TrademarkCatalogImporter {
             throw new IllegalStateException("Catalog " + header.version() + ": " + inserted + " entries were written "
                     + "but " + loaded + " distinct marks were staged");
         }
+        CatalogWordCounts.count(jdbc, id);
         return new Result(Outcome.IMPORTED, id, header, counts);
     }
 

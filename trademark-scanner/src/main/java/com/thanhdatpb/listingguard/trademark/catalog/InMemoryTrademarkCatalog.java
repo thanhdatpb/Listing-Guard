@@ -4,10 +4,15 @@ import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 /** A catalog held in memory, for tests and local use. Marks are normalized with the ruleset's normalizer. */
 public final class InMemoryTrademarkCatalog implements TrademarkCatalog {
@@ -49,6 +54,17 @@ public final class InMemoryTrademarkCatalog implements TrademarkCatalog {
     @Override
     public String version() {
         return version;
+    }
+
+    @Override
+    public Optional<Set<String>> commonMarkWords(int minMarks) {
+        Map<String, Integer> marks = new HashMap<>();
+        for (String mark : byNormalized.keySet()) {
+            if (mark.indexOf(' ') >= 0) {
+                new HashSet<>(List.of(mark.split(" "))).forEach(word -> marks.merge(word, 1, Integer::sum));
+            }
+        }
+        return Optional.of(marks.entrySet().stream().filter(e -> e.getValue() >= minMarks).map(Map.Entry::getKey).collect(Collectors.toUnmodifiableSet()));
     }
 
     @Override

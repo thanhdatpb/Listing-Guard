@@ -32,16 +32,20 @@ import java.util.regex.Pattern;
  * @param notes             why a finding is lower, one sentence per case; null in {@link #NONE}
  * @param similarSearchMinLetters only a run of words that holds a word of this many letters that is not ordinary goes to the similar search (ADR-131); 0: every run
  * @param misspelledBrands  the brands whose misspelling is a finding of the rule {@code famous_name} (ADR-131), as their list writes them; empty when none
+ * @param commonInCatalogMinMarks a word that stands in this many different marks of several words of the served catalog is ordinary too (ADR-134); 0: none
  */
 public record OrdinaryWords(Set<String> words, Set<String> grammarWords, Set<String> brandWords, Set<String> englishWords,
                             int maxShortLetters, int minMeaningWords, int highFromWords, Set<String> prominentFields,
-                            int informationExamples, Notes notes, int similarSearchMinLetters, Set<String> misspelledBrands) {
+                            int informationExamples, Notes notes, int similarSearchMinLetters, Set<String> misspelledBrands, int commonInCatalogMinMarks) {
 
-    /** @param wordAlone one ordinary word that is the whole printed text: "Nên xem" */
-    public record Notes(String word, String wordAlone, String brandWord, String phrase, String phraseInformation) {
+    /**
+     * @param wordAlone      one ordinary word that is the whole printed text: "Nên xem"
+     * @param commonInCatalog one word that is ordinary only because many marks of several words of the catalog hold it; empty when the ruleset has no such words
+     */
+    public record Notes(String word, String wordAlone, String brandWord, String phrase, String phraseInformation, String commonInCatalog) {
     }
 
-    public static final OrdinaryWords NONE = new OrdinaryWords(Set.of(), Set.of(), Set.of(), Set.of(), 0, 0, 0, Set.of(), 0, null, 0, Set.of());
+    public static final OrdinaryWords NONE = new OrdinaryWords(Set.of(), Set.of(), Set.of(), Set.of(), 0, 0, 0, Set.of(), 0, null, 0, Set.of(), 0);
 
     /** A number, a size or a number with a unit: 20, 20oz, 11x14, 2xl, 1990s, 4th. */
     private static final Pattern NUMBER = Pattern.compile(
@@ -75,7 +79,12 @@ public record OrdinaryWords(Set<String> words, Set<String> grammarWords, Set<Str
 
     /** An ordinary word that says something: not a word of grammar, not a word about the goods, not a number or a short word. */
     public boolean carriesMeaning(String word) {
-        return isOrdinary(word) && !isShort(word) && !grammarWords.contains(word) && !NUMBER.matcher(word).matches();
+        return isOrdinary(word) && says(word);
+    }
+
+    /** Whether a word, once ordinary, says something: it is no word of grammar or about the goods, no number and not short. */
+    public boolean says(String word) {
+        return !isShort(word) && !grammarWords.contains(word) && !NUMBER.matcher(word).matches();
     }
 
     /** @param field a field path such as {@code title} or {@code tags[2]} */

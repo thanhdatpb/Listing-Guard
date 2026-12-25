@@ -111,9 +111,17 @@ public record ListingPageView(String id, String kind, String sku, String title, 
     public record Links(String back, String export, String changes) {
     }
 
-    /** The findings of one row, from its stored result. {@code stale} says the text changed since it was checked. */
+    /**
+     * The findings of one row, from its stored result. {@code stale} says the text changed since it was checked. {@code classes} says which Nice classes the
+     * listing is checked with and where they came from (ADR-134), null when none are determined or nothing was checked.
+     */
     @Schema(name = "ListingFindings")
-    public record Findings(Risk risk, String checkedAt, boolean stale, boolean trademarkRan, int total, List<FindingGroup> groups, boolean newRisk) {
+    public record Findings(Risk risk, String checkedAt, boolean stale, boolean trademarkRan, int total, List<FindingGroup> groups, boolean newRisk,
+                           @Schema(nullable = true) String classes) {
+
+        Findings withClasses(String line) {
+            return new Findings(risk, checkedAt, stale, trademarkRan, total, groups, newRisk, line);
+        }
     }
 
     /** The findings of one field: {@code column} is the key of the column that holds it, null when no column shows the field. */

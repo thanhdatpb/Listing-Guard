@@ -22,9 +22,12 @@ import com.thanhdatpb.listingguard.trademark.watchlist.WatchlistMatch;
 import com.thanhdatpb.listingguard.trademark.watchlist.WatchlistSettings;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
@@ -61,6 +64,10 @@ public final class TrademarkScanner {
     private final List<TrademarkRule> rules;
     private final RiskSignalLookup signalLookup;
     private final boolean scorerEnabled;
+    /** The words the served catalog makes ordinary (ADR-134), less every list's and every brand word; empty without them. */
+    private final Set<String> catalogWords;
+    /** The ruleset reads them and the catalog version has no count: nothing is ordinary because of the catalog. */
+    private final boolean catalogWordsMissing;
 
     public TrademarkScanner(TrademarkRuleset ruleset, TrademarkCatalog catalog) {
         this(ruleset, catalog, TrademarkRules.create(ruleset), RiskSignalLookup.EMPTY, false);
@@ -85,6 +92,27 @@ public final class TrademarkScanner {
         this.rules = List.copyOf(rules);
         this.signalLookup = signalLookup == null ? RiskSignalLookup.EMPTY : signalLookup;
         this.scorerEnabled = scorerEnabled;
+        int minMarks = ruleset.ordinaryWords().commonInCatalogMinMarks();
+        Optional<Set<String>> counted = catalog == null || minMarks == 0 ? Optional.empty() : catalog.commonMarkWords(minMarks);
+        this.catalogWordsMissing = catalog != null && minMarks > 0 && counted.isEmpty();
+        if (catalogWordsMissing) {
+            log.warn("The words of catalog version {} were not counted: no word is ordinary because the catalog holds it often. "
+                    + "Count them with `admin catalog word-counts` and restart", catalog.version());
+        }
+        this.catalogWords = counted.map(this::unlisted).orElse(Set.of());
+    }
+
+    /** Without the words of the rules' own lists and of the brand words (ADR-134): a name of a list is never ordinary because a catalog holds it often. */
+    private Set<String> unlisted(Set<String> words) {
+        Set<String> common = new HashSet<>(words);
+        rules.forEach(rule -> common.removeAll(rule.listWords()));
+        ruleset.ordinaryWords().brandWords().forEach(brand -> common.removeAll(List.of(brand.split(" "))));
+        return Set.copyOf(common);
+    }
+
+    /** Whether the ruleset reads the words of the catalog and this catalog version has not counted them (ADR-134). */
+    public boolean catalogWordsMissing() {
+        return catalogWordsMissing;
     }
 
     /**
@@ -127,6 +155,10 @@ public final class TrademarkScanner {
 
     /** The fingerprint of this scanner's ruleset and algorithms plus the components only the caller knows. */
     public AnalysisFingerprint fingerprint(Map<String, String> externalComponents) {
+        if (catalog != null && ruleset.ordinaryWords().commonInCatalogMinMarks() > 0) {
+            externalComponents = new HashMap<>(externalComponents);
+            externalComponents.put("catalog_common_words", catalogWordsMissing ? "not_counted" : "counted");
+        }
         AlgorithmVersions versions = scorerActive()
                 ? AlgorithmVersions.CURRENT.withRiskScorer(ruleset.riskScorer().version())
                 : AlgorithmVersions.CURRENT;
@@ -191,7 +223,7 @@ public final class TrademarkScanner {
     /**
      * A scan of text printed on the product (ADR-114), typed by the seller or read from a picture: with a ruleset that has the section
      * {@code printed_text} one ordinary English word that equals a mark is lowered from HIGH to MEDIUM. With any other ruleset it is exactly
-     * {@link #scan(TrademarkCheckInput, Watchlist)}. A design names no product, so no Nice classes are taken: nothing else lowers a finding.
+     * {@link #scan(TrademarkCheckInput, Watchlist)}. Without Nice classes of the listing or design (the method below) nothing else lowers a finding.
      */
     public TrademarkResult scanPrinted(TrademarkCheckInput input, Watchlist watchlist) {
         return scanPrinted(input, watchlist, List.of());
@@ -203,11 +235,21 @@ public final class TrademarkScanner {
      * @param beside the other texts; they are not scanned, but the word that says whose phrase it is may stand in one of them
      */
     public TrademarkResult scanPrinted(TrademarkCheckInput input, Watchlist watchlist, Collection<String> beside) {
+        return scanPrinted(input, watchlist, null, beside);
+    }
+
+    /**
+     * {@link #scanPrinted(TrademarkCheckInput, Watchlist, Collection)} with the Nice classes of the listing the text is printed for, or of the product a design
+     * names (ADR-134). They count only with a ruleset that says so ({@code noise_reduction.classes_on_printed_text}).
+     *
+     * @param listing null when the classes are not determined
+     */
+    public TrademarkResult scanPrinted(TrademarkCheckInput input, Watchlist watchlist, ListingClasses listing, Collection<String> beside) {
         if (input.productType() != null && !input.productType().isBlank()) {
             throw new IllegalArgumentException("Printed text names no product type");
         }
-        return scan(CanonicalInput.of(input), watchlist, catalog,
-                context -> WatchlistMatcher.candidates(context, watchlist, normalizer), null, true, beside);
+        return scan(CanonicalInput.of(input), watchlist, catalog, context -> WatchlistMatcher.candidates(context, watchlist, normalizer),
+                ruleset.noise().hints().printedText() ? listing : null, true, beside);
     }
 
     /** Applies the same rule pipeline with a request-scoped catalog lookup. */
@@ -228,7 +270,7 @@ public final class TrademarkScanner {
         ScanContext context = null;
         try {
             context = ScanContext.create(ruleset, lookup, normalizer, canonical, productType, productClasses, listing,
-                    watched(watchlist), printed, beside);
+                    watched(watchlist), printed, beside, catalogWords);
             context.fields().forEach(field -> fieldOrder.add(field.name()));
         } catch (RuntimeException e) {
             log.error("Trademark scan could not normalize the input; every rule is reported as failed", e);

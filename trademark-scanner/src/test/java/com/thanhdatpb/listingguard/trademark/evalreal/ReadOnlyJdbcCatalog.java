@@ -12,9 +12,12 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 /**
  * The reads of {@code PostgresTrademarkCatalog} (api module) on a plain JDBC connection, so the old
@@ -39,6 +42,29 @@ final class ReadOnlyJdbcCatalog implements TrademarkCatalog {
     @Override
     public String version() {
         return version;
+    }
+
+    /** As the server reads them (ADR-134): empty when the version was not counted. */
+    @Override
+    public Optional<Set<String>> commonMarkWords(int minMarks) {
+        try (PreparedStatement statement = connection.prepareStatement("SELECT w.word FROM trademark_catalog_word_count c "
+                + "LEFT JOIN trademark_catalog_word w ON w.catalog_version_id = c.catalog_version_id AND w.marks >= ? WHERE c.catalog_version_id = ?")) {
+            statement.setInt(1, minMarks);
+            statement.setLong(2, versionId);
+            try (ResultSet rs = statement.executeQuery()) {
+                boolean counted = false;
+                Set<String> words = new HashSet<>();
+                while (rs.next()) {
+                    counted = true;
+                    if (rs.getString(1) != null) {
+                        words.add(rs.getString(1));
+                    }
+                }
+                return counted ? Optional.of(words) : Optional.empty();
+            }
+        } catch (SQLException e) {
+            throw failure(e);
+        }
     }
 
     @Override
