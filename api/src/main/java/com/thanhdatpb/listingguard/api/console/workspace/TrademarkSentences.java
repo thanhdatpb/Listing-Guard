@@ -6,6 +6,7 @@ import com.thanhdatpb.listingguard.api.trademark.TrademarkRulesets;
 import com.thanhdatpb.listingguard.api.workspace.audit.InformationFindings;
 import com.thanhdatpb.listingguard.trademark.AdjustmentReason;
 import com.thanhdatpb.listingguard.trademark.RiskLevel;
+import com.thanhdatpb.listingguard.trademark.config.FamousNameSettings;
 import com.thanhdatpb.listingguard.trademark.config.OrdinaryWords;
 import com.thanhdatpb.listingguard.trademark.config.Templates;
 import java.util.List;
@@ -39,7 +40,18 @@ public class TrademarkSentences {
             return Optional.of(messages.get("workspace.trademark.information_total", about));
         }
         OrdinaryWords words = rulesets.ruleset().ordinaryWords();
-        if (!words.declared() || message == null || mark == null) {
+        if (message == null || mark == null) {
+            return Optional.empty();
+        }
+        FamousNameSettings names = rulesets.ruleset().famousName();
+        if (names != null && names.fame() != null) {
+            // ADR-138: the note of a name beside a word of another sense, up to that word
+            String sense = names.fame().senseNote();
+            if (message.contains(Templates.fill(sense.substring(0, sense.indexOf("{word}")), Map.of("mark", mark)))) {
+                return Optional.of(why("other_sense", mark));
+            }
+        }
+        if (!words.declared()) {
             return Optional.empty();
         }
         OrdinaryWords.Notes notes = words.notes();
@@ -65,7 +77,8 @@ public class TrademarkSentences {
     /** {@link #fresh(String, List, RiskLevel)} in the language a screen was asked in. */
     public Optional<String> fresh(Locale locale, String mark, List<String> reasons, RiskLevel level) {
         boolean information = level == RiskLevel.LOW;
-        String key = reasons.contains(AdjustmentReason.BRAND_WORD.code()) ? "brand_word"
+        String key = reasons.contains(AdjustmentReason.OTHER_SENSE.code()) ? "other_sense"
+                : reasons.contains(AdjustmentReason.BRAND_WORD.code()) ? "brand_word"
                 : reasons.contains(AdjustmentReason.ORDINARY_WORD.code()) ? information ? "ordinary_word" : "ordinary_word_alone"
                 : reasons.contains(AdjustmentReason.ORDINARY_PHRASE.code()) ? information ? "ordinary_phrase_info" : "ordinary_phrase" : null;
         return Optional.ofNullable(key).map(found -> messages.get(locale, "workspace.trademark.why." + found, mark));

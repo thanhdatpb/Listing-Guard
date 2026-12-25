@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Build the provenance-carrying CC0 Wikidata snapshot of famous entities.
 
-Entities are selected by Wikidata class (or occupation, or league) and sitelink count; names come
+Entities are selected by Wikidata class (or occupation, or league) and sitelink count, and each says its type, the word of the finding's
+sentence (ADR-138); the entities of the version before stay. Names come
 from the English and language-neutral ("mul") labels, aliases and nicknames (P1449). Nothing is
 typed in by hand and no evaluation data is read. If Wikidata cannot be queried, the script fails
 and leaves the committed snapshot as it is.
@@ -25,9 +26,12 @@ from pathlib import Path
 
 
 ENDPOINT = "https://query.wikidata.org/sparql"
-USER_AGENT = "ListingGuard-famous-entity-snapshot/2.0 (https://github.com/thanhdatpb/Listing-Guard)"
+USER_AGENT = "list-snapshot-builder/1.0"
 RESOURCES = Path(__file__).resolve().parents[1] / "trademark-scanner/src/main/resources/matching"
-DEFAULT_OUTPUT = RESOURCES / "famous-entities.v2.jsonl.gz"
+DEFAULT_OUTPUT = RESOURCES / "famous-entities.v3.jsonl.gz"
+# the entities of the version before stay, also one that Wikidata would not select today
+DEFAULT_KEEP = RESOURCES / "famous-entities.v2.jsonl.gz"
+TYPE_OF_KIND = {"BRAND": "brand", "CHARACTER": "character", "FRANCHISE": "franchise", "SPORTS_TEAM": "team", "CELEBRITY": "person"}
 COMMON_WORDS = RESOURCES / "common-words-sco-s60-v1.txt"
 MAX_SNAPSHOT_BYTES = 10 * 1024 * 1024
 ENTITY_ID = re.compile(r"Q[1-9][0-9]*$")
@@ -55,36 +59,58 @@ def by_league(league):
             "FILTER NOT EXISTS { ?item wdt:P576 ?dissolved }")
 
 
-# (kind, group name, minimum sitelinks, WHERE clause). The first group that returns an entity gives its kind.
+# (kind, type, group name, minimum sitelinks, WHERE clause). The first group that returns an entity gives its kind and its type, the word the
+# finding's sentence says it is; a group of a narrower type stands before a wider one (ADR-138).
+def group(kind, type_, name, classes, sitelinks):
+    return (kind, type_, name, sitelinks, by_class(classes, sitelinks))
+
+
 GROUPS = [
-    ("SPORTS_TEAM", "NFL", 0, by_league("Q1215884")),
-    ("SPORTS_TEAM", "NBA", 0, by_league("Q155223")),
-    ("SPORTS_TEAM", "MLB", 0, by_league("Q1163715")),
-    ("SPORTS_TEAM", "NHL", 0, by_league("Q1215892")),
-    ("SPORTS_TEAM", "MLS", 0, by_league("Q18543")),
-    ("SPORTS_TEAM", "WNBA", 0, by_league("Q2593221")),
-    ("SPORTS_TEAM", "NWSL", 0, by_league("Q1101443")),
-    ("SPORTS_TEAM", "NCAA Division I athletic programmes", 0,
+    ("SPORTS_TEAM", "team", "NFL", 0, by_league("Q1215884")),
+    ("SPORTS_TEAM", "team", "NBA", 0, by_league("Q155223")),
+    ("SPORTS_TEAM", "team", "MLB", 0, by_league("Q1163715")),
+    ("SPORTS_TEAM", "team", "NHL", 0, by_league("Q1215892")),
+    ("SPORTS_TEAM", "team", "MLS", 0, by_league("Q18543")),
+    ("SPORTS_TEAM", "team", "WNBA", 0, by_league("Q2593221")),
+    ("SPORTS_TEAM", "team", "NWSL", 0, by_league("Q1101443")),
+    ("SPORTS_TEAM", "team", "NCAA Division I athletic programmes", 0,
      "?item wdt:P31 wd:Q2367225 ; wdt:P118 ?division . "
      "VALUES ?division { wd:Q2842604 wd:Q19673326 wd:Q94861615 }"),
-    ("SPORTS_TEAM", "association football clubs", 40, by_class(["Q476028"], 40)),
-    ("CHARACTER", "fictional characters", 20, by_class(
-        ["Q95074", "Q15632617", "Q15773347", "Q1114461", "Q15773317", "Q1569167", "Q15711870",
-         "Q3658341", "Q3966183"], 20)),
-    ("FRANCHISE", "media franchises and video game series", 20, by_class(["Q196600", "Q7058673"], 20)),
-    ("FRANCHISE", "musical groups", 50, by_class(["Q215380"], 50)),
-    ("BRAND", "brands and trademarks", 20, by_class(["Q431289", "Q167270"], 20)),
-    ("BRAND", "companies", 50, by_class(["Q891723", "Q4830453", "Q6881511"], 50)),
-    ("CELEBRITY", "actors", 70, by_occupation("Q33999", 70)),
-    ("CELEBRITY", "singers", 70, by_occupation("Q177220", 70)),
-    ("CELEBRITY", "musicians", 70, by_occupation("Q639669", 70)),
-    ("CELEBRITY", "rappers", 70, by_occupation("Q2252262", 70)),
-    ("CELEBRITY", "association football players", 70, by_occupation("Q937857", 70)),
-    ("CELEBRITY", "basketball players", 70, by_occupation("Q3665646", 70)),
-    ("CELEBRITY", "American football players", 70, by_occupation("Q19204627", 70)),
-    ("CELEBRITY", "baseball players", 70, by_occupation("Q10871364", 70)),
-    ("CELEBRITY", "tennis players", 70, by_occupation("Q10833314", 70)),
-    ("CELEBRITY", "film directors", 70, by_occupation("Q2526255", 70)),
+    group("SPORTS_TEAM", "team", "association football clubs", ["Q476028"], 40),
+    group("CHARACTER", "character", "fictional characters", ["Q95074", "Q15632617", "Q15773347", "Q1114461", "Q15773317", "Q1569167",
+                                                             "Q15711870", "Q3658341", "Q3966183"], 20),
+    group("BRAND", "toy", "toy lines", ["Q57663626"], 5),
+    group("FRANCHISE", "film", "films", ["Q11424", "Q202866", "Q29168811"], 45),
+    group("FRANCHISE", "series", "television series", ["Q5398426", "Q581714", "Q63952888", "Q117467246"], 30),
+    group("FRANCHISE", "game", "video games", ["Q7889"], 30),
+    group("FRANCHISE", "game", "video game series", ["Q7058673"], 20),
+    group("FRANCHISE", "band", "bands", ["Q215380", "Q5741069", "Q216337", "Q641066"], 45),
+    group("BRAND", "restaurant", "restaurant chains", ["Q18534542", "Q18509232", "Q76212517"], 10),
+    group("BRAND", "shop", "shop chains", ["Q507619", "Q2549179", "Q18043413", "Q142177163"], 15),
+    group("BRAND", "food", "food brands and confectionery", ["Q16323605", "Q5159627", "Q47505416"], 10),
+    group("BRAND", "drink", "drink brands", ["Q114392939"], 10),
+    group("BRAND", "drink", "beer brands", ["Q15075508"], 20),
+    group("BRAND", "car", "car makers", ["Q786820", "Q10429667"], 30),
+    group("BRAND", "fashion", "fashion houses and clothing brands", ["Q1941779", "Q133459332", "Q1618899"], 10),
+    group("FRANCHISE", "league", "sports leagues", ["Q623109", "Q15991290"], 30),
+    group("FRANCHISE", "event", "recurring sporting events", ["Q18608583"], 50),
+    group("FRANCHISE", "event", "multi-sport events", ["Q167170"], 40),
+    group("FRANCHISE", "event", "music festivals", ["Q868557"], 25),
+    group("FRANCHISE", "franchise", "media franchises", ["Q196600"], 20),
+    group("FRANCHISE", "band", "musical groups", ["Q215380"], 50),
+    group("BRAND", "brand", "brands and trademarks", ["Q431289", "Q167270"], 20),
+    group("BRAND", "brand", "streaming services and social networks", ["Q59152282", "Q63241860", "Q3220391"], 40),
+    group("BRAND", "company", "companies", ["Q891723", "Q4830453", "Q6881511"], 50),
+    ("CELEBRITY", "person", "actors", 70, by_occupation("Q33999", 70)),
+    ("CELEBRITY", "person", "singers", 70, by_occupation("Q177220", 70)),
+    ("CELEBRITY", "person", "musicians", 70, by_occupation("Q639669", 70)),
+    ("CELEBRITY", "person", "rappers", 70, by_occupation("Q2252262", 70)),
+    ("CELEBRITY", "person", "association football players", 70, by_occupation("Q937857", 70)),
+    ("CELEBRITY", "person", "basketball players", 70, by_occupation("Q3665646", 70)),
+    ("CELEBRITY", "person", "American football players", 70, by_occupation("Q19204627", 70)),
+    ("CELEBRITY", "person", "baseball players", 70, by_occupation("Q10871364", 70)),
+    ("CELEBRITY", "person", "tennis players", 70, by_occupation("Q10833314", 70)),
+    ("CELEBRITY", "person", "film directors", 70, by_occupation("Q2526255", 70)),
 ]
 
 
@@ -114,18 +140,24 @@ def sparql(query, what):
 
 def select_ids():
     kinds = {}
-    for kind, group, _, where in GROUPS:
-        bindings = sparql(f"SELECT DISTINCT ?item WHERE {{ {where} }}", group)
+    for kind, type_, name, _, where in GROUPS:
+        bindings = sparql(f"SELECT DISTINCT ?item WHERE {{ {where} }}", name)
         if not bindings:
-            raise RuntimeError(f"Wikidata returned no entities for {group}; refusing to build a partial snapshot")
+            raise RuntimeError(f"Wikidata returned no entities for {name}; refusing to build a partial snapshot")
         fresh = 0
         for binding in bindings:
             entity_id = binding["item"]["value"].rsplit("/", 1)[-1]
             if ENTITY_ID.fullmatch(entity_id) and entity_id not in kinds:
-                kinds[entity_id] = kind
+                kinds[entity_id] = (kind, type_)
                 fresh += 1
-        print(f"  {kind:11s} {group}: {len(bindings)} selected, {fresh} new", flush=True)
+        print(f"  {kind:11s} {name}: {len(bindings)} selected, {fresh} new", flush=True)
     return kinds
+
+
+def kept_rows(path):
+    """The rows of the version before, by their id."""
+    with gzip.open(path, "rt", encoding="utf-8") as lines:
+        return {row["wikidata_id"]: row for row in (json.loads(line) for line in lines if line.strip())}
 
 
 def fetch_names(entity_ids):
@@ -167,27 +199,23 @@ def usable_alias(alias, kind, common_words):
     return True
 
 
-def build_snapshot(output_path):
+def build_snapshot(output_path, keep_path):
     retrieval_date = datetime.now(timezone.utc).date().isoformat()
     snapshot_version = f"wikidata-cc0-{retrieval_date}"
     common_words = {line.strip().lower() for line in COMMON_WORDS.read_text(encoding="utf-8").splitlines()
                     if line.strip() and not line.startswith("#")}
     kinds = select_ids()
     labels, names = fetch_names(sorted(kinds, key=lambda item: int(item[1:])))
-    lines = []
-    counts = Counter()
-    alias_count = 0
-    for entity_id in sorted(kinds, key=lambda item: int(item[1:])):
+    rows = {}
+    for entity_id, (kind, type_) in kinds.items():
         label = labels.get(entity_id)
-        kind = kinds[entity_id]
-        if not label or len(label) > MAX_NAME_LENGTH or not LATIN_NAME.fullmatch(label):
+        # a label without a letter is a year or a number to a listing: "1917", "300"
+        if not label or len(label) > MAX_NAME_LENGTH or not LATIN_NAME.fullmatch(label) or not re.search("[A-Za-z\u00c0-\u024f]", label):
             continue
         aliases = sorted({alias for alias in names[entity_id]
                           if alias != label and usable_alias(alias, kind, common_words)},
                          key=lambda alias: (len(alias), alias))[:MAX_ALIASES]
-        counts[kind] += 1
-        alias_count += len(aliases)
-        lines.append(json.dumps({
+        rows[entity_id] = {
             "aliases": sorted(aliases),
             "kind": kind,
             "label": label,
@@ -195,8 +223,20 @@ def build_snapshot(output_path):
             "retrieved_date": retrieval_date,
             "snapshot_version": snapshot_version,
             "source_url": f"https://www.wikidata.org/wiki/{entity_id}",
+            "type": type_,
             "wikidata_id": entity_id,
-        }, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n")
+        }
+    kept = 0
+    if keep_path:
+        for entity_id, row in kept_rows(keep_path).items():
+            if entity_id not in rows:
+                rows[entity_id] = {**row, "snapshot_version": snapshot_version, "type": TYPE_OF_KIND[row["kind"]]}
+                kept += 1
+    print(f"{kept} entities of the version before kept that Wikidata did not select again", flush=True)
+    ordered = [rows[entity_id] for entity_id in sorted(rows, key=lambda item: int(item[1:]))]
+    counts = Counter(row["type"] for row in ordered)
+    alias_count = sum(len(row["aliases"]) for row in ordered)
+    lines = [json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n" for row in ordered]
     content = gzip.compress("".join(lines).encode("utf-8"), compresslevel=9, mtime=0)
     if len(content) > MAX_SNAPSHOT_BYTES:
         raise RuntimeError(f"Snapshot is {len(content)} bytes, above the {MAX_SNAPSHOT_BYTES}-byte budget")
@@ -207,8 +247,8 @@ def build_snapshot(output_path):
     digest = hashlib.sha256(content).hexdigest()
     output_path.with_name(output_path.name + ".sha256").write_bytes(
         f"{digest}  {output_path.name}\n".encode("ascii"))
-    for kind, count in sorted(counts.items()):
-        print(f"{kind}: {count}")
+    for type_, count in sorted(counts.items()):
+        print(f"{type_}: {count}")
     print(f"Wrote {len(lines)} entities, {alias_count} aliases, {len(content)} bytes gzip, "
           f"version {snapshot_version}, sha256 {digest}: {output_path}")
 
@@ -216,9 +256,10 @@ def build_snapshot(output_path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="output .jsonl.gz path")
+    parser.add_argument("--keep", type=Path, default=DEFAULT_KEEP, help="the version before, whose entities stay")
     args = parser.parse_args()
     try:
-        build_snapshot(args.output)
+        build_snapshot(args.output, args.keep)
     except (OSError, RuntimeError) as error:
         print(f"build-famous-entities: {error}", file=sys.stderr)
         return 1

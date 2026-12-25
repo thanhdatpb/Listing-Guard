@@ -13,7 +13,8 @@ public record FamousEntity(
         Kind kind,
         String bundleVersion,
         String sourceUrl,
-        LocalDate retrievedDate) {
+        LocalDate retrievedDate,
+        String type) {
 
     public enum Kind {
         BRAND,
@@ -35,8 +36,21 @@ public record FamousEntity(
             List<String> aliases,
             List<String> normalizedAliases,
             Kind kind,
+            String bundleVersion,
+            String sourceUrl,
+            LocalDate retrievedDate) {
+        this(wikidataId, label, normalizedLabel, aliases, normalizedAliases, kind, bundleVersion, sourceUrl, retrievedDate, null);
+    }
+
+    public FamousEntity(
+            String wikidataId,
+            String label,
+            String normalizedLabel,
+            List<String> aliases,
+            List<String> normalizedAliases,
+            Kind kind,
             String bundleVersion) {
-        this(wikidataId, label, normalizedLabel, aliases, normalizedAliases, kind, bundleVersion, null, null);
+        this(wikidataId, label, normalizedLabel, aliases, normalizedAliases, kind, bundleVersion, null, null, null);
     }
 
     public boolean matchesNormalized(String normalized) {

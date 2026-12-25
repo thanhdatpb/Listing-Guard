@@ -36,6 +36,8 @@ import com.thanhdatpb.listingguard.api.phrase.PhraseScreeningResponse;
 import com.thanhdatpb.listingguard.api.phrase.PhraseScreeningService;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCatalogRuntime;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkRulesets;
+import com.thanhdatpb.listingguard.trademark.RiskLevel;
+import com.thanhdatpb.listingguard.trademark.config.RuleIds;
 import com.thanhdatpb.listingguard.trademark.Completeness;
 import com.thanhdatpb.listingguard.trademark.PhraseScreening.Source;
 import com.thanhdatpb.listingguard.trademark.PhraseScreening.Verdict;
@@ -318,7 +320,8 @@ public class KeywordCheckScreen {
         var finding = entry.view();
         String mark = finding.mark();
         String match = finding.source() == Source.RULE || mark == null ? null
-                : mark + " · " + messages.get(locale, finding.source() == Source.WATCHLIST ? "app.check.match.watchlist" : "app.check.match.registered");
+                : mark + " · " + messages.get(locale, finding.source() == Source.WATCHLIST ? "app.check.match.watchlist"
+                        : RuleIds.FAMOUS_NAME.equals(finding.ruleId()) ? "app.check.match.famous" : "app.check.match.registered");
         String url = finding.sourceLinks().stream().map(link -> link.url()).findFirst().orElse(null);
         return new Line(view.text(), view.searchVolume(), match, reason(locale, finding, classes), url, entry.target().position(), false, index);
     }
@@ -329,6 +332,9 @@ public class KeywordCheckScreen {
             base = messages.get(locale, "app.check.reason.watchlist");
         } else if (finding.source() == Source.RULE) {
             return messages.ruleExplanation(locale, finding.ruleId());
+        } else if (RuleIds.FAMOUS_NAME.equals(finding.ruleId())) {
+            // ADR-138: a name of the lists says so; it is no claim about a registration
+            base = messages.get(locale, finding.risk() == RiskLevel.HIGH ? "app.check.reason.famous" : "app.check.reason.famous-review");
         } else {
             String mark = finding.mark() == null ? "" : finding.mark();
             base = switch (finding.matchType()) {

@@ -41,13 +41,15 @@ public final class ScanContext {
     private final Set<String> watchedWords;
     /** The words the served catalog makes ordinary (ADR-134); empty without them. */
     private final Set<String> catalogCommon;
+    /** The words that many marks of several words of the served catalog hold, of every list too (ADR-138); null while nobody counted them. */
+    private final Set<String> manyMarks;
     private final boolean printed;
     private final Memo<List<List<String>>> beside;
 
     private ScanContext(TrademarkRuleset ruleset, TrademarkCatalog catalog, List<NormalizedField> fields,
                         String productType, Set<Integer> productClasses, ListingClasses listingClasses,
                         Set<String> brandWords, List<List<String>> ownBrand, Set<String> watched, boolean printed, Supplier<List<List<String>>> beside,
-                        Set<String> catalogCommon) {
+                        Set<String> catalogCommon, Set<String> manyMarks) {
         this.ruleset = ruleset;
         this.catalog = catalog;
         this.fields = List.copyOf(fields);
@@ -58,6 +60,7 @@ public final class ScanContext {
         this.watched = Set.copyOf(watched);
         this.watchedWords = watched.stream().flatMap(mark -> Stream.of(mark.split(" "))).collect(Collectors.toUnmodifiableSet());
         this.catalogCommon = catalogCommon;
+        this.manyMarks = manyMarks;
         this.printed = printed;
         this.beside = new Memo<>(beside);
         if (productClasses == null && listingClasses != null) {
@@ -103,13 +106,17 @@ public final class ScanContext {
     public static ScanContext create(TrademarkRuleset ruleset, TrademarkCatalog catalog, TextNormalizer normalizer,
                                      CanonicalInput canonical, String productType, Set<Integer> productClasses,
                                      ListingClasses listing, Set<String> watched, boolean printed, Collection<String> beside) {
-        return create(ruleset, catalog, normalizer, canonical, productType, productClasses, listing, watched, printed, beside, Set.of());
+        return create(ruleset, catalog, normalizer, canonical, productType, productClasses, listing, watched, printed, beside, Set.of(), null);
     }
 
-    /** @param catalogCommon the words that many marks of several words of the served catalog hold, less every list's (ADR-134); not copied */
+    /**
+     * @param catalogCommon the words that many marks of several words of the served catalog hold, less every list's (ADR-134); not copied
+     * @param manyMarks     those words with every list's, at the count of the list of ADR-138; null while nobody counted them; not copied
+     */
     public static ScanContext create(TrademarkRuleset ruleset, TrademarkCatalog catalog, TextNormalizer normalizer,
                                      CanonicalInput canonical, String productType, Set<Integer> productClasses,
-                                     ListingClasses listing, Set<String> watched, boolean printed, Collection<String> beside, Set<String> catalogCommon) {
+                                     ListingClasses listing, Set<String> watched, boolean printed, Collection<String> beside, Set<String> catalogCommon,
+                                     Set<String> manyMarks) {
         List<NormalizedField> fields = new ArrayList<>();
         Set<String> brandWords = new HashSet<>();
         List<List<String>> ownBrand = new ArrayList<>();
@@ -125,7 +132,7 @@ public final class ScanContext {
         }
         boolean applies = ruleset.noise().declared() && productType == null;
         return new ScanContext(ruleset, catalog, fields, productType, productClasses, applies ? listing : null, brandWords,
-                ownBrand, watched, printed, () -> beside.stream().map(normalizer::tokenTexts).toList(), catalogCommon);
+                ownBrand, watched, printed, () -> beside.stream().map(normalizer::tokenTexts).toList(), catalogCommon, manyMarks);
     }
 
     /**
@@ -150,6 +157,11 @@ public final class ScanContext {
     /** Whether the text is printed on the product (ADR-114). */
     boolean printed() {
         return printed;
+    }
+
+    /** The words the list of ADR-138 counts as everyday because many marks hold them; null while nobody counted them. */
+    Set<String> manyMarks() {
+        return manyMarks;
     }
 
     /** The tokens of the other texts of the same listing or design, read only when a rule asks for them. */
