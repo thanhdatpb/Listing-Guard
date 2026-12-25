@@ -15,9 +15,16 @@ For each API change, run `./mvnw -B -pl contract-tools verify` and record additi
 ## Ordinary words of the catalog (ADR-130)
 
 - With the real USPTO catalog nearly every listing is "Cần sửa ngay": live marks such as THE, TO, WASH or 20. The new ruleset `trademark-risk-2026-12i` makes one ordinary word information only, a word that is also a famous brand "Nên xem", and a phrase of ordinary words "Nên xem" or "Cần sửa ngay" only where it reads as a brand. A listing keeps ten information findings and their total.
-- **Not served yet:** the noise reduction still serves `12h`, as the measurement of this change alone leaves too many clean listings with a level (30 of 301 "Cần sửa ngay", 269 "Nên xem") ([ADR-130](../adr/ADR-130-a-mark-made-of-ordinary-words.md)). `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12i.yaml` tries it; without it nothing changes.
+- This change alone leaves too many clean listings with a level (30 of 301 "Cần sửa ngay", 269 "Nên xem"), so it is served only with the faster search below ([ADR-130](../adr/ADR-130-a-mark-made-of-ordinary-words.md)).
 - `scripts/measure-trademark.sh` measures the served ruleset on the labelled sets against a catalog and prints totals only.
 - `riskAdjustments.reason` of `/api/v1` can be `ordinary_word`, `brand_word` or `ordinary_phrase` (additive). No migration.
+
+## A faster trademark check and misspelled brands (ADR-131)
+
+- With the noise reduction on (off by default) the server now serves `trademark-risk-2026-12i`. With the real catalog of October 2026 a listing takes 0.4 s at the 95th percentile instead of 6.9 s, and on the labelled sets 20 of 301 clean listings are "Cần sửa ngay" instead of all of them; `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12h.yaml` goes back. The workspace is audited again once.
+- A famous brand written almost right (N I K E, Nik3, Vanz, Nkie, Pumma) is "Cần sửa ngay" whatever the product, and the finding says which brand it looks like.
+- The similar search is asked only about words that are not ordinary and not the listing's own brand, and remembers its answers.
+- No migration, no change to `/api/v1`. [ADR-131](../adr/ADR-131-faster-similar-search-and-misspelled-brands.md)
 
 ## Cues from the whole listing (ADR-129)
 

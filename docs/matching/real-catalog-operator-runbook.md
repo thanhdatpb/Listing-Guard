@@ -183,4 +183,5 @@ GRANT SELECT ON TABLE common_english_words TO lg_eval;
 Chạy lệnh `docker run` ở mục 4 với class
 `com.thanhdatpb.listingguard.trademark.evalreal.ServedRulesetEval`, thêm `-e LG_EVAL_TIMED` (số listing đo từng cái,
 mặc định 100) và nếu cần `-e LG_EVAL_THROUGHPUT=1000`. Muốn đo ruleset khác, thêm
-`-e LG_EVAL_RULESET=rulesets/<file>.yaml`.
+`-e LG_EVAL_RULESET=rulesets/<file>.yaml`. Máy chủ nhớ kết quả tìm gần giống (ADR-131); `-e LG_EVAL_CACHE=false` đo không có
+bộ nhớ đó.

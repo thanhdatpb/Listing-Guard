@@ -2,9 +2,11 @@ package com.thanhdatpb.listingguard.api.trademark;
 
 import com.thanhdatpb.listingguard.trademark.AnalysisFingerprint;
 import com.thanhdatpb.listingguard.trademark.TrademarkScanner;
+import com.thanhdatpb.listingguard.trademark.catalog.CachedTrademarkCatalog;
 import com.thanhdatpb.listingguard.trademark.catalog.FamousEntitySignalLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.FamousEntitySnapshot;
 import com.thanhdatpb.listingguard.trademark.catalog.RiskSignalLookup;
+import com.thanhdatpb.listingguard.trademark.catalog.TrademarkCatalog;
 import com.thanhdatpb.listingguard.trademark.catalog.load.NormalizationIdentity;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import java.util.ArrayList;
@@ -48,6 +50,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 @EnableConfigurationProperties(TrademarkScorerProperties.class)
 public class TrademarkCatalogRuntime implements SmartInitializingSingleton {
+
+    /** How many forms of the similar search a loaded catalog version remembers (ADR-131): some tens of MB at most. */
+    private static final int CACHED_FORMS = 100_000;
 
     public enum State { DISABLED, READY, REFUSED }
 
@@ -308,8 +313,8 @@ public class TrademarkCatalogRuntime implements SmartInitializingSingleton {
                     + String.join("; ", differences) + ". " + remedy), null, activationId);
         }
         long id = ((Number) row.get("id")).longValue();
-        PostgresTrademarkCatalog catalog = new PostgresTrademarkCatalog(jdbc, transactions, id, version,
-                "jsonl-2".equals(row.get("format_version")));
+        TrademarkCatalog catalog = new CachedTrademarkCatalog(new PostgresTrademarkCatalog(jdbc, transactions, id, version,
+                "jsonl-2".equals(row.get("format_version"))), CACHED_FORMS);
         boolean scorerEnabled = scorerProperties.enabled();
         BundleSelection bundle = scorerEnabled ? resolveBundle() : BundleSelection.NONE;
         TrademarkScanner scanner = scorerEnabled

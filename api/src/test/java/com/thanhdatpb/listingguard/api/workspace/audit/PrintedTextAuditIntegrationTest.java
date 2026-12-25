@@ -37,8 +37,9 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
- * ADR-114 in the workspace, with noise reduction on: one ordinary word printed on a design is "Nên xem" and blocks nothing, a phrase and a name still do. The catalog
- * is invented except for ordinary words, which stand in it as they do in a register of a million marks. The reader is a fake.
+ * ADR-114 and ADR-130 in the workspace, with noise reduction on: one ordinary word that is the whole text printed on a design is "Nên xem" and blocks nothing, one
+ * word among others is information, a phrase of ordinary words is "Nên xem" and a name still stands. The catalog is invented except for ordinary words, which stand
+ * in it as they do in a register of a million marks. The reader is a fake.
  */
 @TestPropertySource(properties = {"listing-guard.workspace.assets.enabled=true", "listing-guard.ai.sidecar.base-url=http://127.0.0.1:9",
         "listing-guard.workspace.image-text.auto-start=false", "listing-guard.trademark.noise-reduction.enabled=true"})
@@ -107,21 +108,30 @@ class PrintedTextAuditIntegrationTest extends AuditIntegrationBase {
         Team team = team();
         serve("printed", "love", "mom", "beer", "love mom", "quorra vale teld brin");
         Listing listing = aListing(team, "PT-1");
-        design(team, listing, Color.RED, "LOVE", "BEER");
+        design(team, listing, Color.RED, "LOVE");
         audit();
 
-        assertThat(findings(listing, "image_ocr")).hasSize(2).allSatisfy(finding -> {
-            assertThat(finding).containsEntry("level", "medium");
-            assertThat((String) finding.get("message")).contains("từ tiếng Anh thông thường").contains("chữ trên ảnh").doesNotContain("description");
+        assertThat(findings(listing, "image_ocr")).singleElement().satisfies(finding -> {
+            assertThat(finding).containsEntry("level", "medium").containsEntry("mark", "love");
+            assertThat((String) finding.get("message")).contains("toàn bộ chữ in trên sản phẩm").contains("chữ trên ảnh").doesNotContain("description");
         });
         assertThat(blocks(team, listing)).isEmpty();
+
+        // ADR-130: among other words neither one is the whole text, so each is only information
+        Listing two = aListing(team, "PT-4");
+        design(team, two, Color.GREEN, "LOVE", "BEER");
+        audit();
+
+        assertThat(findings(two, "image_ocr")).hasSize(2).allSatisfy(finding -> assertThat(finding).containsEntry("level", "info"));
+        assertThat(blocks(team, two)).isEmpty();
 
         Listing phrase = aListing(team, "PT-2");
         design(team, phrase, Color.BLUE, "LOVE", "MOM", "QUORRA VALE", "TELD BRIN");
         audit();
 
+        // a phrase of two ordinary words that carry meaning is "Nên xem"; a phrase with a word that is not ordinary stays as it was
         assertThat(findings(phrase, "image_ocr")).extracting(finding -> finding.get("level") + " " + finding.get("mark"))
-                .containsExactly("high love mom", "high quorra vale teld brin");
+                .containsExactly("medium love mom", "high quorra vale teld brin");
         assertThat(blocks(team, phrase)).contains(ListingStatusService.Block.HIGH);
     }
 
@@ -142,7 +152,8 @@ class PrintedTextAuditIntegrationTest extends AuditIntegrationBase {
             assertThat(finding).containsEntry("level", "medium").containsEntry("mark", "love");
             assertThat((String) finding.get("message")).contains("chữ in trên thiết kế");
         });
-        assertThat(findings(listing, "title")).singleElement().satisfies(finding -> assertThat(finding).containsEntry("level", "high").containsEntry("mark", "beer"));
+        // a field of the listing is not printed text: the same kind of word in the title is only information (ADR-130)
+        assertThat(findings(listing, "title")).singleElement().satisfies(finding -> assertThat(finding).containsEntry("level", "info").containsEntry("mark", "beer"));
     }
 
     @Test

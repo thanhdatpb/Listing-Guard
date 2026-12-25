@@ -32,7 +32,8 @@ class OrdinaryWordsTest {
     private static final List<CatalogMark> MARKS = List.of(mark("meadow"), mark("mama"), mark("mama bear"), mark("lantern", 30),
             mark("bpa free"), mark("relaxed fit"), mark("the classic"), mark("all day"), mark("sip sip hooray"),
             mark("here comes the sun"), mark("garden party", 30), mark("shell"), mark("target"), mark("coach"), mark("puma"), mark("nike"),
-            mark("zorvex meadow"), mark("love"), mark("emma"), mark("20"), mark("dont"), mark("nba"));
+            mark("zorvex meadow"), mark("love"), mark("emma"), mark("20"), mark("dont"), mark("nba"), mark("eco"), mark("usa"),
+            mark("washington"), mark("texas"));
 
     private final TrademarkRuleset ruleset = TrademarkRulesetLoader.loadClasspath(SHIPPED);
     private final TrademarkScanner scanner = scanner(ruleset);
@@ -71,7 +72,7 @@ class OrdinaryWordsTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"meadow tee", "love tee", "emma tee", "20 tee", "don't tee"})
+    @ValueSource(strings = {"meadow tee", "love tee", "emma tee", "20 tee", "don't tee", "eco tee", "usa tee", "washington tee", "texas tee"})
     void oneOrdinaryWordIsInformationAndSaysWhy(String title) {
         TrademarkFinding finding = only(title(title));
 
@@ -186,9 +187,12 @@ class OrdinaryWordsTest {
                 .satisfies(finding -> assertThat(finding.risk()).isEqualTo(RiskLevel.HIGH));
     }
 
+    /** A form of ordinary words does not go to the similar search at all (ADR-131); a word that is not ordinary still finds the mark. */
     @Test
     void aFuzzyHitOnAMarkOfOrdinaryWordsIsInformation() {
-        TrademarkFinding finding = only(title("meadows"));
+        assertThat(scanner.scan(title("meadows"), Watchlist.EMPTY, apparel).findings()).isEmpty();
+
+        TrademarkFinding finding = only(title("meadowz"));
 
         assertThat(finding.evidence().matchType()).isEqualTo(MatchType.FUZZY);
         assertThat(finding.risk()).isEqualTo(RiskLevel.LOW);

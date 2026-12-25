@@ -1,0 +1,54 @@
+# Words of the names of the 50 US states (ADR-131): a state says where something is from or what it is about, so one such word alone is an
+# ordinary word. One word a line, lower case. Lines that start with # are not words. "columbia" is left out: it is a brand first.
+# Source: written for Listing Guard from general knowledge; no outside data. The names of states are facts and no licence applies to them.
+# Licence: part of Listing Guard, under the licence of this repository (see LICENSE).
+# The ruleset names this list with the SHA-256 of its words (sorted, one a line, each line ended by LF). A change is a new file (v2) and a
+# new ruleset version.
+alabama
+alaska
+arizona
+arkansas
+california
+carolina
+colorado
+connecticut
+dakota
+delaware
+florida
+georgia
+hampshire
+hawaii
+idaho
+illinois
+indiana
+iowa
+island
+jersey
+kansas
+kentucky
+louisiana
+maine
+maryland
+massachusetts
+mexico
+michigan
+minnesota
+mississippi
+missouri
+montana
+nebraska
+nevada
+ohio
+oklahoma
+oregon
+pennsylvania
+rhode
+tennessee
+texas
+utah
+vermont
+virginia
+washington
+wisconsin
+wyoming
+york

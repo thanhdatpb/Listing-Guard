@@ -1,0 +1,61 @@
+# Brands whose misspelling in a listing is a sign of its own (ADR-131), one a line, written as the brand writes its name.
+# Written for this project: each is a widely known consumer brand, franchise or character that print on demand sellers misspell to
+# get past a search. A name here says nothing about a registration, an owner or a right. A word of English is here only when the
+# brand is far better known than the word (apple, puma, vans): a typo of "phoenix" or "atlas" is a typo, not a brand.
+Adidas
+Apple
+Balenciaga
+Barbie
+Burberry
+Calvin Klein
+Carhartt
+Cartier
+Chanel
+Coca-Cola
+Converse
+Crocs
+Dior
+Disney
+Ferrari
+Fortnite
+Gucci
+Harley-Davidson
+Harry Potter
+Hello Kitty
+iPhone
+Lamborghini
+Lego
+Levi's
+Louis Vuitton
+Lululemon
+Marvel
+Michael Kors
+Mickey Mouse
+Minecraft
+Netflix
+New Balance
+Nike
+Nintendo
+North Face
+Patagonia
+Pepsi
+PlayStation
+Pokemon
+Porsche
+Prada
+Puma
+Ralph Lauren
+Reebok
+Roblox
+Rolex
+Samsung
+Snoopy
+Spongebob
+Spotify
+Star Wars
+Starbucks
+Tesla
+Tommy Hilfiger
+Under Armour
+Vans
+Versace

@@ -3,11 +3,14 @@ package com.thanhdatpb.listingguard.trademark.rules;
 import com.thanhdatpb.listingguard.trademark.MatchType;
 import com.thanhdatpb.listingguard.trademark.RiskLevel;
 import com.thanhdatpb.listingguard.trademark.config.FamousNameSettings;
+import com.thanhdatpb.listingguard.trademark.config.OrdinaryWords;
 import com.thanhdatpb.listingguard.trademark.config.RuleIds;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
 import com.thanhdatpb.listingguard.trademark.normalize.NormalizedField;
+import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import com.thanhdatpb.listingguard.trademark.normalize.Token;
 import com.thanhdatpb.listingguard.trademark.scoring.FamousNames;
+import com.thanhdatpb.listingguard.trademark.scoring.MisspelledBrands;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -25,9 +28,14 @@ final class FamousNameRule implements TrademarkRule {
     static final String GROUP = "group";
 
     private final FamousNames names;
+    /** Null when the ruleset looks for no misspelled brand (ADR-131). */
+    private final MisspelledBrands misspellings;
 
     FamousNameRule(TrademarkRuleset ruleset) {
         this.names = new FamousNames(ruleset.famousName(), ruleset.normalization());
+        OrdinaryWords ordinary = ruleset.ordinaryWords();
+        this.misspellings = ordinary.misspelledBrands().isEmpty() ? null
+                : new MisspelledBrands(ordinary.misspelledBrands(), new TextNormalizer(ruleset.normalization()), ordinary::isOrdinary);
     }
 
     @Override
@@ -45,21 +53,31 @@ final class FamousNameRule implements TrademarkRule {
         FamousNameSettings settings = context.ruleset().famousName();
         List<NormalizedField> fields = context.fields();
         List<Candidate> result = new ArrayList<>(soFar);
-        for (FamousNames.Match match : names.find(fields.stream().map(field -> field.tokens().stream().map(Token::text).toList()).toList(), context::beside)) {
-            NormalizedField field = fields.get(match.text());
-            int last = match.endExclusive() - 1;
+        List<List<String>> texts = fields.stream().map(field -> field.tokens().stream().map(Token::text).toList()).toList();
+        for (FamousNames.Match match : names.find(texts, context::beside)) {
             RiskLevel risk = settings.of(match.group()).risk();
             if (match.review() && risk == RiskLevel.HIGH) {
                 risk = RiskLevel.MEDIUM;
             }
-            int start = field.tokens().get(match.start()).start();
-            int end = field.tokens().get(last).end();
-            result.add(new Candidate(id(), risk, field.name(), match.start(), last, start, end, field.join(match.start(), last), match.name(),
-                    match.start() == last ? MatchType.EXACT : MatchType.PHRASE, 1.0,
-                    Map.of(GROUP, match.group().name(), "token", context.snippet(field, start, end), "field", field.name(), "name", match.name(), "detail", match.detail(),
-                            INSTEAD, match.instead()),
-                    false, List.of()));
+            result.add(candidate(context, match.group(), risk, match.text(), match.start(), match.endExclusive(), match.name(), match.detail(), match.instead()));
+        }
+        if (misspellings != null) {
+            RiskLevel risk = settings.of(FamousNames.Group.BRAND_MISSPELLED).risk();
+            for (MisspelledBrands.Match match : misspellings.find(texts)) {
+                result.add(candidate(context, FamousNames.Group.BRAND_MISSPELLED, risk, match.text(), match.start(), match.endExclusive(), match.brand(), "", ""));
+            }
         }
         return result;
+    }
+
+    private Candidate candidate(ScanContext context, FamousNames.Group group, RiskLevel risk, int text, int from, int endExclusive, String name, String detail,
+                                String instead) {
+        NormalizedField field = context.fields().get(text);
+        int last = endExclusive - 1;
+        int start = field.tokens().get(from).start();
+        int end = field.tokens().get(last).end();
+        return new Candidate(id(), risk, field.name(), from, last, start, end, field.join(from, last), name, from == last ? MatchType.EXACT : MatchType.PHRASE, 1.0,
+                Map.of(GROUP, group.name(), "token", context.snippet(field, start, end), "field", field.name(), "name", name, "detail", detail, INSTEAD, instead),
+                false, List.of());
     }
 }

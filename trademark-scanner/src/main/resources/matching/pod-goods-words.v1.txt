@@ -67,6 +67,7 @@ dtg
 durable
 earring
 earrings
+eco
 embroidered
 embroidery
 fabric
@@ -205,6 +206,7 @@ tumbler
 tumblers
 unframed
 unisex
+usa
 vinyl
 wash
 washable
