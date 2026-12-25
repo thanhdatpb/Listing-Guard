@@ -37,12 +37,15 @@ for (const locale of ['vi', 'en'] as const) {
           await main.getByLabel(words['app.designcheck.upload.file']).setInputFiles(files);
           await main.getByLabel(words['app.designcheck.upload.name'] + ' 1', { exact: true }).fill('Spring mug, back, with a name that is long enough to need two lines on a phone');
           await main.getByLabel(words['app.designcheck.upload.name'] + ' 2', { exact: true }).fill('Night owl');
+          await main.getByLabel(words['app.check.type.mug'], { exact: true }).check();
           await main.getByRole('button', { name: words['app.designcheck.upload.submit'] }).click();
           await expect(main.getByText(words['app.designcheck.error.busy'])).toBeVisible();
           await expect(main.getByRole('button', { name: words['app.designcheck.batch.retry'].replace('{0}', '1') })).toBeVisible();
           await expect(main.getByRole('link', { name: new RegExp('^' + words['app.designcheck.batch.open']) })).toHaveCount(2);
           expect(sent).toHaveLength(3);
           expect(sent.join('\n')).not.toContain('secret-');
+          // ADR-134: the product that was named goes with every design
+          expect(sent.join('\n').match(/name="product"\r\n\r\nmug\r\n/g)).toHaveLength(3);
         } else if (screen.name === 'list') {
           await expect(main.getByRole('link', { name: 'Spring mug, front', exact: true })).toBeVisible();
           await expect(main.getByRole('button', { name: words['app.designcheck.upload.submit'] })).toBeVisible();
