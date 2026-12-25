@@ -227,6 +227,22 @@ class AdminQualityIntegrationTest extends DashboardBase {
         }
     }
 
+    /** ADR-135: a mark in the brand field is often the shop's own brand, so its cause is listed first and says where it stands. */
+    @Test
+    void aCauseOfTheBrandFieldComesFirstAndSaysWhere() throws Exception {
+        Marked m = held();
+        World w = m.w();
+        edit(w, m.second().get(0), Map.of("brand_name", "Vexodril"));
+        serve("quality-brand", CATALOG_MARK, "Vexodril");
+        audit();
+        nextRequest();
+
+        JsonNode page = data(w.lead(), QUALITY);
+        assertThat(rows(block(page, "quality")).get(0)).containsExactly("Mark \"Vexodril\" in the brand field", "1");
+        JsonNode cause = data(w.lead(), causeOf(page, "Mark \"Vexodril\" in the brand field"));
+        assertThat(block(cause, "allow").path("note").asText()).startsWith("It stands in the brand field.");
+    }
+
     @Test
     void aCatalogMarkIsIgnoredInTheProjectFromItsCauseWithWhoWhenAndWhy() throws Exception {
         Marked m = held();

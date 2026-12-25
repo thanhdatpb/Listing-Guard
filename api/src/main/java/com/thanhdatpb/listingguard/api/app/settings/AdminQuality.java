@@ -219,18 +219,19 @@ public class AdminQuality {
 
     private Table causes(List<QualityStore.Cause> causes, Membership chosen) {
         List<List<Cell>> rows = causes.stream().map(cause -> List.of(
-                Cell.link(label(cause.mark(), cause.ruleId(), cause.watched()), address(chosen, "cause=" + URLEncoder.encode(cause.key(), StandardCharsets.UTF_8))),
+                Cell.link(label(cause.mark(), cause.ruleId(), cause.watched(), cause.brandName()),
+                        address(chosen, "cause=" + URLEncoder.encode(cause.key(), StandardCharsets.UTF_8))),
                 Cell.number(String.valueOf(cause.listings())))).toList();
         return new Table("quality-causes", messages.get("admin.quality.causes"),
                 List.of(new Column(messages.get("admin.quality.causes.cause"), false), new Column(messages.get("admin.quality.causes.listings"), true)), rows,
                 messages.get("admin.quality.causes.none"));
     }
 
-    private String label(String mark, String ruleId, boolean watched) {
+    private String label(String mark, String ruleId, boolean watched, boolean brandName) {
         if (mark == null || mark.isBlank()) {
             return messages.getOrDefault("rules.name." + ruleId, ruleId);
         }
-        return messages.get(watched ? "admin.quality.cause.watched" : "admin.quality.cause.mark", mark);
+        return messages.get(watched ? "admin.quality.cause.watched" : brandName ? "admin.quality.cause.brand" : "admin.quality.cause.mark", mark);
     }
 
     // ------------------------------------------------------------------ one cause
@@ -257,7 +258,8 @@ public class AdminQuality {
         String mark = standing.stream().map(QualityStore.InProject::mark).filter(one -> one != null && !one.isBlank()).findFirst().orElse(key.mark());
         boolean watched = !standing.isEmpty() && standing.stream().allMatch(QualityStore.InProject::watched);
         boolean allowable = standing.stream().anyMatch(QualityStore.InProject::allowable);
-        String title = label(mark, key.rule(), watched);
+        boolean brandName = standing.stream().anyMatch(QualityStore.InProject::brandName);
+        String title = label(mark, key.rule(), watched, brandName);
         if (held.isEmpty()) {
             return List.of(Block.of("cause", title, messages.get("admin.quality.cause.gone")));
         }
@@ -268,12 +270,12 @@ public class AdminQuality {
         Block listings = Block.of("cause", title, note).tables(List.of(new Table("quality-held", title,
                 List.of(new Column(messages.get("admin.quality.held.sku"), false), new Column(messages.get("admin.quality.held.title"), false),
                         new Column(messages.get("admin.quality.held.account"), false)), rows, messages.get("admin.quality.cause.gone"))));
-        return List.of(listings, ignoring(store, viewer, mine, standing, mark, watched, allowable));
+        return List.of(listings, ignoring(store, viewer, mine, standing, mark, watched, allowable, brandName));
     }
 
     /** Per project: who ignores the mark already and why, or the form to ignore it, or why there is none. */
     private Block ignoring(QualityStore store, Viewer viewer, List<Membership> mine, List<QualityStore.InProject> standing, String mark, boolean watched,
-                           boolean allowable) {
+                           boolean allowable, boolean brandName) {
         String title = messages.get("admin.quality.allow");
         RuleProfileService service = profiles.getIfAvailable();
         RuleProfiles profile = marks.getIfAvailable();
@@ -311,7 +313,8 @@ public class AdminQuality {
                 items.add(new Item("allow-" + id, heading, messages.get("admin.quality.allow.lead"), List.of()));
             }
         }
-        return Block.of("allow", title, messages.get("admin.quality.allow.intro")).items(items);
+        String intro = messages.get("admin.quality.allow.intro");
+        return Block.of("allow", title, brandName ? messages.get("admin.quality.allow.brand") + " " + intro : intro).items(items);
     }
 
     // ------------------------------------------------------------------ the reasons
