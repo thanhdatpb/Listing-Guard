@@ -26,6 +26,12 @@ For each API change, run `./mvnw -B -pl contract-tools verify` and record additi
 - The similar search is asked only about words that are not ordinary and not the listing's own brand, and remembers its answers.
 - No migration, no change to `/api/v1`. [ADR-131](../adr/ADR-131-faster-similar-search-and-misspelled-brands.md)
 
+## The server shows how well the check does (ADR-132)
+
+- "Quản trị · Tổng quan" has a block "Chất lượng kiểm": the share of listings at each level (a warning when more than half are "Cần sửa ngay"), how long one check took in the last background run, how often people answered "Báo nhầm" and what holds back the most listings.
+- The page "Chất lượng kiểm" shows a lead the same for their projects, the listings of one cause, and "Cho phép trong dự án" for a catalog mark, with who, when and why. It lists the reasons people wrote.
+- `scripts/vps/trademark-setup.sh check` prints the same totals. Times are recorded for checks from this release on (migration V117). No change to `/api/v1`. [ADR-132](../adr/ADR-132-the-server-shows-how-well-the-check-does.md)
+
 ## Cues from the whole listing (ADR-129)
 
 - With the noise reduction on (off by default) the trademark check serves `trademark-risk-2026-12h`. The name of a character or a team that is also a word ("Belle", "Giants") is "Cần sửa ngay" when its franchise, owner, league, sport or full name stands anywhere in the listing or design: in the title, the bullets, the description, the tags, the typed text or, for a name on the design, on a picture. The name itself never counts. The typed text now counts for the fields as well, for slogans too.

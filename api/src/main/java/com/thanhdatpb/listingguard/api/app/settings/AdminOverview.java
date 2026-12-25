@@ -29,11 +29,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 /**
- * "Quản trị · Tổng quan" (ADR-126): what waits for an OWNER or an ADMIN, and what the system checks now ({@link AdminChecks}). Both are read when the page opens;
- * opening it starts and stores nothing.
+ * "Quản trị · Tổng quan" (ADR-126): what waits for an OWNER or an ADMIN, how good the check is ({@link AdminQuality}, ADR-132) and what the system checks now
+ * ({@link AdminChecks}). All are read when the page opens; opening it starts and stores nothing.
  */
 @Service
 @AppNavEnabled
@@ -52,8 +53,11 @@ public class AdminOverview {
     private final WorkspaceAccounts accounts;
     private final ConsoleMessages messages;
     private final Clock clock;
+    private final ObjectProvider<AdminQuality> quality;
 
-    AdminOverview(ScreenAccess screens, AdminMenu menu, AdminChecks checks, ProjectStore projects, WorkspaceAccounts accounts, ConsoleMessages messages, Clock clock) {
+    AdminOverview(ScreenAccess screens, AdminMenu menu, AdminChecks checks, ProjectStore projects, WorkspaceAccounts accounts, ConsoleMessages messages, Clock clock,
+                  ObjectProvider<AdminQuality> quality) {
+        this.quality = quality;
         this.screens = screens;
         this.menu = menu;
         this.checks = checks;
@@ -69,8 +73,14 @@ public class AdminOverview {
             return Optional.empty();
         }
         Running now = checks.read(viewer);
+        List<Block> blocks = new ArrayList<>(List.of(waiting(viewer.clientId(), now)));
+        AdminQuality figures = quality.getIfAvailable();
+        if (figures != null) {
+            figures.block(viewer).ifPresent(blocks::add);
+        }
+        blocks.add(checked(AdminChecks.of(now)));
         return Optional.of(new Page(messages.get("admin.nav.home"), messages.get("admin.home.intro"), menu.tabs(viewer, ScreenId.ADMIN_HOME), null, List.of(),
-                List.of(), List.of(waiting(viewer.clientId(), now), checked(AdminChecks.of(now)))));
+                List.of(), blocks));
     }
 
     // ------------------------------------------------------------------ what waits

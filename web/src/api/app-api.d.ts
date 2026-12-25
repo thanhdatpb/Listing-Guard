@@ -1988,6 +1988,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/settings/quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["settingsQuality"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/settings/projects": {
         parameters: {
             query?: never;
@@ -10512,6 +10528,30 @@ export interface operations {
                 level?: string;
                 page?: number;
                 column?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseSettingsPage"];
+                };
+            };
+        };
+    };
+    settingsQuality: {
+        parameters: {
+            query?: {
+                project?: string;
+                cause?: string;
+                view?: string;
             };
             header?: never;
             path?: never;

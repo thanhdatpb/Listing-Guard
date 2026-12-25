@@ -257,7 +257,7 @@ class AppWebIntegrationTest extends AppApiTestBase {
                         "/app-api/review/{id}/changes", "/app-api/review/{id}/comments", "/app-api/review/{id}/comments/{comment}",
                         "/app-api/review/{id}/sentences", "/app-api/review/notices", "/app-api/review/notices/read",
                         "/app-api/review/notices/preference", "/app-api/overview", "/app-api/overview/report", "/app-api/overview/report/verdicts", "/app-api/overview/report.csv",
-                        "/app-api/settings/admin", "/app-api/settings/people", "/app-api/settings/trademark-data",
+                        "/app-api/settings/admin", "/app-api/settings/quality", "/app-api/settings/people", "/app-api/settings/trademark-data",
                         "/app-api/settings/projects", "/app-api/settings/projects/{id}", "/app-api/settings/members", "/app-api/settings/brands", "/app-api/settings/nice-classes", "/app-api/settings/sku-patterns", "/app-api/settings/rules", "/app-api/settings/accounts", "/app-api/settings/requirements", "/app-api/settings/templates/{id}/file", "/app-api/settings/audit", "/app-api/settings/watchlist", "/app-api/settings/watchlist/export.csv", "/app-api/settings/keys",
                         "/app-api/settings/{page}/{action}",
                         "/app-api/ads/accounts", "/app-api/ads/accounts/{account}/setup", "/app-api/ads/accounts/{account}/preview",

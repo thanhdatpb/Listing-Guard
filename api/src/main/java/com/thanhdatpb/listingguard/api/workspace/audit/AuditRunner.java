@@ -130,7 +130,11 @@ public class AuditRunner {
                 }
                 ListingAuditor.Env env = envs.computeIfAbsent(template.id(),
                         t -> auditor.env(clientId, run.accountId(), account.get().marketplace(), template, context, entryTimes, verification));
+                long started = System.nanoTime();
                 result = auditor.audit(env, listing.get(), run.id());
+                if (result.outcome() == ListingAuditor.Outcome.AUDITED) {
+                    store.timed(clientId, id, run.id(), Duration.ofNanos(System.nanoTime() - started).toMillis());
+                }
             }
             switch (result.outcome()) {
                 case AUDITED -> done++;

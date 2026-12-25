@@ -382,7 +382,9 @@ bash $T check                                      # kiểm mọi phần đang b
 `pictures`. `designs off`, `preview off` và `takedowns off` tắt đúng phần đó. Các phần dùng chung một kho ảnh: tắt một phần thì kho vẫn bật khi phần khác còn dùng, và script nói phần nào.
 Ảnh và kết quả đã có luôn được giữ, bật lại là thấy. `designs on` và `preview on` cần menu của app; thiếu dòng nào trong `.env` thì script nói tên dòng đó, không đổi gì.
 
-Trong app, **Quản trị → Tổng quan** nói phần kiểm nào đang chạy, đang tắt hay có lỗi, và nhân viên phải tự làm gì khi một phần tắt. Cách dùng:
+Trong app, **Quản trị → Tổng quan** nói phần kiểm nào đang chạy, đang tắt hay có lỗi, và nhân viên phải tự làm gì khi một phần tắt. Khối **Chất lượng kiểm** ở đó nói tỉ lệ listing ở mỗi
+mức, thời gian kiểm một listing, tỉ lệ "Báo nhầm" và nguyên nhân giữ lại nhiều listing nhất; `bash $T check` in cùng các tổng đó cho từng công ty, hơn một nửa "Cần sửa ngay" là dòng `WARN`
+([ADR-132](adr/ADR-132-the-server-shows-how-well-the-check-does.md)). Cách dùng:
 [kiểm thiết kế](design-check.md), [thiết kế đã bị gỡ](taken-down-designs.md), [thư viện logo](logo-gallery.md) (thư viện trống thì `logos on` chỉ báo và vẫn bật).
 
 **Catalog mỗi tháng.** Nhập lại tháng đang dùng không đổi gì: cùng file thì script nói "Catalog này đã có sẵn trong database", thêm `--pin` thì

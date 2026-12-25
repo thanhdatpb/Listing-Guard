@@ -51,6 +51,7 @@ const SCREENS = {
   '/projects': Settings, '/projects/members': Settings, '/projects/brands': Settings,
   '/projects/nice-classes': Settings, '/projects/sku-patterns': Settings, '/projects/rules': Settings,
   '/projects/accounts': Settings, '/projects/requirements': Settings, '/projects/audit': Settings, '/projects/watchlist': Settings, '/projects/keys': Settings, '/projects/hints': Settings,
+  '/projects/quality': Settings,
   '/admin': Settings, '/admin/people': Settings, '/admin/trademark-data': Settings,
   '/ads': Ads, '/design-check': DesignCheck,
 } as const;

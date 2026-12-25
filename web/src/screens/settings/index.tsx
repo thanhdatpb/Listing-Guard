@@ -13,7 +13,7 @@ import '../files.css';
 import '../overview/overview.css';
 import './settings.css';
 
-/** The address of the server for the page the person is on: a page of the whole company (what waits, everybody, the trademark data), the projects (or one), the people of a project, its brands, Nice classes, SKU patterns, rule profile, accounts, the requirements of a template, the background audit, the watchlist or the API keys. */
+/** The address of the server for the page the person is on: a page of the whole company (what waits, everybody, the trademark data), the projects (or one), the people of a project, its brands, Nice classes, SKU patterns, rule profile, accounts, the requirements of a template, the background audit, the watchlist, the API keys or the quality of the check. */
 function endpoint(pathname: string, params: URLSearchParams): string {
   const keep = (names: string[]) => {
     const asked = new URLSearchParams();
@@ -34,6 +34,7 @@ function endpoint(pathname: string, params: URLSearchParams): string {
   if (pathname === '/projects/hints') return '/settings/hints' + keep(['scope', 'code', 'project']);
   if (pathname === '/projects/watchlist') return '/settings/watchlist' + keep(['project', 'edit', 'q', 'class', 'status', 'page']);
   if (pathname === '/projects/requirements') return '/settings/requirements' + keep(['template', 'level', 'page', 'column']);
+  if (pathname === '/projects/quality') return '/settings/quality' + keep(['project', 'cause', 'view']);
   const id = params.get('id');
   return id ? '/settings/projects/' + encodeURIComponent(id) : '/settings/projects';
 }
@@ -137,8 +138,8 @@ export default function Settings({ t, csrf, title }: { t: Translate; csrf: strin
   // the settings of one project name it; those of the whole client do not
   const project = data.projects.find(choice => choice.value === data.project)?.label;
   const menu = data.tabs.length > 1;
-  // the pages of the whole company are tables of words, read on a phone too
-  const cards = pathname.startsWith('/admin');
+  // the pages of the whole company and the quality of the check are tables of words, read on a phone too
+  const cards = pathname.startsWith('/admin') || pathname === '/projects/quality';
 
   return <div className="files settings" aria-busy={page.isFetching || act.isPending}>
     <header className="page-head">

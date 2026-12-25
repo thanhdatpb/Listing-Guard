@@ -33,6 +33,7 @@ public class AdminMenu {
 
     private static final List<Place> PLACES = List.of(
             new Place(null, ScreenId.ADMIN_HOME, "admin.nav.home", "/app/admin"),
+            new Place(null, ScreenId.QUALITY, "admin.nav.quality", AdminQuality.PAGE),
             new Place(null, ScreenId.REPORT, "app.nav.companyreports", "/app/overview/report"),
             new Place(PEOPLE, ScreenId.PEOPLE, "admin.nav.people", "/app/admin/people"),
             new Place(PEOPLE, ScreenId.PROJECT_MEMBERS, "nav.project.members", "/app/projects/members"),

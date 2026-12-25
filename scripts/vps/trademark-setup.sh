@@ -15,7 +15,7 @@
 #   trademark-setup.sh pictures on|off           mọi phần của designs on, thêm AI sidecar đọc chữ và tìm vật thể trong ảnh (cần 12 GB RAM);
 #                                                off chỉ tắt những gì cần sidecar
 #   trademark-setup.sh logos on|off              so ảnh với thư viện logo (docs/logo-gallery.md); cần pictures on
-#   trademark-setup.sh check                     kiểm mọi phần đang bật (chỉ đọc); có lỗi thì trả mã 1
+#   trademark-setup.sh check                     kiểm mọi phần đang bật và in số liệu chất lượng kiểm (chỉ đọc); có lỗi thì trả mã 1
 #   --yes                                        không hỏi lại
 #
 # Trước khi sửa .env, script nói sẽ làm gì và hỏi. Nó chép .env vào ~/.lg-trademark, tạo lại API, chờ /health; không đạt thì đặt lại .env cũ.
@@ -160,6 +160,37 @@ run_job() {
 }
 
 words_loaded() { query "SELECT count(*) FROM common_english_words WHERE list_version = '$WORD_LIST';" || echo ''; }
+# Cùng cách tính với trang "Chất lượng kiểm" (ADR-132): mỗi khách một dòng
+# tên|Cần sửa ngay|Nên xem|Ổn|chưa kiểm đủ|ms trung vị|ms 95%|kết quả đã trả lời|trong đó Báo nhầm
+sql_quality() {
+  query "
+WITH scoped AS (
+  SELECT id, client_id, content_hash, readings_hash FROM workspace_listing WHERE deleted_at IS NULL AND discontinued_at IS NULL),
+levels AS (
+  SELECT s.client_id, CASE WHEN au.trademark_reason IS NULL OR au.trademark_reason IN ('UNAVAILABLE', 'INCOMPLETE')
+      OR au.content_hash IS DISTINCT FROM s.content_hash OR au.readings_hash IS DISTINCT FROM s.readings_hash THEN 'unchecked'
+    WHEN au.error_count > 0 THEN 'fix' WHEN au.warning_count > 0 THEN 'watch' ELSE 'ok' END AS level
+  FROM scoped s JOIN workspace_listing_audit au ON au.listing_id = s.id AND au.client_id = s.client_id),
+last_run AS (
+  SELECT DISTINCT ON (r.client_id) r.client_id, r.id FROM workspace_audit_run r WHERE r.status = 'DONE' AND r.done > 0
+    AND EXISTS (SELECT 1 FROM workspace_listing_audit t WHERE t.client_id = r.client_id AND t.run_id = r.id AND t.check_millis IS NOT NULL)
+  ORDER BY r.client_id, (r.listing_ids IS NULL) DESC, r.finished_at DESC, r.id),
+times AS (
+  SELECT au.client_id, round((percentile_cont(0.5) WITHIN GROUP (ORDER BY au.check_millis))::numeric)::bigint AS p50,
+    round((percentile_cont(0.95) WITHIN GROUP (ORDER BY au.check_millis))::numeric)::bigint AS p95
+  FROM workspace_listing_audit au JOIN last_run r ON r.client_id = au.client_id AND r.id = au.run_id
+  WHERE au.check_millis IS NOT NULL GROUP BY au.client_id),
+said AS (
+  SELECT DISTINCT ON (v.client_id, v.listing_id, v.pack_id, v.rule_id, COALESCE(v.fingerprint, v.input_hash || ':' || v.finding_position)) v.client_id, v.verdict
+  FROM workspace_finding_verdict v JOIN scoped s ON s.id = v.listing_id AND s.client_id = v.client_id
+  ORDER BY v.client_id, v.listing_id, v.pack_id, v.rule_id, COALESCE(v.fingerprint, v.input_hash || ':' || v.finding_position), v.updated_at DESC, v.id DESC)
+SELECT c.name, count(*) FILTER (WHERE level = 'fix'), count(*) FILTER (WHERE level = 'watch'), count(*) FILTER (WHERE level = 'ok'),
+  count(*) FILTER (WHERE level = 'unchecked'), t.p50, t.p95, (SELECT count(*) FROM said WHERE said.client_id = c.id),
+  (SELECT count(*) FROM said WHERE said.client_id = c.id AND verdict = 'FALSE_POSITIVE')
+FROM levels JOIN client c ON c.id = levels.client_id LEFT JOIN times t ON t.client_id = c.id
+GROUP BY c.id, c.name, t.p50, t.p95 ORDER BY c.name;"
+}
+pct() { echo $(( (200 * $1 + $2) / (2 * $2) )); }   # phần trăm, làm tròn như trang
 logos_loaded() { query "SELECT count(*) FROM logo_gallery;" || echo ''; }
 
 # ---- lệnh ----
@@ -553,6 +584,23 @@ cmd_status() {
   return 0
 }
 
+# Gọi từ cmd_check, dùng report của nó. Cảnh báo cùng mức với trang: hơn một nửa listing "Cần sửa ngay".
+check_quality() {
+  local rows name fix watch ok unchecked p50 p95 answered wrong judged line
+  if ! rows=$(sql_quality); then report WARN 'Chưa đọc được số liệu chất lượng kiểm (API chưa lên bản có nó?)'; return 0; fi
+  if [[ -z $rows ]]; then report PASS 'Chất lượng kiểm: chưa có listing nào được kiểm'; return 0; fi
+  while IFS='|' read -r name fix watch ok unchecked p50 p95 answered wrong; do
+    judged=$((fix + watch + ok))
+    if (( judged == 0 )); then report WARN "Chất lượng kiểm ($name): $unchecked listing chưa kiểm đủ, chưa có tỉ lệ"; continue; fi
+    line="Chất lượng kiểm ($name): Cần sửa ngay $(pct "$fix" "$judged")% ($fix), Nên xem $(pct "$watch" "$judged")% ($watch), Ổn $(pct "$ok" "$judged")% ($ok)"
+    (( unchecked == 0 )) || line+=", chưa kiểm đủ $unchecked"
+    [[ -z $p50 ]] || line+="; kiểm một listing: trung vị $p50 ms, 95% $p95 ms"
+    (( answered == 0 )) || line+="; Báo nhầm $wrong/$answered"
+    if (( 2 * fix > judged )); then report WARN "$line. Hơn một nửa listing đang \"Cần sửa ngay\": xem trang Chất lượng kiểm."
+    else report PASS "$line"; fi
+  done <<< "$rows"
+}
+
 cmd_check() {
   local failed=0 count pinned code key state
   report() { printf '%-5s %s\n' "$1" "$2"; [[ $1 != FAIL ]] || failed=1; }
@@ -605,6 +653,7 @@ cmd_check() {
   elif [[ -n $(preview_missing) ]]; then report FAIL "Tab \"Xem trước\" bật nhưng không hiện, .env còn thiếu: $(preview_missing)"
   elif is_on LISTING_GUARD_WORKSPACE_ASSETS_ENABLED; then report PASS 'Tab "Xem trước" bật'
   else report WARN 'Tab "Xem trước" bật nhưng kho ảnh tắt: ô ảnh để trống (trademark-setup.sh preview on)'; fi
+  if is_on LISTING_GUARD_WORKSPACE_ENABLED && is_on LISTING_GUARD_WORKSPACE_AUDIT_ENABLED; then check_quality; fi
   if (( failed )); then echo; echo 'KẾT QUẢ: có lỗi.'; return 1; fi
   echo; echo 'KẾT QUẢ: đạt.'
 }

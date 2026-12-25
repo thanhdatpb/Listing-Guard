@@ -28,6 +28,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.ResourceBundleMessageSource;
 
@@ -52,7 +53,8 @@ class AdminOverviewTest {
         source.setFallbackToSystemLocale(false);
         when(screens.open(any(), any())).thenReturn(true);
         overview = new AdminOverview(screens, new AdminMenu(screens, source), checks, projects, accounts, new ConsoleMessages(source),
-                Clock.fixed(Instant.parse("2026-12-24T10:00:00Z"), ZoneOffset.UTC));
+                // no quality of the check: the block of ADR-132 has tests of its own with a database
+                Clock.fixed(Instant.parse("2026-12-24T10:00:00Z"), ZoneOffset.UTC), mock(ObjectProvider.class));
     }
 
     @AfterEach

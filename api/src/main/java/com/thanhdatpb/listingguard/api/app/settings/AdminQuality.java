@@ -1,0 +1,342 @@
+package com.thanhdatpb.listingguard.api.app.settings;
+
+import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
+import com.thanhdatpb.listingguard.api.app.ScreenAccess;
+import com.thanhdatpb.listingguard.api.app.ScreenId;
+import com.thanhdatpb.listingguard.api.app.Viewer;
+import com.thanhdatpb.listingguard.api.app.Viewer.Membership;
+import com.thanhdatpb.listingguard.api.app.settings.SettingsViews.Block;
+import com.thanhdatpb.listingguard.api.app.settings.SettingsViews.Choice;
+import com.thanhdatpb.listingguard.api.app.settings.SettingsViews.Done;
+import com.thanhdatpb.listingguard.api.app.settings.SettingsViews.Field;
+import com.thanhdatpb.listingguard.api.app.settings.SettingsViews.Form;
+import com.thanhdatpb.listingguard.api.app.settings.SettingsViews.Item;
+import com.thanhdatpb.listingguard.api.app.settings.SettingsViews.Page;
+import com.thanhdatpb.listingguard.api.app.settings.SettingsViews.Tab;
+import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
+import com.thanhdatpb.listingguard.api.console.workspace.BoardViews.Cell;
+import com.thanhdatpb.listingguard.api.console.workspace.BoardViews.Column;
+import com.thanhdatpb.listingguard.api.console.workspace.BoardViews.Figure;
+import com.thanhdatpb.listingguard.api.console.workspace.BoardViews.Table;
+import com.thanhdatpb.listingguard.api.workspace.audit.QualityStore;
+import com.thanhdatpb.listingguard.api.workspace.profile.RuleProfileService;
+import com.thanhdatpb.listingguard.api.workspace.profile.RuleProfiles;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectException;
+import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectRole;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.stereotype.Service;
+
+/**
+ * "Chất lượng kiểm" (ADR-132): how the audited listings stand, what holds them back and what people said about it. An OWNER and an ADMIN see every project, a lead
+ * sees the projects they lead. It also gives "Quản trị · Tổng quan" its block. Nothing here changes a level: the only action adds a mark to the list of ignored
+ * marks of a project through {@link RuleProfileService}, which asks who may.
+ */
+@Service
+@AppNavEnabled
+public class AdminQuality {
+
+    static final String PAGE = "/app/projects/quality";
+    private static final int CAUSES = 10;
+    private static final int HELD = 50;
+    private static final int REASONS = 100;
+    private static final int LONGEST_KEY = 300;
+
+    private final ObjectProvider<QualityStore> stores;
+    private final ObjectProvider<RuleProfileService> profiles;
+    private final ObjectProvider<RuleProfiles> marks;
+    private final ScreenAccess screens;
+    private final ObjectProvider<SettingsScreen> settings;
+    private final ConsoleMessages messages;
+
+    AdminQuality(ObjectProvider<QualityStore> stores, ObjectProvider<RuleProfileService> profiles, ObjectProvider<RuleProfiles> marks, ScreenAccess screens,
+                 ObjectProvider<SettingsScreen> settings, ConsoleMessages messages) {
+        this.stores = stores;
+        this.profiles = profiles;
+        this.marks = marks;
+        this.screens = screens;
+        this.settings = settings;
+        this.messages = messages;
+    }
+
+    public static boolean handles(String page) {
+        return "quality".equals(page);
+    }
+
+    /** The block of "Quản trị · Tổng quan": every project of the client. Empty while the background audit is off. */
+    Optional<Block> block(Viewer viewer) {
+        QualityStore store = stores.getIfAvailable();
+        if (store == null || !screens.open(viewer, ScreenId.QUALITY)) {
+            return Optional.empty();
+        }
+        QualityStore.Scope scope = scope(viewer, mine(viewer), null);
+        return Optional.of(figures(store, scope, null).links(List.of(new Tab(messages.get("admin.quality.open"), PAGE, false),
+                new Tab(messages.get("admin.quality.reasons"), PAGE + "?view=reasons", false))));
+    }
+
+    /** Empty: this person may not open the page, or asks for a project or a cause that is not theirs. */
+    public Optional<Page> page(Viewer viewer, String project, String cause, String view) {
+        QualityStore store = stores.getIfAvailable();
+        SettingsScreen tabs = settings.getIfAvailable();
+        if (store == null || tabs == null || !screens.open(viewer, ScreenId.QUALITY)) {
+            return Optional.empty();
+        }
+        List<Membership> mine = mine(viewer);
+        Membership chosen = null;
+        if (project != null && !project.isBlank()) {
+            chosen = mine.stream().filter(one -> one.id().toString().equals(project)).findFirst().orElse(null);
+            if (chosen == null) {
+                return Optional.empty();
+            }
+        }
+        QualityStore.Scope scope = scope(viewer, mine, chosen);
+        List<Block> blocks;
+        List<Tab> links = new ArrayList<>();
+        if (cause != null && !cause.isBlank()) {
+            Optional<Key> key = Key.of(cause);
+            if (key.isEmpty()) {
+                return Optional.empty();
+            }
+            blocks = cause(store, viewer, mine, scope, key.get());
+            links.add(new Tab(messages.get("admin.quality.back"), address(chosen, null), false));
+        } else if ("reasons".equals(view)) {
+            blocks = List.of(reasons(store, scope));
+            links.add(new Tab(messages.get("admin.quality.back"), address(chosen, null), false));
+        } else {
+            blocks = List.of(figures(store, scope, chosen));
+            links.add(new Tab(messages.get("admin.quality.reasons"), address(chosen, "view=reasons"), false));
+        }
+        List<Choice> choices = new ArrayList<>();
+        if (mine.size() > 1) {
+            choices.add(new Choice("", messages.get("admin.quality.all")));
+            mine.forEach(one -> choices.add(new Choice(one.id().toString(), name(one))));
+        }
+        return Optional.of(new Page(messages.get("admin.nav.quality"), messages.get("admin.quality.intro"), tabs.tabs(viewer, ScreenId.QUALITY),
+                chosen == null ? null : chosen.id().toString(), choices, links, blocks));
+    }
+
+    /** "Cho phép trong dự án": the mark joins the list of ignored marks of the project, with why, as the page of the rules does it. */
+    public Done act(Viewer viewer, String action, Map<String, String> values) {
+        RuleProfileService service = profiles.getIfAvailable();
+        UUID project = uuid(values.get("project"));
+        if (!"allow".equals(action) || service == null || project == null || !screens.open(viewer, ScreenId.QUALITY)) {
+            return new Done("missing", null, null, null);
+        }
+        try {
+            service.addAllowed(viewer.actor(), project, values.get("mark"), values.get("reason"));
+            return Done.ok(messages.get("rules.allow.added"), null);
+        } catch (ProjectException e) {
+            return switch (e.code()) {
+                case "not-found" -> new Done("missing", null, null, null);
+                case "forbidden" -> new Done("forbidden", null, null, null);
+                default -> Done.refused(messages.get("project.error." + e.code()));
+            };
+        }
+    }
+
+    // ------------------------------------------------------------------ whose listings
+
+    /** The projects the viewer sees here: every one for an OWNER and an ADMIN, the ones they lead for a lead. */
+    private static List<Membership> mine(Viewer viewer) {
+        return ScreenAccess.administers(viewer) ? viewer.projects() : viewer.projects().stream().filter(one -> one.role() == ProjectRole.LEAD).toList();
+    }
+
+    private static QualityStore.Scope scope(Viewer viewer, List<Membership> mine, Membership chosen) {
+        if (chosen != null) {
+            return new QualityStore.Scope(viewer.clientId(), false, java.util.Set.of(chosen.id()));
+        }
+        return new QualityStore.Scope(viewer.clientId(), ScreenAccess.administers(viewer), mine.stream().map(Membership::id).collect(Collectors.toSet()));
+    }
+
+    private String name(Membership project) {
+        return project.enabled() ? project.name() : project.name() + " (" + messages.get("project.off") + ")";
+    }
+
+    private static String address(Membership project, String query) {
+        List<String> asked = new ArrayList<>();
+        if (project != null) {
+            asked.add("project=" + project.id());
+        }
+        if (query != null) {
+            asked.add(query);
+        }
+        return asked.isEmpty() ? PAGE : PAGE + "?" + String.join("&", asked);
+    }
+
+    // ------------------------------------------------------------------ the figures and the causes
+
+    private Block figures(QualityStore store, QualityStore.Scope scope, Membership chosen) {
+        QualityStore.Totals totals = store.totals(scope);
+        long judged = totals.judged();
+        boolean overHalf = totals.fix() * 2 > judged;
+        List<String> notes = new ArrayList<>();
+        if (judged == 0) {
+            notes.add(messages.get("admin.quality.empty"));
+        }
+        if (overHalf) {
+            notes.add(messages.get("admin.quality.warning"));
+        }
+        if (totals.unchecked() > 0) {
+            notes.add(messages.get("admin.quality.unchecked", totals.unchecked()));
+        }
+        Block block = Block.of("quality", messages.get("admin.quality.title"), notes.isEmpty() ? null : String.join(" ", notes));
+        if (judged == 0) {
+            return block;
+        }
+        List<Figure> figures = new ArrayList<>();
+        figures.add(share("fix", "workspace.audit.state.error", totals.fix(), judged, overHalf ? "severe" : null));
+        figures.add(share("watch", "workspace.audit.state.warning", totals.watch(), judged, null));
+        figures.add(share("ok", "workspace.audit.state.clean", totals.ok(), judged, null));
+        figures.add(time("p50", messages.get("admin.quality.p50"), totals.p50()));
+        figures.add(time("p95", messages.get("admin.quality.p95"), totals.p95()));
+        figures.add(new Figure("wrong", messages.get("admin.quality.wrong"), totals.answered() == 0 ? "—" : percent(totals.wrong(), totals.answered()), null, null,
+                messages.get("admin.quality.wrong.note", totals.wrong(), totals.answered())));
+        return block.figures(figures).tables(List.of(causes(store.causes(scope, CAUSES), chosen)));
+    }
+
+    private Figure share(String code, String label, long part, long whole, String severity) {
+        return new Figure(code, messages.get(label), percent(part, whole), null, severity, messages.get("admin.quality.listings", part));
+    }
+
+    private static String percent(long part, long whole) {
+        return Math.round(100.0 * part / whole) + "%";
+    }
+
+    private Figure time(String code, String label, Long millis) {
+        String value = millis == null ? "—"
+                : messages.get("admin.quality.seconds", String.format(LocaleContextHolder.getLocale(), millis < 1000 ? "%.2f" : "%.1f", millis / 1000.0));
+        return new Figure(code, label, value, null, null, messages.get(millis == null ? "admin.quality.time.none" : "admin.quality.time.note"));
+    }
+
+    private Table causes(List<QualityStore.Cause> causes, Membership chosen) {
+        List<List<Cell>> rows = causes.stream().map(cause -> List.of(
+                Cell.link(label(cause.mark(), cause.ruleId(), cause.watched()), address(chosen, "cause=" + URLEncoder.encode(cause.key(), StandardCharsets.UTF_8))),
+                Cell.number(String.valueOf(cause.listings())))).toList();
+        return new Table("quality-causes", messages.get("admin.quality.causes"),
+                List.of(new Column(messages.get("admin.quality.causes.cause"), false), new Column(messages.get("admin.quality.causes.listings"), true)), rows,
+                messages.get("admin.quality.causes.none"));
+    }
+
+    private String label(String mark, String ruleId, boolean watched) {
+        if (mark == null || mark.isBlank()) {
+            return messages.getOrDefault("rules.name." + ruleId, ruleId);
+        }
+        return messages.get(watched ? "admin.quality.cause.watched" : "admin.quality.cause.mark", mark);
+    }
+
+    // ------------------------------------------------------------------ one cause
+
+    /** What a cause is: a mark in lower case, or the pack and rule of a finding without one. */
+    private record Key(String mark, String pack, String rule) {
+
+        static Optional<Key> of(String text) {
+            if (text.length() > LONGEST_KEY || text.length() < 3) {
+                return Optional.empty();
+            }
+            if (text.startsWith("m:")) {
+                return Optional.of(new Key(text.substring(2), null, null));
+            }
+            int at = text.indexOf(':', 2);
+            return text.startsWith("r:") && at > 2 && at < text.length() - 1 ? Optional.of(new Key(null, text.substring(2, at), text.substring(at + 1)))
+                    : Optional.empty();
+        }
+    }
+
+    private List<Block> cause(QualityStore store, Viewer viewer, List<Membership> mine, QualityStore.Scope scope, Key key) {
+        List<QualityStore.InProject> standing = store.byProject(scope, key.mark(), key.pack(), key.rule());
+        List<QualityStore.Held> held = standing.isEmpty() ? List.of() : store.held(scope, key.mark(), key.pack(), key.rule(), HELD);
+        String mark = standing.stream().map(QualityStore.InProject::mark).filter(one -> one != null && !one.isBlank()).findFirst().orElse(key.mark());
+        boolean watched = !standing.isEmpty() && standing.stream().allMatch(QualityStore.InProject::watched);
+        boolean allowable = standing.stream().anyMatch(QualityStore.InProject::allowable);
+        String title = label(mark, key.rule(), watched);
+        if (held.isEmpty()) {
+            return List.of(Block.of("cause", title, messages.get("admin.quality.cause.gone")));
+        }
+        long total = held.get(0).total();
+        String note = messages.get("admin.quality.cause.holds", total) + (total > held.size() ? " " + messages.get("admin.quality.cause.more", total - held.size()) : "");
+        List<List<Cell>> rows = held.stream().map(listing -> List.of(Cell.link(listing.sku(), "/app/listings/" + listing.listingId()),
+                Cell.text(listing.title() == null ? "" : listing.title()), Cell.text(listing.account()))).toList();
+        Block listings = Block.of("cause", title, note).tables(List.of(new Table("quality-held", title,
+                List.of(new Column(messages.get("admin.quality.held.sku"), false), new Column(messages.get("admin.quality.held.title"), false),
+                        new Column(messages.get("admin.quality.held.account"), false)), rows, messages.get("admin.quality.cause.gone"))));
+        return List.of(listings, ignoring(store, viewer, mine, standing, mark, watched, allowable));
+    }
+
+    /** Per project: who ignores the mark already and why, or the form to ignore it, or why there is none. */
+    private Block ignoring(QualityStore store, Viewer viewer, List<Membership> mine, List<QualityStore.InProject> standing, String mark, boolean watched,
+                           boolean allowable) {
+        String title = messages.get("admin.quality.allow");
+        RuleProfileService service = profiles.getIfAvailable();
+        RuleProfiles profile = marks.getIfAvailable();
+        if (watched) {
+            return Block.of("allow", title, messages.get("admin.quality.allow.watched"))
+                    .links(List.of(new Tab(messages.get("nav.watchlist"), "/app/projects/watchlist", false)));
+        }
+        if (mark == null || !allowable) {
+            return Block.of("allow", title, messages.get("admin.quality.allow.rule")).links(List.of(new Tab(messages.get("admin.nav.rules"), "/app/projects/rules", false)));
+        }
+        if (service == null || profile == null) {
+            return Block.of("allow", title, messages.get("admin.quality.allow.off"));
+        }
+        Map<UUID, QualityStore.Allowed> allowed = store.allowed(viewer.clientId(), standing.stream().map(QualityStore.InProject::projectId).collect(Collectors.toSet()),
+                profile.normalizeMark(mark)).stream().collect(Collectors.toMap(QualityStore.Allowed::projectId, one -> one, (one, other) -> one));
+        List<Item> items = new ArrayList<>();
+        for (QualityStore.InProject in : standing) {
+            Membership project = mine.stream().filter(one -> one.id().equals(in.projectId())).findFirst().orElse(null);
+            if (project == null) {
+                continue;
+            }
+            String id = project.id().toString();
+            String heading = messages.get("admin.quality.allow.project", name(project), in.listings());
+            QualityStore.Allowed row = allowed.get(project.id());
+            if (row != null) {
+                items.add(new Item("allow-" + id, heading, messages.get("admin.quality.allow.since", row.person() == null ? "—" : row.person(),
+                        messages.dateTime(row.at()), row.reason()), List.of()));
+            } else if (!in.allowable()) {
+                items.add(new Item("allow-" + id, heading, messages.get(in.watched() ? "admin.quality.allow.watched" : "admin.quality.allow.rule"), List.of()));
+            } else if (service.mayManage(viewer.actor(), project.id())) {
+                items.add(new Item("allow-" + id, heading, null, List.of(new Form("quality-allow-" + id, "quality/allow", null, title, null,
+                        List.of(Field.hidden("project", id), Field.hidden("mark", mark),
+                                Field.text("reason", messages.get("rules.reason"), "", messages.get("rules.reason.hint"), RuleProfileService.REASON_MAX, true))))));
+            } else {
+                items.add(new Item("allow-" + id, heading, messages.get("admin.quality.allow.lead"), List.of()));
+            }
+        }
+        return Block.of("allow", title, messages.get("admin.quality.allow.intro")).items(items);
+    }
+
+    // ------------------------------------------------------------------ the reasons
+
+    private Block reasons(QualityStore store, QualityStore.Scope scope) {
+        List<QualityStore.Reason> reasons = store.reasons(scope, REASONS + 1);
+        boolean more = reasons.size() > REASONS;
+        List<List<Cell>> rows = reasons.stream().limit(REASONS).map(reason -> List.of(Cell.text(messages.dateTime(reason.at())), Cell.text(reason.person()),
+                Cell.link(reason.sku(), "/app/listings/" + reason.listingId()),
+                Cell.text(reason.mark() == null || reason.mark().isBlank() ? messages.getOrDefault("rules.name." + reason.ruleId(), reason.ruleId()) : reason.mark()),
+                Cell.text(messages.get("feedback.verdict." + reason.verdict().toLowerCase(Locale.ROOT).replace('_', '-'))), Cell.text(reason.note()))).toList();
+        String title = messages.get("admin.quality.reasons");
+        String note = messages.get("admin.quality.reasons.intro") + (more ? " " + messages.get("admin.quality.reasons.limit", REASONS) : "");
+        return Block.of("reasons", title, note).tables(List.of(new Table("quality-reasons", title, List.of(
+                new Column(messages.get("admin.quality.reasons.time"), false), new Column(messages.get("admin.quality.reasons.who"), false),
+                new Column(messages.get("admin.quality.held.sku"), false), new Column(messages.get("admin.quality.causes.cause"), false),
+                new Column(messages.get("admin.quality.reasons.answer"), false), new Column(messages.get("rules.reason"), false)), rows,
+                messages.get("admin.quality.reasons.none"))));
+    }
+
+    private static UUID uuid(String text) {
+        try {
+            return text == null ? null : UUID.fromString(text.strip());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+}

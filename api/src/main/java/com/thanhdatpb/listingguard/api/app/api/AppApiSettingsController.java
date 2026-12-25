@@ -4,6 +4,7 @@ import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
 import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.settings.AdminOverview;
 import com.thanhdatpb.listingguard.api.app.settings.AdminPeople;
+import com.thanhdatpb.listingguard.api.app.settings.AdminQuality;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsAccounts;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsAudit;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsCatalogOperations;
@@ -62,12 +63,14 @@ class AppApiSettingsController {
     private final ObjectProvider<AdminOverview> overviewScreens;
     private final ObjectProvider<AdminPeople> peopleScreens;
     private final ObjectProvider<SettingsCatalogOperations> catalogScreens;
+    private final ObjectProvider<AdminQuality> qualityScreens;
 
     AppApiSettingsController(AppApiSupport support, ObjectProvider<SettingsScreen> screens, ObjectProvider<SettingsRules> ruleScreens,
                              ObjectProvider<SettingsAccounts> accountScreens, ObjectProvider<SettingsAudit> auditScreens,
                              ObjectProvider<SettingsWatchlist> watchlistScreens, ObjectProvider<SettingsKeys> keyScreens,
                              ObjectProvider<SettingsHints> hintScreens, ObjectProvider<AdminOverview> overviewScreens, ObjectProvider<AdminPeople> peopleScreens,
-                             ObjectProvider<SettingsCatalogOperations> catalogScreens) {
+                             ObjectProvider<SettingsCatalogOperations> catalogScreens, ObjectProvider<AdminQuality> qualityScreens) {
+        this.qualityScreens = qualityScreens;
         this.overviewScreens = overviewScreens;
         this.peopleScreens = peopleScreens;
         this.catalogScreens = catalogScreens;
@@ -154,6 +157,24 @@ class AppApiSettingsController {
         }
         Viewer viewer = support.viewer(user, request);
         return support.ok(overview.page(viewer).orElseThrow(support::missing), request);
+    }
+
+    private AdminQuality quality() {
+        AdminQuality quality = qualityScreens.getIfAvailable();
+        if (quality == null) {
+            throw support.missing();
+        }
+        return quality;
+    }
+
+    /** "Chất lượng kiểm" (ADR-132): the levels of the audited listings, the causes that hold them back, one cause, or the reasons people wrote. */
+    @GetMapping(path = "/quality", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<SettingsViews.Page>> settingsQuality(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                    @RequestParam(required = false) String project, @RequestParam(required = false) String cause,
+                                                                    @RequestParam(required = false) String view) {
+        AdminQuality quality = quality();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(quality.page(viewer, project, cause, view).orElseThrow(support::missing), request);
     }
 
     /** Everybody of the client with their projects (ADR-126). */
@@ -341,6 +362,7 @@ class AppApiSettingsController {
                 : SettingsWatchlist.handles(page) ? watchlist().act(viewer, action, values)
                 : SettingsHints.handles(page) ? hints().act(viewer, action, values)
                 : AdminPeople.handles(page) ? people().act(viewer, action, values)
+                : AdminQuality.handles(page) ? quality().act(viewer, action, values)
                 : SettingsKeys.handles(page) ? keys().act(viewer, action, values) : screen.act(viewer, page, action, values);
         if ("missing".equals(done.status())) {
             throw support.missing();
