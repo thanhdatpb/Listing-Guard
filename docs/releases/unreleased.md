@@ -33,6 +33,12 @@ For each API change, run `./mvnw -B -pl contract-tools verify` and record additi
 - Migration V118: the words of each catalog version are counted at its import and activation (`admin catalog word-counts` for older ones; `trademark-setup.sh words` and `noise on` run it and restart the API), and `workspace_design_check.products`. The read-only role of `measure-trademark.sh` on a server needs `SELECT` on `trademark_catalog_word_count` and `trademark_catalog_word`.
 - No change to `/api/v1`. [ADR-134](../adr/ADR-134-the-classes-of-a-product-and-words-the-catalog-shows.md)
 
+## Names of colleges, services, organisations and people (ADR-135)
+
+- Part of ruleset `trademark-risk-2026-12j` (not served): NCAA Division I teams, schools and nicknames; US forces and family phrases ("Nên xem", licensed by the services); Scouts, the Red Cross and Greek letter societies; the full name of a well-known person in the title, tags or printed text; a single name beside a word of their work; "Let It Go" beside a word of its film. Lists from Wikidata (CC0) and by hand (`scripts/build-us-names.py`), every entry "unverified".
+- "Chất lượng kiểm" lists causes of the brand field first and says that a shop's own brand can be allowed for the project.
+- No migration, no change to `/api/v1`. [ADR-135](../adr/ADR-135-names-of-colleges-services-organisations-and-people.md)
+
 ## Reading the text of designs on an 8 GB server (ADR-133)
 
 - `scripts/vps/trademark-setup.sh pictures text` runs the AI sidecar for reading text only, from 8 GB of RAM; `pictures on` still needs 12 GB. New setting of the sidecar: `AI_SIDECAR_ENGINES` (default all).

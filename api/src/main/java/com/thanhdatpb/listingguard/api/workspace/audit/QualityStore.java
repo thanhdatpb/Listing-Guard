@@ -43,8 +43,9 @@ public class QualityStore {
      * One cause that holds listings back: a mark, or a rule when the finding names none. {@code key} is {@code m:<mark>} or {@code r:<pack>:<rule>}.
      *
      * @param watched every finding of it comes from the watchlist
+     * @param brandName one of them is a mark in the brand field that a project may allow: often the shop's own brand (ADR-131), so it is listed first
      */
-    public record Cause(String key, String mark, String pack, String ruleId, boolean watched, long listings) {
+    public record Cause(String key, String mark, String pack, String ruleId, boolean watched, boolean brandName, long listings) {
     }
 
     /** A listing held back by one cause. */
@@ -56,8 +57,9 @@ public class QualityStore {
      *
      * @param watched every finding of it comes from the watchlist
      * @param allowable one of them is of the catalog or of the lists of well-known names, which the list of ignored marks of a project silences (ADR-067)
+     * @param brandName one of those stands in the brand field
      */
-    public record InProject(UUID projectId, long listings, String mark, boolean watched, boolean allowable) {
+    public record InProject(UUID projectId, long listings, String mark, boolean watched, boolean allowable, boolean brandName) {
     }
 
     /** A mark that a project keeps in its list of ignored marks (ADR-067). */
@@ -114,20 +116,24 @@ public class QualityStore {
                 client, scope.everything(), scope.ids(), client, client, scope.everything(), scope.ids(), client, client);
     }
 
+    /** A finding of the brand field that the list of ignored marks of a project silences. */
+    private static final String BRAND_NAME = "bool_or(field = 'brand' AND (source = 'CATALOG' OR rule_id = 'famous_name'))";
+
     private static final String CAUSES = """
             SELECT cause, min(mark) AS mark, min(pack) AS pack, min(rule_id) AS rule_id, bool_and(source = 'WATCHLIST') AS watched,
-                count(DISTINCT listing_id) AS listings
-            FROM (SELECT f.listing_id, f.mark, f.pack, f.rule_id, f.source,
+                """ + BRAND_NAME + """
+             AS brand_name, count(DISTINCT listing_id) AS listings
+            FROM (SELECT f.listing_id, f.mark, f.pack, f.rule_id, f.source, f.field,
                     CASE WHEN btrim(coalesce(f.mark, '')) <> '' THEN 'm:' || lower(btrim(f.mark)) ELSE 'r:' || f.pack || ':' || f.rule_id END AS cause
                 FROM workspace_listing_finding f
             """ + LISTINGS + """
             ) held
-            GROUP BY cause ORDER BY listings DESC, cause LIMIT ?""";
+            GROUP BY cause ORDER BY brand_name DESC, listings DESC, cause LIMIT ?""";
 
-    /** The causes that hold back the most listings, the most first. */
+    /** The causes that hold back the most listings: a shop's own brand may be among them, so those of the brand field first. */
     public List<Cause> causes(Scope scope, int limit) {
         return jdbc.query(CAUSES, (rs, n) -> new Cause(rs.getString("cause"), rs.getString("mark"), rs.getString("pack"), rs.getString("rule_id"),
-                rs.getBoolean("watched"), rs.getLong("listings")), scope.clientId(), scope.everything(), scope.ids(), limit);
+                rs.getBoolean("watched"), rs.getBoolean("brand_name"), rs.getLong("listings")), scope.clientId(), scope.everything(), scope.ids(), limit);
     }
 
     /** The findings of one cause: a mark, or the pack and the rule of one without a mark. */
@@ -159,10 +165,11 @@ public class QualityStore {
     /** The projects a cause stands in, the one with the most listings first. */
     public List<InProject> byProject(Scope scope, String mark, String pack, String rule) {
         String sql = "SELECT a.project_id, count(DISTINCT f.listing_id) AS listings, min(f.mark) AS mark, bool_and(f.source = 'WATCHLIST') AS watched, "
-                + "bool_or(f.source = 'CATALOG' OR f.rule_id = 'famous_name') AS allowable "
+                + "bool_or(f.source = 'CATALOG' OR f.rule_id = 'famous_name') AS allowable, "
+                + "bool_or(f.field = 'brand' AND (f.source = 'CATALOG' OR f.rule_id = 'famous_name')) AS brand_name "
                 + "FROM workspace_listing_finding f " + LISTINGS + of(mark) + " GROUP BY a.project_id ORDER BY listings DESC, a.project_id";
         return jdbc.query(sql, (rs, n) -> new InProject(rs.getObject("project_id", UUID.class), rs.getLong("listings"), rs.getString("mark"),
-                rs.getBoolean("watched"), rs.getBoolean("allowable")), arguments(scope, mark, pack, rule).toArray());
+                rs.getBoolean("watched"), rs.getBoolean("allowable"), rs.getBoolean("brand_name")), arguments(scope, mark, pack, rule).toArray());
     }
 
     /** The projects of these that keep the mark in their list of ignored marks, by its normalized form. */

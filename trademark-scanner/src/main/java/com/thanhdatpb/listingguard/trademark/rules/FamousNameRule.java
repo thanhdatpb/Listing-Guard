@@ -70,11 +70,14 @@ final class FamousNameRule implements TrademarkRule {
             if (match.group() == FamousNames.Group.CHARACTER_ORDINARY_SENSE && !writtenAsName(context, settings, match)) {
                 continue;
             }
-            RiskLevel risk = settings.of(match.group()).risk();
+            // a full name is FULL_NAME in the fields the ruleset names and in printed text; elsewhere it is a person's name as of the Wikidata snapshot
+            FamousNames.Group group = match.group() == FamousNames.Group.FULL_NAME && !context.printed() && !fullNameField(settings, fields.get(match.text()))
+                    ? FamousNames.Group.PERSON : match.group();
+            RiskLevel risk = settings.of(group).risk();
             if (match.review() && risk == RiskLevel.HIGH) {
                 risk = RiskLevel.MEDIUM;
             }
-            result.add(candidate(context, match.group(), risk, match.text(), match.start(), match.endExclusive(), match.name(), match.detail(), match.instead()));
+            result.add(candidate(context, group, risk, match.text(), match.start(), match.endExclusive(), match.name(), match.detail(), match.instead()));
         }
         if (misspellings != null) {
             RiskLevel risk = settings.of(FamousNames.Group.BRAND_MISSPELLED).risk();
@@ -83,6 +86,11 @@ final class FamousNameRule implements TrademarkRule {
             }
         }
         return result;
+    }
+
+    private static boolean fullNameField(FamousNameSettings settings, NormalizedField field) {
+        int bracket = field.name().indexOf('[');
+        return settings.fullNameFields().contains(bracket < 0 ? field.name() : field.name().substring(0, bracket));
     }
 
     /** A name that is mostly ordinary English (ADR-134) counts without a cue only where it is written as a name; every other name as before. */
