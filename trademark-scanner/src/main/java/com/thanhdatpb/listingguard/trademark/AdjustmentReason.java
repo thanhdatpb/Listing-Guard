@@ -29,8 +29,14 @@ public enum AdjustmentReason {
     /** The mark is a phrase of ordinary words (ADR-130): its level depends on where it stands and how many words say something. */
     ORDINARY_PHRASE("ordinary_phrase"),
 
-    /** The name stands beside a word of another sense of it (ADR-138), such as an animal or a train: it says what the text is about, not the name. */
+    /**
+     * The name stands beside a word of another sense of it (ADR-138), such as an animal or a train, or the words stand beside a word of goods or of their plain
+     * sense (ADR-139): it says what the text is about, not the name.
+     */
     OTHER_SENSE("other_sense"),
+
+    /** The words are part of the full name of a person who died before 1930, of a place, or of a person whose estate still enforces the name (ADR-139). */
+    HISTORIC_NAME("historic_name"),
 
     CATALOG_WEAK_EXACT("catalog_weak_exact"),
     CATALOG_ORDINARY_EXACT("catalog_ordinary_exact"),

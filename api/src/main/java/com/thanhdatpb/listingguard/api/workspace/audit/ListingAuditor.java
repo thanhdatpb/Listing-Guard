@@ -990,11 +990,11 @@ public class ListingAuditor {
         }
     }
 
-    /** The reasons that make a LOW finding information rather than nothing: what the listing is (ADR-082) or what the words are (ADR-130, ADR-138). */
+    /** The reasons that make a LOW finding information rather than nothing: what the listing is (ADR-082) or what the words are (ADR-130, ADR-138, ADR-139). */
     public static boolean loweredToInformation(String reason) {
         return AdjustmentReason.COMMON_WORD.code().equals(reason) || AdjustmentReason.OUTSIDE_PRODUCT_CLASSES.code().equals(reason)
                 || AdjustmentReason.ORDINARY_WORD.code().equals(reason) || AdjustmentReason.ORDINARY_PHRASE.code().equals(reason)
-                || AdjustmentReason.OTHER_SENSE.code().equals(reason);
+                || AdjustmentReason.OTHER_SENSE.code().equals(reason) || AdjustmentReason.HISTORIC_NAME.code().equals(reason);
     }
 
     /** What an audit keeps of what it found: the information findings capped (ADR-130), then the worst first and at most {@code max-findings}. */

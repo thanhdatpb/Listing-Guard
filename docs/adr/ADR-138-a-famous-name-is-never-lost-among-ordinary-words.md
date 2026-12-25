@@ -84,7 +84,7 @@ On 2026-12-25 with the October 2026 catalog and `scripts/measure-trademark.sh`. 
 
 With nothing cached, 100 listings take 79 ms at the median and 397 ms at the 95th percentile. Four of the eight own clean listings at "Cần sửa ngay" are there only for a brand field that is a live mark.
 
-The gate of parts 1 and 2 together is checked with part 2, in the next ADR.
+The gate of parts 1 and 2 together is checked with part 2, in [ADR-139](ADR-139-fewer-findings-from-goods-words-plain-senses-and-historic-names.md).
 
 ## Consequences
 

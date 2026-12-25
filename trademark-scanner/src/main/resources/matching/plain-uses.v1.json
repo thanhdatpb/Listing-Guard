@@ -1,0 +1,24 @@
+{
+  "version": "plain-uses.v1",
+  "date": "2026-12-25",
+  "note": "ADR-139. Written by hand, unverified: it says that words are read here as goods or in their plain sense, never that a mark is free. A published list is never edited: a change is a new version.",
+  "near_words": 3,
+  "goods": [
+    {"words": "shell", "near": ["case", "cover", "protective", "jacket", "tpu", "polycarbonate", "silicone", "plastic", "slim", "absorbing", "protection"], "goods": "phone cases and jackets"},
+    {"words": "hard shell", "near": ["case", "cover", "protective", "jacket", "tpu", "polycarbonate", "silicone", "plastic", "slim", "absorbing", "protection"], "goods": "phone cases and jackets"},
+    {"words": "soft shell", "near": ["case", "cover", "protective", "jacket", "tpu", "polycarbonate", "silicone", "plastic", "slim", "absorbing", "protection"], "goods": "phone cases and jackets"},
+    {"words": "snap", "near": ["case", "button", "buttons", "closure", "fastener", "fasteners"], "goods": "cases and clothing with snap fasteners"},
+    {"words": "bumper", "near": ["case", "cover", "sticker"], "goods": "phone cases and bumper stickers"},
+    {"words": "sherpa", "near": ["blanket", "throw", "jacket", "hoodie", "lined", "lining", "fleece", "pullover", "sweatshirt", "vest"], "goods": "fleece blankets and clothing"},
+    {"words": "canvas", "near": ["print", "wall", "art", "tote", "bag", "painting", "poster", "frame", "framed", "shoes", "sneakers"], "goods": "wall art, bags and shoes"}
+  ],
+  "plain": [
+    {"words": "apple", "after": ["picking", "pie", "orchard", "cider", "tree", "blossom", "season", "harvest", "crisp"]},
+    {"words": "target", "after": ["practice", "shooting"], "before": ["archery", "shooting"]},
+    {"words": "shell", "before": ["sea", "conch", "cowrie", "egg", "turtle", "nut"]},
+    {"words": "coach", "before": ["soccer", "football", "basketball", "baseball", "softball", "volleyball", "hockey", "swim", "swimming", "cheer", "dance", "tennis", "track", "wrestling", "gymnastics", "golf", "lacrosse"]},
+    {"words": "boss", "after": ["lady", "babe", "mom", "girl"], "before": ["girl", "lady"]},
+    {"words": "delta", "before": ["river", "mississippi", "nile"]},
+    {"words": "polo", "after": ["shirt", "collar"]}
+  ]
+}

@@ -45,10 +45,14 @@ public class TrademarkSentences {
         }
         FamousNameSettings names = rulesets.ruleset().famousName();
         if (names != null && names.fame() != null) {
-            // ADR-138: the note of a name beside a word of another sense, up to that word
-            String sense = names.fame().senseNote();
-            if (message.contains(Templates.fill(sense.substring(0, sense.indexOf("{word}")), Map.of("mark", mark)))) {
-                return Optional.of(why("other_sense", mark));
+            // ADR-138, ADR-139: the notes that come with the list of famous names, each up to the other words it names; the ones that say "information" first
+            FamousNameSettings.Fame fame = names.fame();
+            for (Note note : List.of(new Note("other_sense_info", fame.plainNote()), new Note("historic_name_info", fame.historicNote()),
+                    new Note("historic_name", fame.estateNote()), new Note("other_sense", fame.senseNote()))) {
+                int other = note.text().contains("{word}") ? note.text().indexOf("{word}") : note.text().indexOf("{name}");
+                if (message.contains(Templates.fill(note.text().substring(0, other), Map.of("mark", mark)))) {
+                    return Optional.of(why(note.key(), mark));
+                }
             }
         }
         if (!words.declared()) {
@@ -77,7 +81,8 @@ public class TrademarkSentences {
     /** {@link #fresh(String, List, RiskLevel)} in the language a screen was asked in. */
     public Optional<String> fresh(Locale locale, String mark, List<String> reasons, RiskLevel level) {
         boolean information = level == RiskLevel.LOW;
-        String key = reasons.contains(AdjustmentReason.OTHER_SENSE.code()) ? "other_sense"
+        String key = reasons.contains(AdjustmentReason.HISTORIC_NAME.code()) ? information ? "historic_name_info" : "historic_name"
+                : reasons.contains(AdjustmentReason.OTHER_SENSE.code()) ? information ? "other_sense_info" : "other_sense"
                 : reasons.contains(AdjustmentReason.BRAND_WORD.code()) ? "brand_word"
                 : reasons.contains(AdjustmentReason.ORDINARY_WORD.code()) ? information ? "ordinary_word" : "ordinary_word_alone"
                 : reasons.contains(AdjustmentReason.ORDINARY_PHRASE.code()) ? information ? "ordinary_phrase_info" : "ordinary_phrase" : null;

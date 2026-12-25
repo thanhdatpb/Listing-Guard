@@ -381,10 +381,12 @@ listing-guard:
       # adds the rule famous_name, names of the scanner's own lists, which needs no catalog (ADR-115); 2026-12g adds slogans, product names, fan names
       # and catchphrases to it (ADR-122); 2026-12h lets the words that say whose name a character's or a team's is stand anywhere in the listing or
       # design (ADR-129); 2026-12i gives a catalog hit its level by the words of the mark: one ordinary word is information, a phrase of ordinary words
-      # is "Nên xem" or "Cần sửa ngay" only where it reads as a brand (ADR-130). classpath:rulesets/trademark-risk-2026-12h.yaml goes back to the version
-      # before that, ...-12g.yaml to the one before ADR-129, ...-12f.yaml to the one without slogans, ...-12e.yaml to the one without any name,
-      # ...-12c.yaml to the one before ADR-114; all name the same word list.
-      ruleset: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET:classpath:rulesets/trademark-risk-2026-12i.yaml}
+      # is "Nên xem" or "Cần sửa ngay" only where it reads as a brand (ADR-130); 2026-12j takes the classes of an Etsy listing from its category
+      # (ADR-134); 2026-12k makes a famous name "Cần sửa ngay" whatever its words and class (ADR-138) and words of goods, plain senses and historic
+      # names information (ADR-139). classpath:rulesets/trademark-risk-2026-12j.yaml goes back to the version before those two, ...-12i.yaml to the one
+      # before ADR-134, ...-12h.yaml before ADR-130, ...-12g.yaml before ADR-129, ...-12f.yaml without slogans, ...-12e.yaml without any name,
+      # ...-12c.yaml before ADR-114; all name the same word list.
+      ruleset: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET:classpath:rulesets/trademark-risk-2026-12k.yaml}
     watchlist:
       # Each client's own list of marks (ADR-031), scanned by every trademark check next to the catalog. The settings file holds
       # the minimum level of a watchlist finding (HIGH) and its messages; it is versioned and immutable like a ruleset. Point this

@@ -257,10 +257,15 @@ public final class TrademarkRulesetLoader {
         String entities = versionOf(FamousNameSettings.ENTITIES, named);
         // ADR-138: optional, named with its keys and its group
         String fameList = versionOf(FamousNameSettings.FAME, named);
-        if (characters == null || entities == null || !named.equals(Set.copyOf(FamousNameSettings.LISTS))) {
+        // ADR-139: named with that list, with the keys of its notes
+        String historicList = versionOf(FamousNameSettings.HISTORIC, named);
+        String plainList = versionOf(FamousNameSettings.PLAIN, named);
+        if (characters == null || entities == null || !named.equals(Set.copyOf(FamousNameSettings.LISTS))
+                || (fameList == null) != (historicList == null) || (fameList == null) != (plainList == null)) {
             throw new TrademarkRulesetException(section.path() + ".lists must name " + FamousNameSettings.LISTS + " and one list " + FamousNameSettings.CHARACTERS
                     + " and " + FamousNameSettings.ENTITIES + ", and may name one list each of " + FamousNameSettings.PHRASES + ", " + FamousNameSettings.COLLEGES + ", "
-                    + FamousNameSettings.ORGANISATIONS + ", " + FamousNameSettings.PEOPLE + " and " + FamousNameSettings.FAME);
+                    + FamousNameSettings.ORGANISATIONS + " and " + FamousNameSettings.PEOPLE + ", and " + FamousNameSettings.FAME + " only with "
+                    + FamousNameSettings.HISTORIC + " and " + FamousNameSettings.PLAIN);
         }
         lists.forEach((list, sha) -> {
             String held = FamousNames.sha256(list);
@@ -307,7 +312,7 @@ public final class TrademarkRulesetLoader {
                 }
             }
         }
-        FamousNameSettings.Fame fame = fameList == null ? null : parseFame(section, fameList);
+        FamousNameSettings.Fame fame = fameList == null ? null : parseFame(section, fameList, historicList, plainList);
         section.finish();
         List<String> namedLists = java.util.stream.Stream.of(colleges, organisations, people).filter(java.util.Objects::nonNull).toList();
         return new FamousNameSettings(texts, cueWords, minLetters, ordinary, cueOnly, characters, phrases, allTexts, instead, guards, namedLists, fullNameFields,
@@ -315,7 +320,7 @@ public final class TrademarkRulesetLoader {
     }
 
     /** ADR-138: the keys that come with the list {@code fame.vN.json}, all of them required with it. */
-    private static FamousNameSettings.Fame parseFame(Section section, String list) {
+    private static FamousNameSettings.Fame parseFame(Section section, String list, String historicList, String plainList) {
         Set<String> fields = new LinkedHashSet<>(section.strings("famous_fields", true));
         for (String field : fields) {
             if (!TrademarkRuleset.SCANNABLE_FIELDS.contains(field)) {
@@ -328,7 +333,8 @@ public final class TrademarkRulesetLoader {
             throw new TrademarkRulesetException(section.path() + ".kind_labels must name each of " + FamousNameSettings.KINDS);
         }
         return new FamousNameSettings.Fame(list, fields, minMarks, kinds, template(section, "catalog_note", Set.of("mark")),
-                template(section, "sense_note", Set.of("mark", "word")));
+                template(section, "sense_note", Set.of("mark", "word")), historicList, plainList, template(section, "plain_note", Set.of("mark", "word")),
+                template(section, "historic_note", Set.of("mark", "name")), template(section, "estate_note", Set.of("mark", "name")));
     }
 
     /** ADR-134: optional, so a ruleset published before it keeps its behaviour. Every name is one of the list of characters (checked when the lists are read). */

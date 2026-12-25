@@ -13,7 +13,9 @@
 # (`famous_fields`, `everyday_min_marks`, `kind_labels`, `catalog_note`, `sense_note`) and its group `everyday_name`; version 3 of the
 # Wikidata list and version 2 of the list of people; most groups "Cần sửa ngay" with sentences that say the kind of name and what to do;
 # and more `ordinary_labels`. A famous name in the title, the tags or a printed text is "Cần sửa ngay", whatever its words and its class.
-# Every other key is copied unchanged.
+# It also has (ADR-139) the lists historic-names.v1 and plain-uses.v1 with their sentences `plain_note`, `historic_note` and `estate_note`:
+# words of goods, everyday words in their plain sense and words of a full historic name are information, and a name whose estate enforces
+# it is "Nên xem" at most. Every other key is copied unchanged.
 #
 # trademark-risk-2026-12j is trademark-risk-2026-12i plus (ADR-134): the classes of an Etsy listing from its category, more product types of
 # the Amazon table, the product noun of a title when nothing else names the product, those classes for the printed text too
@@ -689,7 +691,9 @@ rules:
       college-teams.v1.json: 251e24e8d78898da83f43438a02f50f20e5cfadd8caf0ec0df6507127e41e4fb
       organisations.v1.json: 69b3d0c7f6489e2518ef651bfa7ad6de940fc3b31cf1741cc3a73bd264dedd55
       famous-people.v2.jsonl.gz: a40c436e8cb32e394b0275eb5545783811ce45d7c977ae5a3e504f3e569c8254
-      fame.v1.json: 7afb87242ad13c1d51662505fd4621effb9796fc41073454c43308f7bbf3ebc3
+      fame.v1.json: f838de229807875a6f4e30d2d88b5c7ce6db50317abb321844f4eb724a83b277
+      historic-names.v1.jsonl.gz: 16f41a16bdf2eb0015b3e1880264bc62c63a23394b309e8dbc29712422e26217
+      plain-uses.v1.json: a5811929f3563c6f69dde5e7f394e17418a70a9814799f1d9ac7148c6ff6683b
     # Of a character and a team too, the franchise, the owner, the league, the sport or the full name of the team counts wherever it stands in
     # the listing or design: in another field, in the typed text, on another picture. Without this key only the texts scanned together count.
     cues_from_all_texts: true
@@ -725,6 +729,12 @@ rules:
     catalog_note: "Catalog tham chiếu cũng có nhãn hiệu '{mark}'."
     # ADR-138: why a name beside a word of another sense is lower. Placeholders: mark, word.
     sense_note: "'{mark}' đứng cạnh từ '{word}', từ chỉ một nghĩa khác của cụm này (con vật, đồ vật hay địa điểm), nên ở mức \"Nên xem\": hãy xem listing đang nói tới nghĩa nào. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+    # ADR-139: why words of plain-uses.v1 are information. Placeholders: mark, word.
+    plain_note: "'{mark}' ở đây đứng cạnh '{word}', là cách nói thường hoặc tên loại hàng, nên chỉ để ghi nhận. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+    # ADR-139: why a word of a name of historic-names.v1 is information. Placeholders: mark, name.
+    historic_note: "'{mark}' là một phần của tên '{name}', người đã mất trước năm 1930 hoặc một địa danh, nên chỉ để ghi nhận. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+    # ADR-139: why a name whose estate enforces it is "Nên xem" at most. Placeholders: mark, name.
+    estate_note: "'{mark}' thuộc tên '{name}': người này đã mất nhưng bên quản lý di sản vẫn thực thi quyền với tên, nên ở mức \"Nên xem\". Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
     # Put behind the suggestion of an entry that says how to write the kind of product without the name.
     instead: "Nếu chỉ muốn nói loại sản phẩm, hãy viết '{instead}'."
     groups:

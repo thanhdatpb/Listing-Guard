@@ -49,9 +49,9 @@ import java.util.TreeSet;
  */
 public final class ServedRulesetEval {
 
-    static final String DEFAULT_RULESET = "rulesets/trademark-risk-2026-12i.yaml";
-    /** The ruleset served before: the lists alone may never say less than it said. */
-    static final String BEFORE_RULESET = "rulesets/trademark-risk-2026-12h.yaml";
+    static final String DEFAULT_RULESET = "rulesets/trademark-risk-2026-12k.yaml";
+    /** The ruleset served before: the report counts the rows the lists alone say less about than it did. */
+    static final String BEFORE_RULESET = "rulesets/trademark-risk-2026-12i.yaml";
 
     private static final List<String> OPEN = List.of("amazon-us-pod-400.v4.jsonl", "amazon-us-pod-300-precision.v4.jsonl",
             "amazon-us-pod-hard-150.v1.1.jsonl", "must-catch.jsonl");

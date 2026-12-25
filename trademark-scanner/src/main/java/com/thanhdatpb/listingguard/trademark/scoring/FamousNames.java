@@ -100,6 +100,8 @@ public final class FamousNames {
     /** The lists of ADR-135 and ADR-138 by their file and the normalization, for the same reason. */
     private static final Map<Map.Entry<String, NormalizationSettings>, NamedEntries> ENTRIES = new ConcurrentHashMap<>();
     private static final Map<Map.Entry<String, NormalizationSettings>, FameList> FAME = new ConcurrentHashMap<>();
+    private static final Map<Map.Entry<String, NormalizationSettings>, HistoricNames> HISTORIC = new ConcurrentHashMap<>();
+    private static final Map<Map.Entry<String, NormalizationSettings>, PlainUses> PLAIN = new ConcurrentHashMap<>();
     /** Of several entries of one label the finding takes the first of these kinds. */
     private static final List<FamousEntity.Kind> KIND_ORDER = List.of(FamousEntity.Kind.CHARACTER, FamousEntity.Kind.BRAND, FamousEntity.Kind.FRANCHISE,
             FamousEntity.Kind.CELEBRITY, FamousEntity.Kind.SPORTS_TEAM);
@@ -128,6 +130,13 @@ public final class FamousNames {
     private final List<NamedEntries> named = new ArrayList<>();
     /** The list of ADR-138, null when the ruleset names none: then every name is read as before. */
     private final FameList fame;
+    /** The lists of ADR-139, named with that list: historic names and plain uses of words. Null without it. */
+    private final HistoricNames historic;
+    private final PlainUses plain;
+
+    /** A person who died before 1930, a place, or a name whose estate still enforces it, at these tokens of one text (ADR-139). */
+    public record Historic(String name, boolean estate, int start, int endExclusive) {
+    }
 
     public FamousNames(FamousNameSettings settings, NormalizationSettings normalization) {
         TextNormalizer normalizer = new TextNormalizer(normalization);
@@ -138,6 +147,10 @@ public final class FamousNames {
                 key -> FamousEntitySnapshot.loadClasspath(key.getKey(), normalizer));
         this.fame = settings.fame() == null ? null
                 : FAME.computeIfAbsent(Map.entry(settings.fame().list(), normalization), key -> FameList.load(key.getKey(), normalizer));
+        this.historic = settings.fame() == null ? null
+                : HISTORIC.computeIfAbsent(Map.entry(settings.fame().historicList(), normalization), key -> HistoricNames.load(key.getKey(), normalizer));
+        this.plain = settings.fame() == null ? null
+                : PLAIN.computeIfAbsent(Map.entry(settings.fame().plainList(), normalization), key -> PlainUses.load(key.getKey(), normalizer));
         readCharacters(normalizer);
         if (settings.hasPhrases()) {
             readPhrases(normalizer);
@@ -346,6 +359,16 @@ public final class FamousNames {
     /** The word beside these tokens, outside them, that gives their words another sense (ADR-138); null without one, and without the list. */
     public String otherSense(String form, List<List<String>> texts, Supplier<List<List<String>>> beside, int text, int start, int end) {
         return fame == null ? null : fame.otherSense(form, texts, beside, text, start, end);
+    }
+
+    /** The word beside these tokens that reads them as goods or in their plain sense (ADR-139); null without one, and without the list. */
+    public String plainWord(List<String> tokens, int start, int end) {
+        return plain == null ? null : plain.word(tokens, start, end);
+    }
+
+    /** The names of the list of historic names in one text (ADR-139); empty without the list. */
+    public List<Historic> historic(List<String> tokens) {
+        return historic == null ? List.of() : historic.find(tokens);
     }
 
     /**

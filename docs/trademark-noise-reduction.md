@@ -1,6 +1,6 @@
-# Giảm nhiễu cảnh báo trademark (ADR-082 §1, ADR-088, ADR-114, ADR-115, ADR-122, ADR-129, ADR-130, ADR-131)
+# Giảm nhiễu cảnh báo trademark (ADR-082 §1, ADR-088, ADR-114, ADR-115, ADR-122, ADR-129, ADR-130, ADR-131, ADR-134, ADR-135, ADR-138, ADR-139)
 
-Mặc định **tắt**. Bật thì lượt quét dùng ruleset `trademark-risk-2026-12i` (12b, rồi 12c của ADR-088, 12e của ADR-114, 12f của ADR-115, 12g của ADR-122, 12h của ADR-129, 12i của ADR-130 và ADR-131; mỗi bản chép bản trước và thêm luật): một phát hiện catalog trùng **chính xác một từ tiếng Anh thông thường**, của nhãn đăng ký
+Mặc định **tắt**. Bật thì lượt quét dùng ruleset `trademark-risk-2026-12k` (12b, rồi 12c của ADR-088, 12e của ADR-114, 12f của ADR-115, 12g của ADR-122, 12h của ADR-129, 12i của ADR-130 và ADR-131, 12j của ADR-134 và ADR-135, 12k của ADR-138 và ADR-139; mỗi bản chép bản trước và thêm luật): một phát hiện catalog trùng **chính xác một từ tiếng Anh thông thường**, của nhãn đăng ký
 **ngoài Nice Class của listing**, xuống mức INFO trong kho listing. Đây là heuristic nội bộ, chưa được kiểm chứng (`source: unverified`), không phải kết luận pháp lý.
 
 ## Khi nào hạ xuống INFO
@@ -95,12 +95,11 @@ Từ thường là: từ tiếng Anh (SCOWL), từ viết hoa thường gặp (t
 - **Quay về 12h:** `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12h.yaml` rồi khởi động lại api. Mỗi lần đổi, kho được rà lại một lượt.
 - Sau khi bật hay đổi bản, xem khối **Chất lượng kiểm** ở "Quản trị → Tổng quan" hoặc `trademark-setup.sh check`: tỉ lệ từng mức và nguyên nhân giữ lại nhiều listing nhất ([ADR-132](adr/ADR-132-the-server-shows-how-well-the-check-does.md)). Kiểm nhãn hiệu được đếm riêng với trường thiếu và quy tắc sàn, và lead trả lời "Báo nhầm" được ngay trên trang nguyên nhân; `scripts/vps/measure-listings.sh` đếm các listing đã lưu theo mức và nguyên nhân mà không in nội dung ([ADR-137](adr/ADR-137-clearer-import-and-quality-screens.md)).
 
-## Loại hàng của listing và từ mà catalog cho là từ thường (ADR-134, pack 12j, chưa phục vụ)
+## Loại hàng của listing và từ mà catalog cho là từ thường (ADR-134, từ pack 12j)
 
-Bản `trademark-risk-2026-12j` có sẵn trong mã nhưng **chưa được phục vụ** vì không qua ngưỡng đo ([ADR-134](adr/ADR-134-the-classes-of-a-product-and-words-the-catalog-shows.md)). Bật thử: đặt
-`LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12j.yaml` rồi khởi động lại api; **quay về:** bỏ biến đó (mặc định là 12i). Mỗi lần đổi, kho được rà lại một lượt.
+12j không được phục vụ riêng vì không qua ngưỡng đo ([ADR-134](adr/ADR-134-the-classes-of-a-product-and-words-the-catalog-shows.md)); các điểm dưới đây được phục vụ trong 12k. Quay về 12i để bỏ chúng.
 
-Khi phục vụ 12j:
+Với 12j và 12k:
 
 - **Nice Class của listing** lấy theo thứ tự: product type của template (thêm nhiều loại hàng POD của Amazon); với Etsy, category của listing; nhóm mặc định của project; tên sản phẩm trong title khi title chỉ nêu **một** loại hàng.
   Bảng category Etsy và danh sách tên sản phẩm soạn từ trí nhớ, chưa đối chiếu (`unverified`). Panel của listing ghi "Nhóm Nice của listing này: …, theo …".
@@ -109,9 +108,9 @@ Khi phục vụ 12j:
   Số đếm được tính một lần cho mỗi bản catalog, lúc nhập hoặc kích hoạt; bản nhập trước đó: `docker compose run --rm admin catalog word-counts` rồi khởi động lại api (trên VPS `scripts/vps/trademark-setup.sh words` làm cả hai). Chưa đếm thì api ghi cảnh báo và kiểm như trước.
 - **"One Piece"** chỉ là nhân vật khi có ngữ cảnh (anime, manga, Luffy, Straw Hat, pirate). Không có thì "Nên xem" khi viết đúng "One Piece" hay "ONE PIECE" ở title, tags hoặc chữ in; "arrives in one piece" và "one piece swimsuit" không báo gì.
 
-## Tên trường đại học Mỹ, quân chủng, tổ chức và người nổi tiếng (ADR-135, trong pack 12j, chưa phục vụ)
+## Tên trường đại học Mỹ, quân chủng, tổ chức và người nổi tiếng (ADR-135, từ pack 12j)
 
-Pack 12j còn đọc ba danh sách mới và bản 3 của danh sách câu nổi tiếng ([ADR-135](adr/ADR-135-names-of-colleges-services-organisations-and-people.md)). Mọi mục đều ghi nguồn và `unverified`; phần lấy từ Wikidata (CC0)
+Pack 12j (và 12k) còn đọc ba danh sách mới và bản 3 của danh sách câu nổi tiếng ([ADR-135](adr/ADR-135-names-of-colleges-services-organisations-and-people.md)). Mọi mục đều ghi nguồn và `unverified`; phần lấy từ Wikidata (CC0)
 được dựng bằng `scripts/build-us-names.py`, phần còn lại viết tay.
 
 | Thấy gì | Mức |
@@ -126,10 +125,9 @@ Pack 12j còn đọc ba danh sách mới và bản 3 của danh sách câu nổi
 "Army green", "navy blue", "air dry", "Red Cross stitch" không báo gì. "Let It Go" chỉ báo khi có từ về phim hoặc ca sĩ. Trang "Chất lượng kiểm" xếp nguyên nhân ở ô thương hiệu lên đầu, để lead cho phép
 thương hiệu của chính shop trong dự án.
 
-## Tên nổi tiếng đứng trước từ thường (ADR-138, pack 12k, chưa phục vụ)
+## Tên nổi tiếng đứng trước từ thường (ADR-138, pack 12k, đang phục vụ)
 
-Bản `trademark-risk-2026-12k` là 12j cộng các điểm dưới đây ([ADR-138](adr/ADR-138-a-famous-name-is-never-lost-among-ordinary-words.md)). Bật thử:
-`LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12k.yaml` rồi khởi động lại api.
+Bản `trademark-risk-2026-12k` là 12j cộng các điểm dưới đây ([ADR-138](adr/ADR-138-a-famous-name-is-never-lost-among-ordinary-words.md)) và mục "Ít phát hiện hơn" bên dưới.
 
 - Tên nổi tiếng ở **title, tags hoặc chữ in** là "Cần sửa ngay", kể cả khi toàn từ thường (STAR WARS), khi nhãn khác nhóm (ELSA trên áo, NFL trên cốc) hay catalog không có nhãn. Ở ô khác: "Nên xem".
 - Tên **một từ** chỉ là tên nổi tiếng khi không phải từ thường (đứng trong ít hơn 10 nhãn nhiều từ của catalog, hoặc nằm trong danh sách ngoại lệ có ghi lý do). Từ thường cũng là tên (Target, Apple, Shell, Coach,
@@ -138,17 +136,28 @@ Bản `trademark-risk-2026-12k` là 12j cộng các điểm dưới đây ([ADR-
 - "Case for iPhone", "compatible with Samsung" là "Nên xem": đó là thứ hàng vừa với máy nào.
 - Câu của phát hiện nói đây là tên nổi tiếng, loại tên (phim, thương hiệu, đội...), và cách làm: bỏ, hoặc chỉ giữ khi shop có giấy phép. Câu chỉ nhắc nhãn của catalog khi catalog có đúng cụm đó.
 - Danh sách mới: `famous-entities.v3` (8.040 tên Wikidata, CC0), `famous-people.v2`, `fame.v1.json` (ngoại lệ, từ thường, cụm cần ngữ cảnh, từ chỉ nghĩa khác). Mọi mục là `unverified`.
-- **Quay về:** bỏ biến trên (mặc định là 12i), hoặc đặt 12j.
+- **Quay về:** `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12j.yaml` (hoặc `...-12i.yaml`) rồi khởi động lại api. Mỗi lần đổi, kho được rà lại một lượt.
+
+## Ít phát hiện hơn trên listing bình thường (ADR-139, pack 12k)
+
+Ba nhóm từ sau được đọc theo nghĩa của chúng, nên phát hiện trùng chúng chỉ để ghi nhận (INFO), trừ khi đứng ở brand hay tên shop ([ADR-139](adr/ADR-139-fewer-findings-from-goods-words-plain-senses-and-historic-names.md)):
+
+- **Từ chỉ loại hàng** (`plain-uses.v1`): "shell", "hard shell", "soft shell" cạnh case, cover, protective, jacket hay chữ tả vỏ máy (TPU, slim, protection...), "snap" cạnh case hay button, "bumper", "sherpa", "canvas".
+- **Nghĩa thường của từ cũng là thương hiệu:** apple picking, apple pie, target practice, sea shell, soccer coach, boss lady, river delta, polo shirt.
+- **Tên người đã mất trước 1930 và địa danh** (`historic-names.v1`, từ Wikidata, `unverified`): khi có đủ tên (William Shakespeare, Vincent van Gogh, Mount Everest), phát hiện trên một từ của tên là INFO.
+  Tên mà bên quản lý di sản vẫn thực thi quyền (Albert Einstein, Frida Kahlo, Bob Ross) là "Nên xem".
+
+Khớp gần giống (fuzzy) không được hạ theo các danh sách này.
 
 ## Nice Class của listing
 
-Với 12i (đang phục vụ):
+Với 12i:
 
 1. Product type của template có trong bảng `noise_reduction.template_product_types` của ruleset (hiện chỉ có Amazon, 20 giá trị, **chưa kiểm** với template thật).
 2. Không thì **Nhóm Nice mặc định** của project (`/console/projects/{id}/nice-classes`; OWNER và LEAD sửa; mỗi lần đổi ghi một dòng log; đổi thì các tài khoản của project được rà lại một lượt).
 3. Không có cả hai: không xác định.
 
-12j thêm category của Etsy (sau bước 1) và tên sản phẩm trong title (sau bước 2), xem mục trên.
+12j và 12k (đang phục vụ) thêm category của Etsy (sau bước 1) và tên sản phẩm trong title (sau bước 2), xem mục trên.
 
 ## Danh sách từ
 

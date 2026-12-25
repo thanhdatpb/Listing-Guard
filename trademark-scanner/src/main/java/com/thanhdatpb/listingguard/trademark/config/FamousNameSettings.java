@@ -41,8 +41,14 @@ public record FamousNameSettings(Map<FamousNames.Group, Text> groups, int ownerC
      * @param kinds       the words a finding uses for each of {@link #KINDS}
      * @param catalogNote put behind the message when the catalog holds the same mark, with {@code {mark}}
      * @param senseNote   why a name beside a word of another sense is lower, with {@code {mark}} and {@code {word}}
+     * @param historicList the historic names of ADR-139, {@code historic-names.vN.jsonl.gz}
+     * @param plainList    the words of goods and the plain senses of ADR-139, {@code plain-uses.vN.json}
+     * @param plainNote    why words read as goods or in their plain sense are information, with {@code {mark}} and {@code {word}}
+     * @param historicNote why a word of a historic name is information, with {@code {mark}} and {@code {name}}
+     * @param estateNote   why a name whose estate enforces it is "Nên xem" at most, with {@code {mark}} and {@code {name}}
      */
-    public record Fame(String list, Set<String> fields, int minMarks, Map<String, String> kinds, String catalogNote, String senseNote) {
+    public record Fame(String list, Set<String> fields, int minMarks, Map<String, String> kinds, String catalogNote, String senseNote,
+                       String historicList, String plainList, String plainNote, String historicNote, String estateNote) {
 
         public Fame {
             fields = Set.copyOf(fields);
@@ -102,6 +108,9 @@ public record FamousNameSettings(Map<FamousNames.Group, Text> groups, int ownerC
     static final Pattern ENTITIES = Pattern.compile("famous-entities\\.v[0-9]+\\.jsonl\\.gz");
     /** The versions of the list of ADR-138, named together with the key {@code famous_fields} and the group {@link FamousNames.Group#OF_FAME}. */
     static final Pattern FAME = Pattern.compile("fame\\.v[0-9]+\\.json");
+    /** The versions of the lists of ADR-139, which a ruleset names together with the list of ADR-138. */
+    static final Pattern HISTORIC = Pattern.compile("historic-names\\.v[0-9]+\\.jsonl\\.gz");
+    static final Pattern PLAIN = Pattern.compile("plain-uses\\.v[0-9]+\\.json");
     /** The versions of the list of characters. */
     static final Pattern CHARACTERS = Pattern.compile("characters\\.v[0-9]+\\.json");
     /** The versions of the list a ruleset may name, together with the groups {@link FamousNames.Group#OF_PHRASES}. */
