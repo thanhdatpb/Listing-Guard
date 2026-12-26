@@ -1,5 +1,7 @@
 # Unreleased changes
 
+- [Check everyday titles against context and live POD classes](../adr/ADR-142-titles-and-lines.md) (ADR-142).
+
 - [Recognise joined and split names in candidate 2026-12l](../adr/ADR-141-joined-names.md) (ADR-141).
 
 - The `/app` export area accepts a manually downloaded Processing Report, matches messages to workspace listings by account and SKU, and keeps unknown SKUs separate (V94 and V95, ADR-098). Report layouts remain unverified pending a real company file check.

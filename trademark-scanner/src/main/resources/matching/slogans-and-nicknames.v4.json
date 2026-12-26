@@ -1,0 +1,5818 @@
+{
+  "version": "v4",
+  "date": "2026-12-26",
+  "source": {
+    "status": "unverified",
+    "note": "Slogans and product names of well-known brands, nicknames and fan names of clubs and teams, catchphrases and things of films and games (ADR-122). Written by hand from general knowledge and checked against no source and no register: an entry says that a text is well known and whose it is known to be, never that it is registered. needs_cue: people also say the text in ordinary English, so alone it is only to look at; owner and cues are the words that say whose it is. instead: how to write the kind of product without the name. v2 is v1 where Barça and War Eagle need a cue and the two Onesie entries say what to write instead (ADR-129). v3 adds Let It Go, reported only beside a word of its film or singer (cue_only, ADR-135)."
+  },
+  "items": [
+    {
+      "text": "Just Do It",
+      "owner": "Nike",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Taste the Feeling",
+      "owner": "Coca-Cola",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Share a Coke",
+      "owner": "Coca-Cola",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Taste the Rainbow",
+      "owner": "Skittles",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "The Ultimate Driving Machine",
+      "owner": "BMW",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Built Ford Tough",
+      "owner": "Ford",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Nothing Runs Like a Deere",
+      "owner": "John Deere",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "It's a Jeep Thing",
+      "owner": "Jeep",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Live Más",
+      "owner": "Taco Bell",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "America Runs on Dunkin'",
+      "owner": "Dunkin'",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Magically Delicious",
+      "owner": "Lucky Charms",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Leggo My Eggo",
+      "owner": "Eggo",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Do the Dew",
+      "owner": "Mountain Dew",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "King of Beers",
+      "owner": "Budweiser",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "This Bud's for You",
+      "owner": "Budweiser",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Stay Thirsty My Friends",
+      "owner": "Dos Equis",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Impossible Is Nothing",
+      "owner": "Adidas",
+      "group": "slogan",
+      "needs_cue": true,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Got Milk",
+      "owner": "California Milk Processor Board",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Don't Mess with Texas",
+      "owner": "Texas Department of Transportation",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Virginia Is for Lovers",
+      "owner": "Virginia Tourism",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Pure Michigan",
+      "owner": "State of Michigan",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Only You Can Prevent Forest Fires",
+      "owner": "Smokey Bear",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Army Strong",
+      "owner": "US Army",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Eat Mor Chikin",
+      "owner": "Chick-fil-A",
+      "group": "slogan",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "I'm Lovin' It",
+      "owner": "McDonald's",
+      "group": "slogan",
+      "needs_cue": true,
+      "cues": [
+        "Big Mac",
+        "Happy Meal",
+        "golden arches"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Finger Lickin' Good",
+      "owner": "KFC",
+      "group": "slogan",
+      "needs_cue": true,
+      "cues": [
+        "Kentucky Fried Chicken",
+        "Colonel Sanders"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Gives You Wings",
+      "owner": "Red Bull",
+      "group": "slogan",
+      "needs_cue": true,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Think Different",
+      "owner": "Apple Inc.",
+      "group": "slogan",
+      "needs_cue": true,
+      "cues": [
+        "iPhone",
+        "MacBook",
+        "Macintosh",
+        "Steve Jobs",
+        "Apple logo",
+        "Think Different Apple",
+        "Apple Think Different"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Where's the Beef",
+      "owner": "Wendy's",
+      "group": "slogan",
+      "needs_cue": true,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "The Best Part of Waking Up",
+      "owner": "Folgers",
+      "group": "slogan",
+      "needs_cue": true,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Be Like Mike",
+      "owner": "Gatorade",
+      "group": "slogan",
+      "needs_cue": true,
+      "cues": [
+        "Michael Jordan",
+        "Air Jordan",
+        "basketball"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "It's Miller Time",
+      "owner": "Miller Lite",
+      "group": "slogan",
+      "needs_cue": true,
+      "cues": [
+        "Miller High Life",
+        "Molson Coors",
+        "beer"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "The Few the Proud",
+      "owner": "US Marine Corps",
+      "group": "slogan",
+      "needs_cue": true,
+      "cues": [
+        "Marines",
+        "Marine Corps",
+        "USMC"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Be All You Can Be",
+      "owner": "US Army",
+      "group": "slogan",
+      "needs_cue": true,
+      "cues": [
+        "United States Army",
+        "Army veteran",
+        "Army mom",
+        "Army dad",
+        "Army wife",
+        "soldier"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "The Happiest Place on Earth",
+      "owner": "Disney",
+      "group": "slogan",
+      "needs_cue": true,
+      "cues": [
+        "Disneyland",
+        "Mickey Mouse"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Life Is Good",
+      "owner": "The Life is Good Company",
+      "group": "slogan",
+      "needs_cue": true,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Dilly Dilly",
+      "owner": "Bud Light",
+      "group": "slogan",
+      "needs_cue": true,
+      "cues": [
+        "Budweiser",
+        "beer"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "I Love NY",
+      "owner": "State of New York",
+      "group": "slogan",
+      "needs_cue": true,
+      "cues": [
+        "New York State"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Big Mac",
+      "owner": "McDonald's",
+      "group": "product",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Happy Meal",
+      "owner": "McDonald's",
+      "group": "product",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "McFlurry",
+      "owner": "McDonald's",
+      "group": "product",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Frappuccino",
+      "owner": "Starbucks",
+      "group": "product",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Slurpee",
+      "owner": "7-Eleven",
+      "group": "product",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Diet Coke",
+      "owner": "Coca-Cola",
+      "group": "product",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Air Max",
+      "owner": "Nike",
+      "group": "product",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Chuck Taylor",
+      "owner": "Converse",
+      "group": "product",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Pop-Tarts",
+      "owner": "Kellogg's",
+      "group": "product",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Twinkies",
+      "owner": "Hostess",
+      "group": "product",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Red Solo Cup",
+      "owner": "Solo Cup",
+      "group": "product",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "White Claw",
+      "owner": "Mark Anthony Brands",
+      "group": "product",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Bud Light",
+      "owner": "Anheuser-Busch",
+      "group": "product",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Coors Light",
+      "owner": "Molson Coors",
+      "group": "product",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Miller Lite",
+      "owner": "Molson Coors",
+      "group": "product",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Hot Wheels",
+      "owner": "Mattel",
+      "group": "product",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Play-Doh",
+      "owner": "Hasbro",
+      "group": "product",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Squishmallows",
+      "owner": "Jazwares",
+      "group": "product",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Whopper",
+      "owner": "Burger King",
+      "group": "product",
+      "needs_cue": true,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Coke",
+      "owner": "Coca-Cola",
+      "group": "product",
+      "needs_cue": true,
+      "cues": [
+        "cola",
+        "soda"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Swoosh",
+      "owner": "Nike",
+      "group": "product",
+      "needs_cue": true,
+      "cues": [
+        "Just Do It"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Air Force 1",
+      "owner": "Nike",
+      "group": "product",
+      "needs_cue": true,
+      "cues": [
+        "sneaker",
+        "sneakers",
+        "shoes"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Flamin' Hot",
+      "owner": "Frito-Lay",
+      "group": "product",
+      "needs_cue": true,
+      "cues": [
+        "Cheetos",
+        "Doritos"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Peeps",
+      "owner": "Just Born",
+      "group": "product",
+      "needs_cue": true,
+      "cues": [
+        "marshmallow",
+        "marshmallows"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Onesie",
+      "owner": "Gerber Childrenswear",
+      "group": "product",
+      "needs_cue": true,
+      "cues": [
+        "Gerber Onesie",
+        "Gerber baby"
+      ],
+      "instead": "baby bodysuit",
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Onesies",
+      "owner": "Gerber Childrenswear",
+      "group": "product",
+      "needs_cue": true,
+      "cues": [
+        "Gerber Onesies",
+        "Gerber baby"
+      ],
+      "instead": "baby bodysuit",
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Dub Nation",
+      "owner": "Golden State Warriors",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Sixers",
+      "owner": "Philadelphia 76ers",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Mavs",
+      "owner": "Dallas Mavericks",
+      "group": "fan_name",
+      "needs_cue": true,
+      "cues": [
+        "Dallas Mavs",
+        "NBA",
+        "basketball"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "We the North",
+      "owner": "Toronto Raptors",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Rip City",
+      "owner": "Portland Trail Blazers",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Lake Show",
+      "owner": "Los Angeles Lakers",
+      "group": "fan_name",
+      "needs_cue": true,
+      "cues": [
+        "Lakers",
+        "NBA",
+        "basketball"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Cavs",
+      "owner": "Cleveland Cavaliers",
+      "group": "fan_name",
+      "needs_cue": true,
+      "cues": [
+        "Cleveland Cavs",
+        "NBA",
+        "basketball"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Fear the Deer",
+      "owner": "Milwaukee Bucks",
+      "group": "fan_name",
+      "needs_cue": true,
+      "cues": [
+        "NBA",
+        "basketball"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Raider Nation",
+      "owner": "Las Vegas Raiders",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Bills Mafia",
+      "owner": "Buffalo Bills",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Chiefs Kingdom",
+      "owner": "Kansas City Chiefs",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Fly Eagles Fly",
+      "owner": "Philadelphia Eagles",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Niners",
+      "owner": "San Francisco 49ers",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Skol Vikings",
+      "owner": "Minnesota Vikings",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "How 'Bout Them Cowboys",
+      "owner": "Dallas Cowboys",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Monsters of the Midway",
+      "owner": "Chicago Bears",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Da Bears",
+      "owner": "Chicago Bears",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Who Dat",
+      "owner": "New Orleans Saints",
+      "group": "fan_name",
+      "needs_cue": true,
+      "cues": [
+        "Saints",
+        "NFL",
+        "football"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Steel Curtain",
+      "owner": "Pittsburgh Steelers",
+      "group": "fan_name",
+      "needs_cue": true,
+      "cues": [
+        "Steelers",
+        "NFL",
+        "football"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Cheesehead",
+      "owner": "Green Bay Packers",
+      "group": "fan_name",
+      "needs_cue": true,
+      "cues": [
+        "Packers",
+        "NFL",
+        "football"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Dawg Pound",
+      "owner": "Cleveland Browns",
+      "group": "fan_name",
+      "needs_cue": true,
+      "cues": [
+        "Browns",
+        "NFL",
+        "football"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Bronx Bombers",
+      "owner": "New York Yankees",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "BoSox",
+      "owner": "Boston Red Sox",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Stros",
+      "owner": "Houston Astros",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Fly the W",
+      "owner": "Chicago Cubs",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Hockeytown",
+      "owner": "Detroit Red Wings",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Smashville",
+      "owner": "Nashville Predators",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "12th Man",
+      "owner": "Texas A&M Aggies",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Roll Tide",
+      "owner": "Alabama Crimson Tide",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "War Eagle",
+      "owner": "Auburn Tigers",
+      "group": "fan_name",
+      "needs_cue": true,
+      "cues": [
+        "Auburn University",
+        "Auburn Alabama",
+        "Auburn AL",
+        "Auburn football",
+        "Auburn fan",
+        "Auburn fans",
+        "Auburn alumni",
+        "Auburn game day",
+        "Auburn War Eagle",
+        "War Eagle Auburn",
+        "Jordan-Hare",
+        "NCAA",
+        "football"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Hook 'Em Horns",
+      "owner": "Texas Longhorns",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Gig 'Em",
+      "owner": "Texas A&M Aggies",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Huskers",
+      "owner": "Nebraska Cornhuskers",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Boomer Sooner",
+      "owner": "Oklahoma Sooners",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Geaux Tigers",
+      "owner": "LSU Tigers",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Rock Chalk Jayhawk",
+      "owner": "Kansas Jayhawks",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Tar Heels",
+      "owner": "North Carolina Tar Heels",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Woo Pig Sooie",
+      "owner": "Arkansas Razorbacks",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Hook 'Em",
+      "owner": "Texas Longhorns",
+      "group": "fan_name",
+      "needs_cue": true,
+      "cues": [
+        "Longhorns",
+        "University of Texas",
+        "NCAA",
+        "football"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Fighting Irish",
+      "owner": "Notre Dame",
+      "group": "fan_name",
+      "needs_cue": true,
+      "cues": [
+        "NCAA",
+        "football"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Barça",
+      "owner": "FC Barcelona",
+      "group": "fan_name",
+      "needs_cue": true,
+      "cues": [
+        "Barcelona Barça",
+        "Barça Barcelona",
+        "Barça fan",
+        "Barça fans",
+        "fan of Barça",
+        "fans of Barça",
+        "Visca Barça",
+        "Força Barça",
+        "Camp Nou",
+        "La Liga",
+        "fútbol",
+        "soccer",
+        "football"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Man United",
+      "owner": "Manchester United",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Man Utd",
+      "owner": "Manchester United",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "YNWA",
+      "owner": "Liverpool FC",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Hala Madrid",
+      "owner": "Real Madrid",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "USWNT",
+      "owner": "US Soccer",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "USMNT",
+      "owner": "US Soccer",
+      "group": "fan_name",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "You'll Never Walk Alone",
+      "owner": "Liverpool FC",
+      "group": "fan_name",
+      "needs_cue": true,
+      "cues": [
+        "LFC",
+        "Anfield",
+        "YNWA",
+        "soccer",
+        "Premier League"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Gunners",
+      "owner": "Arsenal",
+      "group": "fan_name",
+      "needs_cue": true,
+      "cues": [
+        "soccer",
+        "Premier League"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Gotta Catch 'Em All",
+      "owner": "Pokémon",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Iron Throne",
+      "owner": "Game of Thrones",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Mother of Dragons",
+      "owner": "Game of Thrones",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "May the Force Be with You",
+      "owner": "Star Wars",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "May the 4th Be with You",
+      "owner": "Star Wars",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "May the Fourth Be with You",
+      "owner": "Star Wars",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Death Star",
+      "owner": "Star Wars",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Millennium Falcon",
+      "owner": "Star Wars",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Lightsaber",
+      "owner": "Star Wars",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "To Infinity and Beyond",
+      "owner": "Toy Story",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Ohana Means Family",
+      "owner": "Lilo & Stitch",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [
+        "Lilo",
+        "Disney"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Bibbidi Bobbidi Boo",
+      "owner": "Disney",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Mischief Managed",
+      "owner": "Harry Potter",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "I Solemnly Swear That I Am Up to No Good",
+      "owner": "Harry Potter",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Expecto Patronum",
+      "owner": "Harry Potter",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Platform 9 3/4",
+      "owner": "Harry Potter",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Platform 9¾",
+      "owner": "Harry Potter",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Muggle",
+      "owner": "Harry Potter",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Quidditch",
+      "owner": "Harry Potter",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Hufflepuff",
+      "owner": "Harry Potter",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Ravenclaw",
+      "owner": "Harry Potter",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "One Ring to Rule Them All",
+      "owner": "The Lord of the Rings",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Gonna Need a Bigger Boat",
+      "owner": "Jaws",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [
+        "shark",
+        "Amity Island",
+        "Quint"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "On Wednesdays We Wear Pink",
+      "owner": "Mean Girls",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Ya Filthy Animal",
+      "owner": "Home Alone",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Just a Bunch of Hocus Pocus",
+      "owner": "Hocus Pocus",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Sanderson Sisters",
+      "owner": "Hocus Pocus",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Dunder Mifflin",
+      "owner": "The Office",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Central Perk",
+      "owner": "Friends",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Yabba Dabba Doo",
+      "owner": "The Flintstones",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Wakanda Forever",
+      "owner": "Black Panther",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Live Long and Prosper",
+      "owner": "Star Trek",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Beam Me Up Scotty",
+      "owner": "Star Trek",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "May the Odds Be Ever in Your Favor",
+      "owner": "The Hunger Games",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Nobody Puts Baby in a Corner",
+      "owner": "Dirty Dancing",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "There's No Crying in Baseball",
+      "owner": "A League of Their Own",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Killin' Me Smalls",
+      "owner": "The Sandlot",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Killing Me Smalls",
+      "owner": "The Sandlot",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Cobra Kai",
+      "owner": "The Karate Kid",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Let's Get Ready to Rumble",
+      "owner": "Michael Buffer",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Triforce",
+      "owner": "The Legend of Zelda",
+      "group": "catchphrase",
+      "needs_cue": false,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Winter Is Coming",
+      "owner": "Game of Thrones",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [
+        "Westeros",
+        "House Stark",
+        "Jon Snow"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "I Am Your Father",
+      "owner": "Star Wars",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [
+        "Darth Vader",
+        "Vader",
+        "Jedi",
+        "Skywalker"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Come to the Dark Side",
+      "owner": "Star Wars",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [
+        "Darth Vader",
+        "Vader",
+        "Jedi",
+        "Skywalker"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "You've Got a Friend in Me",
+      "owner": "Toy Story",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [
+        "Disney",
+        "Pixar",
+        "Buzz Lightyear"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Hakuna Matata",
+      "owner": "The Lion King",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [
+        "Disney",
+        "Simba",
+        "Timon",
+        "Pumbaa"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Just Keep Swimming",
+      "owner": "Finding Nemo",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [
+        "Finding Dory",
+        "Dory",
+        "Nemo",
+        "Disney",
+        "Pixar"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Adventure Is Out There",
+      "owner": "Pixar",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [
+        "Disney"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "You Shall Not Pass",
+      "owner": "The Lord of the Rings",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [
+        "Gandalf",
+        "Hobbit",
+        "Tolkien"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Who You Gonna Call",
+      "owner": "Ghostbusters",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "What's Up Doc",
+      "owner": "Looney Tunes",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [
+        "Bugs Bunny"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "That's All Folks",
+      "owner": "Looney Tunes",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [
+        "Porky Pig"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "I Want to Believe",
+      "owner": "The X-Files",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [
+        "Mulder",
+        "Scully"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Let It Go",
+      "owner": "Disney",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cue_only": true,
+      "cues": [
+        "Frozen",
+        "Elsa",
+        "Anna",
+        "Olaf",
+        "Arendelle",
+        "Idina Menzel"
+      ],
+      "source": {
+        "status": "unverified"
+      }
+    },
+    {
+      "text": "Do or do not there is no try",
+      "owner": "Star Wars",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Star Wars"
+      }
+    },
+    {
+      "text": "These aren't the droids you're looking for",
+      "owner": "Star Wars",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Star Wars"
+      }
+    },
+    {
+      "text": "It's a trap",
+      "owner": "Star Wars",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Star Wars"
+      }
+    },
+    {
+      "text": "Resistance is futile",
+      "owner": "Star Trek",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Star Trek"
+      }
+    },
+    {
+      "text": "I'll be back",
+      "owner": "The Terminator",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Terminator"
+      }
+    },
+    {
+      "text": "Hasta la vista baby",
+      "owner": "Terminator 2",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Terminator 2"
+      }
+    },
+    {
+      "text": "Come with me if you want to live",
+      "owner": "The Terminator",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Terminator"
+      }
+    },
+    {
+      "text": "Here's looking at you kid",
+      "owner": "Casablanca",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Casablanca"
+      }
+    },
+    {
+      "text": "We'll always have Paris",
+      "owner": "Casablanca",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Casablanca"
+      }
+    },
+    {
+      "text": "Play it Sam",
+      "owner": "Casablanca",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Casablanca"
+      }
+    },
+    {
+      "text": "You talking to me",
+      "owner": "Taxi Driver",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Taxi Driver"
+      }
+    },
+    {
+      "text": "You can't handle the truth",
+      "owner": "A Few Good Men",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "A Few Good Men"
+      }
+    },
+    {
+      "text": "You had me at hello",
+      "owner": "Jerry Maguire",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Jerry Maguire"
+      }
+    },
+    {
+      "text": "Show me the money",
+      "owner": "Jerry Maguire",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Jerry Maguire"
+      }
+    },
+    {
+      "text": "I'm king of the world",
+      "owner": "Titanic",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Titanic"
+      }
+    },
+    {
+      "text": "You're gonna need a bigger boat",
+      "owner": "Jaws",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Jaws"
+      }
+    },
+    {
+      "text": "I see dead people",
+      "owner": "The Sixth Sense",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Sixth Sense"
+      }
+    },
+    {
+      "text": "Why so serious",
+      "owner": "The Dark Knight",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Dark Knight"
+      }
+    },
+    {
+      "text": "I am Iron Man",
+      "owner": "Iron Man",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Iron Man"
+      }
+    },
+    {
+      "text": "Avengers assemble",
+      "owner": "Avengers Endgame",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Avengers Endgame"
+      }
+    },
+    {
+      "text": "I am Groot",
+      "owner": "Guardians of the Galaxy",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Guardians of the Galaxy"
+      }
+    },
+    {
+      "text": "Hulk smash",
+      "owner": "The Incredible Hulk",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Incredible Hulk"
+      }
+    },
+    {
+      "text": "With great power comes great responsibility",
+      "owner": "Spider-Man",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Spider-Man"
+      }
+    },
+    {
+      "text": "There's a snake in my boot",
+      "owner": "Toy Story",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Toy Story"
+      }
+    },
+    {
+      "text": "Fish are friends not food",
+      "owner": "Finding Nemo",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Finding Nemo"
+      }
+    },
+    {
+      "text": "Get out of my swamp",
+      "owner": "Shrek",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Shrek"
+      }
+    },
+    {
+      "text": "Ogres are like onions",
+      "owner": "Shrek",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Shrek"
+      }
+    },
+    {
+      "text": "You're a wizard Harry",
+      "owner": "Harry Potter",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Harry Potter"
+      }
+    },
+    {
+      "text": "My precious",
+      "owner": "The Lord of the Rings",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Lord of the Rings"
+      }
+    },
+    {
+      "text": "One does not simply walk into Mordor",
+      "owner": "The Lord of the Rings",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Lord of the Rings"
+      }
+    },
+    {
+      "text": "I drink and I know things",
+      "owner": "Game of Thrones",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Game of Thrones"
+      }
+    },
+    {
+      "text": "You know nothing Jon Snow",
+      "owner": "Game of Thrones",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Game of Thrones"
+      }
+    },
+    {
+      "text": "The North remembers",
+      "owner": "Game of Thrones",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Game of Thrones"
+      }
+    },
+    {
+      "text": "We were on a break",
+      "owner": "Friends",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Friends"
+      }
+    },
+    {
+      "text": "How you doin",
+      "owner": "Friends",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Friends"
+      }
+    },
+    {
+      "text": "Pivot pivot pivot",
+      "owner": "Friends",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Friends"
+      }
+    },
+    {
+      "text": "That's what she said",
+      "owner": "The Office",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Office"
+      }
+    },
+    {
+      "text": "Bears beets Battlestar Galactica",
+      "owner": "The Office",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Office"
+      }
+    },
+    {
+      "text": "Bazinga",
+      "owner": "The Big Bang Theory",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Big Bang Theory"
+      }
+    },
+    {
+      "text": "Suit up",
+      "owner": "How I Met Your Mother",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "How I Met Your Mother"
+      }
+    },
+    {
+      "text": "Challenge accepted",
+      "owner": "How I Met Your Mother",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "How I Met Your Mother"
+      }
+    },
+    {
+      "text": "I am the one who knocks",
+      "owner": "Breaking Bad",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Breaking Bad"
+      }
+    },
+    {
+      "text": "Say my name",
+      "owner": "Breaking Bad",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Breaking Bad"
+      }
+    },
+    {
+      "text": "Better call Saul",
+      "owner": "Better Call Saul",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Better Call Saul"
+      }
+    },
+    {
+      "text": "You can't sit with us",
+      "owner": "Mean Girls",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Mean Girls"
+      }
+    },
+    {
+      "text": "That's so fetch",
+      "owner": "Mean Girls",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Mean Girls"
+      }
+    },
+    {
+      "text": "As if",
+      "owner": "Clueless",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Clueless"
+      }
+    },
+    {
+      "text": "As you wish",
+      "owner": "The Princess Bride",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Princess Bride"
+      }
+    },
+    {
+      "text": "Inconceivable",
+      "owner": "The Princess Bride",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Princess Bride"
+      }
+    },
+    {
+      "text": "Life finds a way",
+      "owner": "Jurassic Park",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Jurassic Park"
+      }
+    },
+    {
+      "text": "Clever girl",
+      "owner": "Jurassic Park",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Jurassic Park"
+      }
+    },
+    {
+      "text": "There's no place like home",
+      "owner": "The Wizard of Oz",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Wizard of Oz"
+      }
+    },
+    {
+      "text": "Follow the yellow brick road",
+      "owner": "The Wizard of Oz",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Wizard of Oz"
+      }
+    },
+    {
+      "text": "I'm melting",
+      "owner": "The Wizard of Oz",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Wizard of Oz"
+      }
+    },
+    {
+      "text": "Here's Johnny",
+      "owner": "The Shining",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Shining"
+      }
+    },
+    {
+      "text": "Carpe diem seize the day boys",
+      "owner": "Dead Poets Society",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Dead Poets Society"
+      }
+    },
+    {
+      "text": "Shake It Off",
+      "owner": "Taylor Swift",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Taylor Swift"
+      }
+    },
+    {
+      "text": "We Will Rock You",
+      "owner": "Queen",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Queen"
+      }
+    },
+    {
+      "text": "Bohemian Rhapsody",
+      "owner": "Queen",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Queen"
+      }
+    },
+    {
+      "text": "Hotel California",
+      "owner": "Eagles",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Eagles"
+      }
+    },
+    {
+      "text": "Sweet Child O Mine",
+      "owner": "Guns N Roses",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Guns N Roses"
+      }
+    },
+    {
+      "text": "Smells Like Teen Spirit",
+      "owner": "Nirvana",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Nirvana"
+      }
+    },
+    {
+      "text": "Rolling in the Deep",
+      "owner": "Adele",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Adele"
+      }
+    },
+    {
+      "text": "Dancing Queen",
+      "owner": "ABBA",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "ABBA"
+      }
+    },
+    {
+      "text": "Single Ladies",
+      "owner": "Beyonce",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Beyonce"
+      }
+    },
+    {
+      "text": "Bad Romance",
+      "owner": "Lady Gaga",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Lady Gaga"
+      }
+    },
+    {
+      "text": "Purple Rain",
+      "owner": "Prince",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Prince"
+      }
+    },
+    {
+      "text": "Thriller",
+      "owner": "Michael Jackson",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Michael Jackson"
+      }
+    },
+    {
+      "text": "Billie Jean",
+      "owner": "Michael Jackson",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Michael Jackson"
+      }
+    },
+    {
+      "text": "Beat It",
+      "owner": "Michael Jackson",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Michael Jackson"
+      }
+    },
+    {
+      "text": "Hey Jude",
+      "owner": "The Beatles",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Beatles"
+      }
+    },
+    {
+      "text": "Yellow Submarine",
+      "owner": "The Beatles",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Beatles"
+      }
+    },
+    {
+      "text": "Wonderwall",
+      "owner": "Oasis",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Oasis"
+      }
+    },
+    {
+      "text": "Stairway to Heaven",
+      "owner": "Led Zeppelin",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Led Zeppelin"
+      }
+    },
+    {
+      "text": "Sweet Caroline",
+      "owner": "Neil Diamond",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Neil Diamond"
+      }
+    },
+    {
+      "text": "Country Roads",
+      "owner": "John Denver",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "John Denver"
+      }
+    },
+    {
+      "text": "Have it your way",
+      "owner": "Burger King",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Burger King"
+      }
+    },
+    {
+      "text": "I'm lovin it",
+      "owner": "McDonald's",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "McDonald's"
+      }
+    },
+    {
+      "text": "Because you're worth it",
+      "owner": "L'Oreal",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "L'Oreal"
+      }
+    },
+    {
+      "text": "Magic Kingdom",
+      "owner": "Disney",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Disney"
+      }
+    },
+    {
+      "text": "Epcot",
+      "owner": "Disney",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Disney"
+      }
+    },
+    {
+      "text": "Hollywood Studios",
+      "owner": "Disney",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Disney"
+      }
+    },
+    {
+      "text": "I find your lack of faith disturbing",
+      "owner": "Star Wars",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Star Wars"
+      }
+    },
+    {
+      "text": "Never tell me the odds",
+      "owner": "Star Wars",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Star Wars"
+      }
+    },
+    {
+      "text": "This is the way",
+      "owner": "Star Wars",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Star Wars"
+      }
+    },
+    {
+      "text": "I have spoken",
+      "owner": "Star Wars",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Star Wars"
+      }
+    },
+    {
+      "text": "Hello there",
+      "owner": "Star Wars",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Star Wars"
+      }
+    },
+    {
+      "text": "I have the high ground",
+      "owner": "Star Wars",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Star Wars"
+      }
+    },
+    {
+      "text": "The Force is strong with this one",
+      "owner": "Star Wars",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Star Wars"
+      }
+    },
+    {
+      "text": "A long time ago in a galaxy far far away",
+      "owner": "Star Wars",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Star Wars"
+      }
+    },
+    {
+      "text": "Make it so",
+      "owner": "Star Trek",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Star Trek"
+      }
+    },
+    {
+      "text": "Engage",
+      "owner": "Star Trek",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Star Trek"
+      }
+    },
+    {
+      "text": "Space the final frontier",
+      "owner": "Star Trek",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Star Trek"
+      }
+    },
+    {
+      "text": "Set phasers to stun",
+      "owner": "Star Trek",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Star Trek"
+      }
+    },
+    {
+      "text": "I'm a doctor not a bricklayer",
+      "owner": "Star Trek",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Star Trek"
+      }
+    },
+    {
+      "text": "Fly you fools",
+      "owner": "The Lord of the Rings",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Lord of the Rings"
+      }
+    },
+    {
+      "text": "You have my sword",
+      "owner": "The Lord of the Rings",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Lord of the Rings"
+      }
+    },
+    {
+      "text": "And my axe",
+      "owner": "The Lord of the Rings",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Lord of the Rings"
+      }
+    },
+    {
+      "text": "Not all those who wander are lost",
+      "owner": "The Lord of the Rings",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Lord of the Rings"
+      }
+    },
+    {
+      "text": "What about second breakfast",
+      "owner": "The Lord of the Rings",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Lord of the Rings"
+      }
+    },
+    {
+      "text": "Wingardium Leviosa",
+      "owner": "Harry Potter",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Harry Potter"
+      }
+    },
+    {
+      "text": "Avada Kedavra",
+      "owner": "Harry Potter",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Harry Potter"
+      }
+    },
+    {
+      "text": "After all this time",
+      "owner": "Harry Potter",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Harry Potter"
+      }
+    },
+    {
+      "text": "Always",
+      "owner": "Harry Potter",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Harry Potter"
+      }
+    },
+    {
+      "text": "Yer a wizard Harry",
+      "owner": "Harry Potter",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Harry Potter"
+      }
+    },
+    {
+      "text": "I open at the close",
+      "owner": "Harry Potter",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Harry Potter"
+      }
+    },
+    {
+      "text": "Dobby is free",
+      "owner": "Harry Potter",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Harry Potter"
+      }
+    },
+    {
+      "text": "I am up to no good",
+      "owner": "Harry Potter",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Harry Potter"
+      }
+    },
+    {
+      "text": "There is no spoon",
+      "owner": "The Matrix",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Matrix"
+      }
+    },
+    {
+      "text": "Follow the white rabbit",
+      "owner": "The Matrix",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Matrix"
+      }
+    },
+    {
+      "text": "I know kung fu",
+      "owner": "The Matrix",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Matrix"
+      }
+    },
+    {
+      "text": "Welcome to the real world",
+      "owner": "The Matrix",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Matrix"
+      }
+    },
+    {
+      "text": "Free your mind",
+      "owner": "The Matrix",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Matrix"
+      }
+    },
+    {
+      "text": "Wake up Neo",
+      "owner": "The Matrix",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Matrix"
+      }
+    },
+    {
+      "text": "Great Scott",
+      "owner": "Back to the Future",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Back to the Future"
+      }
+    },
+    {
+      "text": "Where we're going we don't need roads",
+      "owner": "Back to the Future",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Back to the Future"
+      }
+    },
+    {
+      "text": "Nobody calls me chicken",
+      "owner": "Back to the Future",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Back to the Future"
+      }
+    },
+    {
+      "text": "Roads where we're going we don't need roads",
+      "owner": "Back to the Future",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Back to the Future"
+      }
+    },
+    {
+      "text": "I ain't afraid of no ghost",
+      "owner": "Ghostbusters",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Ghostbusters"
+      }
+    },
+    {
+      "text": "We came we saw we kicked its ass",
+      "owner": "Ghostbusters",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Ghostbusters"
+      }
+    },
+    {
+      "text": "Don't cross the streams",
+      "owner": "Ghostbusters",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Ghostbusters"
+      }
+    },
+    {
+      "text": "I'm gonna make him an offer he can't refuse",
+      "owner": "The Godfather",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Godfather"
+      }
+    },
+    {
+      "text": "Leave the gun take the cannoli",
+      "owner": "The Godfather",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Godfather"
+      }
+    },
+    {
+      "text": "Keep your friends close and your enemies closer",
+      "owner": "The Godfather",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Godfather"
+      }
+    },
+    {
+      "text": "Funny how",
+      "owner": "Goodfellas",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Goodfellas"
+      }
+    },
+    {
+      "text": "As far back as I can remember I always wanted to be a gangster",
+      "owner": "Goodfellas",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Goodfellas"
+      }
+    },
+    {
+      "text": "Run Forrest run",
+      "owner": "Forrest Gump",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Forrest Gump"
+      }
+    },
+    {
+      "text": "Life is like a box of chocolates",
+      "owner": "Forrest Gump",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Forrest Gump"
+      }
+    },
+    {
+      "text": "Stupid is as stupid does",
+      "owner": "Forrest Gump",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Forrest Gump"
+      }
+    },
+    {
+      "text": "Yo Adrian",
+      "owner": "Rocky",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Rocky"
+      }
+    },
+    {
+      "text": "I did it Adrian",
+      "owner": "Rocky",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Rocky"
+      }
+    },
+    {
+      "text": "Say hello to my little friend",
+      "owner": "Scarface",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Scarface"
+      }
+    },
+    {
+      "text": "Do I feel lucky",
+      "owner": "Dirty Harry",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Dirty Harry"
+      }
+    },
+    {
+      "text": "Go ahead make my day",
+      "owner": "Sudden Impact",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Sudden Impact"
+      }
+    },
+    {
+      "text": "Wanna know how I got these scars",
+      "owner": "The Dark Knight",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Dark Knight"
+      }
+    },
+    {
+      "text": "Some men just want to watch the world burn",
+      "owner": "The Dark Knight",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Dark Knight"
+      }
+    },
+    {
+      "text": "Why do we fall",
+      "owner": "Batman Begins",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Batman Begins"
+      }
+    },
+    {
+      "text": "You merely adopted the dark",
+      "owner": "The Dark Knight Rises",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Dark Knight Rises"
+      }
+    },
+    {
+      "text": "Are you not entertained",
+      "owner": "Gladiator",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Gladiator"
+      }
+    },
+    {
+      "text": "What we do in life echoes in eternity",
+      "owner": "Gladiator",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Gladiator"
+      }
+    },
+    {
+      "text": "Strength and honor",
+      "owner": "Gladiator",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Gladiator"
+      }
+    },
+    {
+      "text": "I volunteer as tribute",
+      "owner": "The Hunger Games",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Hunger Games"
+      }
+    },
+    {
+      "text": "Hello my name is Inigo Montoya",
+      "owner": "The Princess Bride",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Princess Bride"
+      }
+    },
+    {
+      "text": "Prepare to die",
+      "owner": "The Princess Bride",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Princess Bride"
+      }
+    },
+    {
+      "text": "Have fun storming the castle",
+      "owner": "The Princess Bride",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Princess Bride"
+      }
+    },
+    {
+      "text": "Anybody want a peanut",
+      "owner": "The Princess Bride",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Princess Bride"
+      }
+    },
+    {
+      "text": "Save Ferris",
+      "owner": "Ferris Bueller's Day Off",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Ferris Bueller's Day Off"
+      }
+    },
+    {
+      "text": "Bueller Bueller",
+      "owner": "Ferris Bueller's Day Off",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Ferris Bueller's Day Off"
+      }
+    },
+    {
+      "text": "Life moves pretty fast",
+      "owner": "Ferris Bueller's Day Off",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Ferris Bueller's Day Off"
+      }
+    },
+    {
+      "text": "I feel the need the need for speed",
+      "owner": "Top Gun",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Top Gun"
+      }
+    },
+    {
+      "text": "Talk to me Goose",
+      "owner": "Top Gun",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Top Gun"
+      }
+    },
+    {
+      "text": "You can be my wingman anytime",
+      "owner": "Top Gun",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Top Gun"
+      }
+    },
+    {
+      "text": "The Dude abides",
+      "owner": "The Big Lebowski",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Big Lebowski"
+      }
+    },
+    {
+      "text": "That's just like your opinion man",
+      "owner": "The Big Lebowski",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Big Lebowski"
+      }
+    },
+    {
+      "text": "That rug really tied the room together",
+      "owner": "The Big Lebowski",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Big Lebowski"
+      }
+    },
+    {
+      "text": "Get busy living or get busy dying",
+      "owner": "The Shawshank Redemption",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Shawshank Redemption"
+      }
+    },
+    {
+      "text": "Hope is a good thing",
+      "owner": "The Shawshank Redemption",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Shawshank Redemption"
+      }
+    },
+    {
+      "text": "In case I don't see ya",
+      "owner": "The Truman Show",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Truman Show"
+      }
+    },
+    {
+      "text": "Good afternoon good evening and good night",
+      "owner": "The Truman Show",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Truman Show"
+      }
+    },
+    {
+      "text": "You are a toy",
+      "owner": "Toy Story",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Toy Story"
+      }
+    },
+    {
+      "text": "Reach for the sky",
+      "owner": "Toy Story",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Toy Story"
+      }
+    },
+    {
+      "text": "We scare because we care",
+      "owner": "Monsters Inc",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Monsters Inc"
+      }
+    },
+    {
+      "text": "Put that thing back where it came from or so help me",
+      "owner": "Monsters Inc",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Monsters Inc"
+      }
+    },
+    {
+      "text": "I have just met you and I love you",
+      "owner": "Up",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Up"
+      }
+    },
+    {
+      "text": "Squirrel",
+      "owner": "Up",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Up"
+      }
+    },
+    {
+      "text": "Mine mine mine",
+      "owner": "Finding Nemo",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Finding Nemo"
+      }
+    },
+    {
+      "text": "P Sherman 42 Wallaby Way Sydney",
+      "owner": "Finding Nemo",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Finding Nemo"
+      }
+    },
+    {
+      "text": "No capes",
+      "owner": "The Incredibles",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Incredibles"
+      }
+    },
+    {
+      "text": "Where is my super suit",
+      "owner": "The Incredibles",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Incredibles"
+      }
+    },
+    {
+      "text": "Anyone can cook",
+      "owner": "Ratatouille",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Ratatouille"
+      }
+    },
+    {
+      "text": "Ka chow",
+      "owner": "Cars",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Cars"
+      }
+    },
+    {
+      "text": "I am speed",
+      "owner": "Cars",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Cars"
+      }
+    },
+    {
+      "text": "That'll do Donkey",
+      "owner": "Shrek",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Shrek"
+      }
+    },
+    {
+      "text": "Better out than in",
+      "owner": "Shrek",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Shrek"
+      }
+    },
+    {
+      "text": "Do you know the muffin man",
+      "owner": "Shrek",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Shrek"
+      }
+    },
+    {
+      "text": "Do you want to build a snowman",
+      "owner": "Frozen",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Frozen"
+      }
+    },
+    {
+      "text": "Some people are worth melting for",
+      "owner": "Frozen",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Frozen"
+      }
+    },
+    {
+      "text": "Remember who you are",
+      "owner": "The Lion King",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Lion King"
+      }
+    },
+    {
+      "text": "Everything the light touches",
+      "owner": "The Lion King",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Lion King"
+      }
+    },
+    {
+      "text": "Be our guest",
+      "owner": "Beauty and the Beast",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Beauty and the Beast"
+      }
+    },
+    {
+      "text": "Tale as old as time",
+      "owner": "Beauty and the Beast",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Beauty and the Beast"
+      }
+    },
+    {
+      "text": "A whole new world",
+      "owner": "Aladdin",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Aladdin"
+      }
+    },
+    {
+      "text": "Phenomenal cosmic powers",
+      "owner": "Aladdin",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Aladdin"
+      }
+    },
+    {
+      "text": "Under the sea",
+      "owner": "The Little Mermaid",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Little Mermaid"
+      }
+    },
+    {
+      "text": "Part of your world",
+      "owner": "The Little Mermaid",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Little Mermaid"
+      }
+    },
+    {
+      "text": "Oh bother",
+      "owner": "Winnie the Pooh",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Winnie the Pooh"
+      }
+    },
+    {
+      "text": "Silly old bear",
+      "owner": "Winnie the Pooh",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Winnie the Pooh"
+      }
+    },
+    {
+      "text": "World's best boss",
+      "owner": "The Office",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Office"
+      }
+    },
+    {
+      "text": "Identity theft is not a joke Jim",
+      "owner": "The Office",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Office"
+      }
+    },
+    {
+      "text": "I declare bankruptcy",
+      "owner": "The Office",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Office"
+      }
+    },
+    {
+      "text": "Dunder Mifflin Paper Company",
+      "owner": "The Office",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Office"
+      }
+    },
+    {
+      "text": "I am Beyonce always",
+      "owner": "The Office",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Office"
+      }
+    },
+    {
+      "text": "Smelly Cat",
+      "owner": "Friends",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Friends"
+      }
+    },
+    {
+      "text": "He's her lobster",
+      "owner": "Friends",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Friends"
+      }
+    },
+    {
+      "text": "Joey doesn't share food",
+      "owner": "Friends",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Friends"
+      }
+    },
+    {
+      "text": "Could I be wearing any more clothes",
+      "owner": "Friends",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Friends"
+      }
+    },
+    {
+      "text": "Valar Morghulis",
+      "owner": "Game of Thrones",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Game of Thrones"
+      }
+    },
+    {
+      "text": "Valar Dohaeris",
+      "owner": "Game of Thrones",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Game of Thrones"
+      }
+    },
+    {
+      "text": "Dracarys",
+      "owner": "Game of Thrones",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Game of Thrones"
+      }
+    },
+    {
+      "text": "Hold the door",
+      "owner": "Game of Thrones",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Game of Thrones"
+      }
+    },
+    {
+      "text": "A girl has no name",
+      "owner": "Game of Thrones",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Game of Thrones"
+      }
+    },
+    {
+      "text": "Fire and blood",
+      "owner": "Game of Thrones",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Game of Thrones"
+      }
+    },
+    {
+      "text": "I am the danger",
+      "owner": "Breaking Bad",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Breaking Bad"
+      }
+    },
+    {
+      "text": "Yeah science",
+      "owner": "Breaking Bad",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Breaking Bad"
+      }
+    },
+    {
+      "text": "Tread lightly",
+      "owner": "Breaking Bad",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Breaking Bad"
+      }
+    },
+    {
+      "text": "No more half measures",
+      "owner": "Breaking Bad",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Breaking Bad"
+      }
+    },
+    {
+      "text": "It's all good man",
+      "owner": "Better Call Saul",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Better Call Saul"
+      }
+    },
+    {
+      "text": "Soft Kitty",
+      "owner": "The Big Bang Theory",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Big Bang Theory"
+      }
+    },
+    {
+      "text": "Knock knock knock Penny",
+      "owner": "The Big Bang Theory",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Big Bang Theory"
+      }
+    },
+    {
+      "text": "I'm not crazy my mother had me tested",
+      "owner": "The Big Bang Theory",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Big Bang Theory"
+      }
+    },
+    {
+      "text": "Legend wait for it dary",
+      "owner": "How I Met Your Mother",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "How I Met Your Mother"
+      }
+    },
+    {
+      "text": "Have you met Ted",
+      "owner": "How I Met Your Mother",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "How I Met Your Mother"
+      }
+    },
+    {
+      "text": "Nothing good happens after 2 am",
+      "owner": "How I Met Your Mother",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "How I Met Your Mother"
+      }
+    },
+    {
+      "text": "Friends don't lie",
+      "owner": "Stranger Things",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Stranger Things"
+      }
+    },
+    {
+      "text": "Mornings are for coffee and contemplation",
+      "owner": "Stranger Things",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Stranger Things"
+      }
+    },
+    {
+      "text": "Welcome to Hawkins",
+      "owner": "Stranger Things",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Stranger Things"
+      }
+    },
+    {
+      "text": "Hellfire Club",
+      "owner": "Stranger Things",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Stranger Things"
+      }
+    },
+    {
+      "text": "Eat my shorts",
+      "owner": "The Simpsons",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Simpsons"
+      }
+    },
+    {
+      "text": "Don't have a cow man",
+      "owner": "The Simpsons",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Simpsons"
+      }
+    },
+    {
+      "text": "Excellent",
+      "owner": "The Simpsons",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Simpsons"
+      }
+    },
+    {
+      "text": "Ay caramba",
+      "owner": "The Simpsons",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Simpsons"
+      }
+    },
+    {
+      "text": "Oh my God they killed Kenny",
+      "owner": "South Park",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "South Park"
+      }
+    },
+    {
+      "text": "Respect my authoritah",
+      "owner": "South Park",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "South Park"
+      }
+    },
+    {
+      "text": "I'm ready",
+      "owner": "SpongeBob SquarePants",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [
+        "spongebob",
+        "bikini bottom",
+        "patrick star"
+      ],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "SpongeBob SquarePants"
+      }
+    },
+    {
+      "text": "Is mayonnaise an instrument",
+      "owner": "SpongeBob SquarePants",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "SpongeBob SquarePants"
+      }
+    },
+    {
+      "text": "No this is Patrick",
+      "owner": "SpongeBob SquarePants",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "SpongeBob SquarePants"
+      }
+    },
+    {
+      "text": "I'm a goofy goober",
+      "owner": "SpongeBob SquarePants",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "SpongeBob SquarePants"
+      }
+    },
+    {
+      "text": "Wubba lubba dub dub",
+      "owner": "Rick and Morty",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Rick and Morty"
+      }
+    },
+    {
+      "text": "I'm Pickle Rick",
+      "owner": "Rick and Morty",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Rick and Morty"
+      }
+    },
+    {
+      "text": "Get schwifty",
+      "owner": "Rick and Morty",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Rick and Morty"
+      }
+    },
+    {
+      "text": "The truth is out there",
+      "owner": "The X Files",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The X Files"
+      }
+    },
+    {
+      "text": "Trust no one",
+      "owner": "The X Files",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The X Files"
+      }
+    },
+    {
+      "text": "Allons y",
+      "owner": "Doctor Who",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Doctor Who"
+      }
+    },
+    {
+      "text": "Don't blink",
+      "owner": "Doctor Who",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Doctor Who"
+      }
+    },
+    {
+      "text": "Bigger on the inside",
+      "owner": "Doctor Who",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Doctor Who"
+      }
+    },
+    {
+      "text": "Bow ties are cool",
+      "owner": "Doctor Who",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Doctor Who"
+      }
+    },
+    {
+      "text": "We are the walking dead",
+      "owner": "The Walking Dead",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Walking Dead"
+      }
+    },
+    {
+      "text": "Look at the flowers",
+      "owner": "The Walking Dead",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Walking Dead"
+      }
+    },
+    {
+      "text": "Treat yo self",
+      "owner": "Parks and Recreation",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Parks and Recreation"
+      }
+    },
+    {
+      "text": "I know what I'm about son",
+      "owner": "Parks and Recreation",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Parks and Recreation"
+      }
+    },
+    {
+      "text": "Nine nine",
+      "owner": "Brooklyn Nine Nine",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Brooklyn Nine Nine"
+      }
+    },
+    {
+      "text": "Cool cool cool",
+      "owner": "Brooklyn Nine Nine",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Brooklyn Nine Nine"
+      }
+    },
+    {
+      "text": "No doubt no doubt",
+      "owner": "Brooklyn Nine Nine",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Brooklyn Nine Nine"
+      }
+    },
+    {
+      "text": "Ew David",
+      "owner": "Schitt's Creek",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Schitt's Creek"
+      }
+    },
+    {
+      "text": "Fold in the cheese",
+      "owner": "Schitt's Creek",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Schitt's Creek"
+      }
+    },
+    {
+      "text": "Best wishes warmest regards",
+      "owner": "Schitt's Creek",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Schitt's Creek"
+      }
+    },
+    {
+      "text": "Be a goldfish",
+      "owner": "Ted Lasso",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Ted Lasso"
+      }
+    },
+    {
+      "text": "Football is life",
+      "owner": "Ted Lasso",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Ted Lasso"
+      }
+    },
+    {
+      "text": "Believe",
+      "owner": "Ted Lasso",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Ted Lasso"
+      }
+    },
+    {
+      "text": "No soup for you",
+      "owner": "Seinfeld",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Seinfeld"
+      }
+    },
+    {
+      "text": "Serenity now",
+      "owner": "Seinfeld",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Seinfeld"
+      }
+    },
+    {
+      "text": "Yada yada yada",
+      "owner": "Seinfeld",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Seinfeld"
+      }
+    },
+    {
+      "text": "I can bring you in warm or I can bring you in cold",
+      "owner": "The Mandalorian",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Mandalorian"
+      }
+    },
+    {
+      "text": "Super Saiyan",
+      "owner": "Dragon Ball",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Dragon Ball"
+      }
+    },
+    {
+      "text": "Kamehameha",
+      "owner": "Dragon Ball",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Dragon Ball"
+      }
+    },
+    {
+      "text": "It's over 9000",
+      "owner": "Dragon Ball",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Dragon Ball"
+      }
+    },
+    {
+      "text": "Three Stripes",
+      "owner": "Adidas",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Adidas"
+      }
+    },
+    {
+      "text": "There is no finish line",
+      "owner": "Nike",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Nike"
+      }
+    },
+    {
+      "text": "Shot on iPhone",
+      "owner": "Apple",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Apple"
+      }
+    },
+    {
+      "text": "Disneyland Park",
+      "owner": "Disney",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Disney"
+      }
+    },
+    {
+      "text": "Disney California Adventure",
+      "owner": "Disney",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Disney"
+      }
+    },
+    {
+      "text": "Disney Springs",
+      "owner": "Disney",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Disney"
+      }
+    },
+    {
+      "text": "Animal Kingdom",
+      "owner": "Disney",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Disney"
+      }
+    },
+    {
+      "text": "Typhoon Lagoon",
+      "owner": "Disney",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Disney"
+      }
+    },
+    {
+      "text": "Blizzard Beach",
+      "owner": "Disney",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Disney"
+      }
+    },
+    {
+      "text": "Disneyland Paris",
+      "owner": "Disney",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Disney"
+      }
+    },
+    {
+      "text": "Tokyo DisneySea",
+      "owner": "Disney",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Disney"
+      }
+    },
+    {
+      "text": "Walt Disney World",
+      "owner": "Disney",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Disney"
+      }
+    },
+    {
+      "text": "Islands of Adventure",
+      "owner": "Universal",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Universal"
+      }
+    },
+    {
+      "text": "Universal Studios Florida",
+      "owner": "Universal",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Universal"
+      }
+    },
+    {
+      "text": "Epic Universe",
+      "owner": "Universal",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Universal"
+      }
+    },
+    {
+      "text": "Volcano Bay",
+      "owner": "Universal",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Universal"
+      }
+    },
+    {
+      "text": "Universal Studios Hollywood",
+      "owner": "Universal",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Universal"
+      }
+    },
+    {
+      "text": "Open happiness",
+      "owner": "Coca Cola",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Coca Cola"
+      }
+    },
+    {
+      "text": "It's the real thing",
+      "owner": "Coca Cola",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Coca Cola"
+      }
+    },
+    {
+      "text": "The choice of a new generation",
+      "owner": "Pepsi",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Pepsi"
+      }
+    },
+    {
+      "text": "For the love of it",
+      "owner": "Pepsi",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Pepsi"
+      }
+    },
+    {
+      "text": "Finger lickin good",
+      "owner": "KFC",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "KFC"
+      }
+    },
+    {
+      "text": "Eat fresh",
+      "owner": "Subway",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Subway"
+      }
+    },
+    {
+      "text": "Live mas",
+      "owner": "Taco Bell",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Taco Bell"
+      }
+    },
+    {
+      "text": "Think outside the bun",
+      "owner": "Taco Bell",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Taco Bell"
+      }
+    },
+    {
+      "text": "America runs on Dunkin",
+      "owner": "Dunkin",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Dunkin"
+      }
+    },
+    {
+      "text": "Red Bull gives you wings",
+      "owner": "Red Bull",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Red Bull"
+      }
+    },
+    {
+      "text": "Melts in your mouth not in your hands",
+      "owner": "M and Ms",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "M and Ms"
+      }
+    },
+    {
+      "text": "Have a break have a Kit Kat",
+      "owner": "Kit Kat",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Kit Kat"
+      }
+    },
+    {
+      "text": "You're not you when you're hungry",
+      "owner": "Snickers",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Snickers"
+      }
+    },
+    {
+      "text": "Betcha can't eat just one",
+      "owner": "Lay's",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Lay's"
+      }
+    },
+    {
+      "text": "Once you pop you can't stop",
+      "owner": "Pringles",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Pringles"
+      }
+    },
+    {
+      "text": "The best or nothing",
+      "owner": "Mercedes Benz",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Mercedes Benz"
+      }
+    },
+    {
+      "text": "Vorsprung durch Technik",
+      "owner": "Audi",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Audi"
+      }
+    },
+    {
+      "text": "Let's go places",
+      "owner": "Toyota",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Toyota"
+      }
+    },
+    {
+      "text": "A diamond is forever",
+      "owner": "De Beers",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "De Beers"
+      }
+    },
+    {
+      "text": "Maybe she's born with it",
+      "owner": "Maybelline",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Maybelline"
+      }
+    },
+    {
+      "text": "There are some things money can't buy",
+      "owner": "Mastercard",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Mastercard"
+      }
+    },
+    {
+      "text": "Like a good neighbor",
+      "owner": "State Farm",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "State Farm"
+      }
+    },
+    {
+      "text": "You're in good hands",
+      "owner": "Allstate",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Allstate"
+      }
+    },
+    {
+      "text": "Can you hear me now",
+      "owner": "Verizon",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Verizon"
+      }
+    },
+    {
+      "text": "Dream On",
+      "owner": "Aerosmith",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Aerosmith"
+      }
+    },
+    {
+      "text": "Another One Bites the Dust",
+      "owner": "Queen",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Queen"
+      }
+    },
+    {
+      "text": "Don't Stop Me Now",
+      "owner": "Queen",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Queen"
+      }
+    },
+    {
+      "text": "We Are the Champions",
+      "owner": "Queen",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Queen"
+      }
+    },
+    {
+      "text": "Radio Ga Ga",
+      "owner": "Queen",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Queen"
+      }
+    },
+    {
+      "text": "Blank Space",
+      "owner": "Taylor Swift",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Taylor Swift"
+      }
+    },
+    {
+      "text": "Bad Blood",
+      "owner": "Taylor Swift",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Taylor Swift"
+      }
+    },
+    {
+      "text": "Love Story",
+      "owner": "Taylor Swift",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Taylor Swift"
+      }
+    },
+    {
+      "text": "Cruel Summer",
+      "owner": "Taylor Swift",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Taylor Swift"
+      }
+    },
+    {
+      "text": "Anti Hero",
+      "owner": "Taylor Swift",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Taylor Swift"
+      }
+    },
+    {
+      "text": "All Too Well",
+      "owner": "Taylor Swift",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Taylor Swift"
+      }
+    },
+    {
+      "text": "You Belong With Me",
+      "owner": "Taylor Swift",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Taylor Swift"
+      }
+    },
+    {
+      "text": "Wildest Dreams",
+      "owner": "Taylor Swift",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Taylor Swift"
+      }
+    },
+    {
+      "text": "Look What You Made Me Do",
+      "owner": "Taylor Swift",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Taylor Swift"
+      }
+    },
+    {
+      "text": "Let It Be",
+      "owner": "The Beatles",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Beatles"
+      }
+    },
+    {
+      "text": "Here Comes the Sun",
+      "owner": "The Beatles",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Beatles"
+      }
+    },
+    {
+      "text": "Come Together",
+      "owner": "The Beatles",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Beatles"
+      }
+    },
+    {
+      "text": "Strawberry Fields Forever",
+      "owner": "The Beatles",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Beatles"
+      }
+    },
+    {
+      "text": "Penny Lane",
+      "owner": "The Beatles",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "The Beatles"
+      }
+    },
+    {
+      "text": "Smooth Criminal",
+      "owner": "Michael Jackson",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Michael Jackson"
+      }
+    },
+    {
+      "text": "Man in the Mirror",
+      "owner": "Michael Jackson",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Michael Jackson"
+      }
+    },
+    {
+      "text": "Black or White",
+      "owner": "Michael Jackson",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Michael Jackson"
+      }
+    },
+    {
+      "text": "Livin on a Prayer",
+      "owner": "Bon Jovi",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Bon Jovi"
+      }
+    },
+    {
+      "text": "You Give Love a Bad Name",
+      "owner": "Bon Jovi",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Bon Jovi"
+      }
+    },
+    {
+      "text": "Don't Stop Believin",
+      "owner": "Journey",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Journey"
+      }
+    },
+    {
+      "text": "Highway to Hell",
+      "owner": "AC DC",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "AC DC"
+      }
+    },
+    {
+      "text": "Back in Black",
+      "owner": "AC DC",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "AC DC"
+      }
+    },
+    {
+      "text": "Another Brick in the Wall",
+      "owner": "Pink Floyd",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Pink Floyd"
+      }
+    },
+    {
+      "text": "Comfortably Numb",
+      "owner": "Pink Floyd",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": false,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Pink Floyd"
+      }
+    },
+    {
+      "text": "Wish You Were Here",
+      "owner": "Pink Floyd",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Pink Floyd"
+      }
+    },
+    {
+      "text": "Go Outside",
+      "owner": "Nonso Amadi",
+      "group": "catchphrase",
+      "needs_cue": true,
+      "cues": [],
+      "cue_only": true,
+      "source": {
+        "status": "unverified",
+        "work_or_brand": "Nonso Amadi"
+      }
+    }
+  ]
+}

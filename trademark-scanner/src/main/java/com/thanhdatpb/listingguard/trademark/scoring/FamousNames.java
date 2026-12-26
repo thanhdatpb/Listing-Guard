@@ -113,6 +113,7 @@ public final class FamousNames {
     private record Phrase(String text, String owner, Group group, boolean needsCue, List<String> tokens, Set<List<String>> cues, String instead, boolean cueOnly) {
     }
 
+    private final TextNormalizer spelling;
     private final NameVariants variants;
     private static final Map<Map.Entry<FamousNameSettings, NormalizationSettings>, NameVariants> INDEX = new ConcurrentHashMap<>();
 
@@ -128,6 +129,31 @@ public final class FamousNames {
         document("us-sports-teams.v1.json").path("teams").forEach(team -> index.add(normalizer.normalizeMark(team.path("full_name").asText())));
         items("event-terms.v1.json").forEach(event -> event.path("terms").forEach(term -> index.add(normalizer.normalizeMark(term.asText()))));
         return index;
+    }
+
+    /** The canonical spelling also identifies a title written without spaces. */
+    public String canonical(Match match) {
+        return spelling.normalizeMark(match.name());
+    }
+
+    public boolean uncuedTitle(Match match, List<List<String>> texts, Supplier<List<List<String>>> beside) {
+        if (match.group() != Group.ENTITY && match.group() != Group.CHARACTER && match.group() != Group.CHARACTER_ORDINARY_SENSE) {
+            return false;
+        }
+        String form = canonical(match);
+        boolean listed = fame.phrase(form);
+        if (!listed && (!Set.of("film", "series", "game", "character", "franchise").contains(match.kind())
+                || !form.contains(" ") || !spelling.tokenTexts(form).stream().allMatch(CommonWordFilter.shipped()::isScowlWord))) {
+            return false;
+        }
+        Set<List<String>> cues = new HashSet<>(fame.kindCues(match.kind()));
+        fame.addCues(form, cues);
+        Name character = characters.get(form);
+        if (character != null) {
+            cues.addAll(character.cues());
+        }
+        return !anyStands(cues, texts, match.text(), match.start(), match.endExclusive(), false)
+                && !anyStands(cues, beside.get(), -1, -1, -1, false);
     }
 
     public long variantMapBytes() {
@@ -162,6 +188,7 @@ public final class FamousNames {
     public FamousNames(FamousNameSettings settings, NormalizationSettings normalization) {
         TextNormalizer normalizer = new TextNormalizer(normalization);
         this.settings = settings;
+        this.spelling = normalizer;
         this.teams = SportsTeams.shipped(normalizer);
         this.events = EventTerms.shipped(normalizer);
         this.entities = SNAPSHOTS.computeIfAbsent(Map.entry("matching/" + settings.entities(), normalization),
@@ -357,7 +384,7 @@ public final class FamousNames {
                     list.find(texts, beside, text, start, entries);
                 }
                 if (fame != null) {
-                    fame.find(texts, beside, printed, text, start, found);
+                    fame.find(texts, beside, printed, variants != null, text, start, found);
                 }
             }
             for (NamedEntries.Found entry : entries) {

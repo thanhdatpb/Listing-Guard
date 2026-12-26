@@ -19,7 +19,7 @@ public record TrademarkNoiseProperties(
         @DefaultValue("false") boolean enabled,
         @DefaultValue(TrademarkNoiseProperties.RULESET) String ruleset) {
 
-    public static final String RULESET = "classpath:rulesets/trademark-risk-2026-12k.yaml";
+    public static final String RULESET = "classpath:rulesets/trademark-risk-2026-12l.yaml";
 
     public static final TrademarkNoiseProperties OFF = new TrademarkNoiseProperties(false, RULESET);
 }

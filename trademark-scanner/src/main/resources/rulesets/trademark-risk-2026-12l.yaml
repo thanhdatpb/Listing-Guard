@@ -686,12 +686,12 @@ rules:
       characters.v2.json: 268923a6c00cdd43545667da0e23e6c665575068354be670c7bfa2ad1b75b10b
       us-sports-teams.v1.json: a383e62ab71f0128a9b7c5a77db248a463b522f9eb149ca79efc6038ab0edc76
       event-terms.v1.json: 98510b6f852d22aa5c57b9fe93d681d21ba1b288287989f52fa95d5ef97aba2a
-      famous-entities.v3.jsonl.gz: f071c17905973e8b2e4ebd30d9e9aa571ce1de8811120919b4ce54e3aaae1295
-      slogans-and-nicknames.v3.json: d8e87a27949779ed83dcdfcb43fe25f968fc0be00d096a7d0bd938868ca26a4e
+      famous-entities.v4.jsonl.gz: fc5f2a875d2101f938939d6213a139995b1b0287cf29b515cc7fb44a7e540d22
+      slogans-and-nicknames.v4.json: 541eaa2640d36da2a5306f30088a385c2950a194d6e5f87ea8a159446cde59a2
       college-teams.v1.json: 251e24e8d78898da83f43438a02f50f20e5cfadd8caf0ec0df6507127e41e4fb
-      organisations.v1.json: 69b3d0c7f6489e2518ef651bfa7ad6de940fc3b31cf1741cc3a73bd264dedd55
-      famous-people.v2.jsonl.gz: a40c436e8cb32e394b0275eb5545783811ce45d7c977ae5a3e504f3e569c8254
-      fame.v1.json: f838de229807875a6f4e30d2d88b5c7ce6db50317abb321844f4eb724a83b277
+      organisations.v2.json: 70eb181b2a93dac99c60b3ddfe75559de2ed92941b03f6ecbad37e6bd15199f2
+      famous-people.v3.jsonl.gz: 047b49af309ed112ed7198eeae99ba6b060755accd282032c40c4154d37aebd7
+      fame.v2.json: e46440cfa9842b95f601b5d2cbd39954ee80679b99f627491e285c49b60cfb43
       historic-names.v1.jsonl.gz: 16f41a16bdf2eb0015b3e1880264bc62c63a23394b309e8dbc29712422e26217
       plain-uses.v1.json: a5811929f3563c6f69dde5e7f394e17418a70a9814799f1d9ac7148c6ff6683b
     # Of a character and a team too, the franchise, the owner, the league, the sport or the full name of the team counts wherever it stands in
@@ -700,6 +700,8 @@ rules:
     # ADR-135: the full name of a person of famous-people is `full_name` in these fields and in printed text, and `person` elsewhere.
     full_name_fields: [title, tags]
     # ADR-138: a name of the lists is "Cần sửa ngay" in these fields and in printed text, and "Nên xem" elsewhere, whatever its words and class.
+    title_min_classes: 2
+    pod_classes: [9, 14, 16, 18, 20, 21, 24, 25, 27, 28]
     joined_min_letters: 7
     split_min_letters: 3
     variant_min_letters: 6
@@ -783,7 +785,7 @@ rules:
         risk: HIGH
         message: "'{token}' ở {field} là tên người thật nổi tiếng '{name}' (nguồn Wikidata). Bỏ tên này, hoặc chỉ giữ khi shop có quyền dùng tên và hình của người đó. Đây là cảnh báo từ danh sách tên nổi tiếng của hệ thống, không phải kết quả tra cứu đăng ký nhãn hiệu.{catalog}"
         suggestion: "Bỏ '{name}' ở {field}, hoặc chỉ giữ khi shop có quyền dùng tên và hình của người đó. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
-      # The list slogans-and-nicknames.v3.json. A phrase of one of the next four groups is distinctive, or it needs a cue and has it.
+      # The list slogans-and-nicknames.v4.json. A phrase of one of the next four groups is distinctive, or it needs a cue and has it.
       # The placeholder detail says whose it is.
       # An advertising slogan.
       slogan:

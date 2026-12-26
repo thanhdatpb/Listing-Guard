@@ -49,7 +49,7 @@ import java.util.TreeSet;
  */
 public final class ServedRulesetEval {
 
-    static final String DEFAULT_RULESET = "rulesets/trademark-risk-2026-12k.yaml";
+    static final String DEFAULT_RULESET = "rulesets/trademark-risk-2026-12l.yaml";
     /** The ruleset served before: the report counts the rows the lists alone say less about than it did. */
     static final String BEFORE_RULESET = "rulesets/trademark-risk-2026-12i.yaml";
 
@@ -202,6 +202,27 @@ public final class ServedRulesetEval {
                         totals.add(check(scanner, new Row(set, String.valueOf(++id), resource, TrademarkCheckInput.ofTitle(title), image, List.of(title), classes)));
                     }
                     variants.put(set + " | all", totals);
+                }
+            }
+            if (ruleset.famousName() != null && ruleset.famousName().variants() != null) {
+                String path = env.getOrDefault("LG_EVAL_RULESET", DEFAULT_RULESET).replaceFirst("^classpath:", "");
+                try (var in = ServedRulesetEval.class.getResourceAsStream("/" + path)) {
+                    String yaml = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                    for (int classes : List.of(1, 3)) {
+                        var alternative = TrademarkRulesetLoader.parse(yaml.replace("title_min_classes: 2", "title_min_classes: " + classes))
+                                .withCommonWords(ruleset.noise().words());
+                        TrademarkScanner compare = new TrademarkScanner(alternative, counter);
+                        var totals = new Totals();
+                        try (var samples = ServedRulesetEval.class.getResourceAsStream("/matching/adr141-clean.txt")) {
+                            for (String sample : new String(samples.readAllBytes(), StandardCharsets.UTF_8).lines().toList()) {
+                                String title = sample + " shirt";
+                                var product = ListingClasses.resolve(alternative.noise(), "AMAZON",
+                                        new ListingClasses.Product("SHIRT", null, title), Set.of()).orElse(null);
+                                totals.add(check(compare, new Row("clean", "", "clean", TrademarkCheckInput.ofTitle(title), "", List.of(title), product)));
+                            }
+                        }
+                        variants.put("clean " + classes + " | all", totals);
+                    }
                 }
             }
             for (Row row : names) {

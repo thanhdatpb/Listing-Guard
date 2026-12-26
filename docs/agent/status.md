@@ -1,5 +1,7 @@
 # Feature status, history and roadmap
 
+- [Check everyday titles against context and live POD classes](../adr/ADR-142-titles-and-lines.md) (ADR-142).
+
 - [Recognise joined and split names in candidate 2026-12l](../adr/ADR-141-joined-names.md) (ADR-141).
 
 Paths in code formatting are repository-relative. This page includes historical design notes. See the release notes for the current deployment target.

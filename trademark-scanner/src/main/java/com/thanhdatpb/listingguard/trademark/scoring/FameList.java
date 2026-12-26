@@ -151,7 +151,16 @@ final class FameList {
         return tokens.get(0);
     }
 
-    /** Whether the list itself decides this match form. */
+    void addCues(String form, Set<List<String>> result) {
+        byFirst.getOrDefault(form.split(" ", 2)[0], List.of()).stream()
+                .filter(entry -> String.join(" ", entry.tokens()).equals(form)).forEach(entry -> result.addAll(entry.cues()));
+    }
+
+    boolean phrase(String form) {
+        return byFirst.getOrDefault(form.split(" ", 2)[0], List.of()).stream()
+                .anyMatch(entry -> entry.type() == Type.PHRASE && String.join(" ", entry.tokens()).equals(form));
+    }
+
     boolean lists(String form) {
         return forms.contains(form);
     }
@@ -210,7 +219,7 @@ final class FameList {
     }
 
     /** The names of the list that start at {@code start} of the text {@code text}. */
-    void find(List<List<String>> texts, Supplier<List<List<String>>> beside, boolean printed, int text, int start, List<FamousNames.Match> found) {
+    void find(List<List<String>> texts, Supplier<List<List<String>>> beside, boolean printed, boolean includeTitles, int text, int start, List<FamousNames.Match> found) {
         List<String> tokens = texts.get(text);
         for (Entry entry : byFirst.getOrDefault(tokens.get(start), List.of())) {
             int end = start + entry.tokens().size();
@@ -219,7 +228,7 @@ final class FameList {
             }
             boolean cued = entry.type() != Type.NAME && (FamousNames.anyStands(entry.cues(), texts, text, start, end, false)
                     || FamousNames.anyStands(entry.cues(), beside.get(), -1, -1, -1, false));
-            if (entry.type() == Type.PHRASE && !cued && !(printed && start == 0 && end == tokens.size())) {
+            if (!includeTitles && entry.type() == Type.PHRASE && !cued && !(printed && start == 0 && end == tokens.size())) {
                 continue;
             }
             FamousNames.Group group = entry.type() == Type.EVERYDAY && !cued ? FamousNames.Group.EVERYDAY_NAME : FamousNames.Group.ENTITY;

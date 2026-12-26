@@ -32,7 +32,7 @@ public record FamousNameSettings(Map<FamousNames.Group, Text> groups, int ownerC
                                  String phrases, boolean allTexts, String instead, Map<String, Guard> guards, List<String> namedLists, Set<String> fullNameFields,
                                  String entities, Fame fame, Variants variants) {
 
-    public record Variants(int joined, int split, int typo, Set<String> excluded) {
+    public record Variants(int joined, int split, int typo, Set<String> excluded, int titleClasses, Set<Integer> podClasses) {
     }
 
     /**

@@ -316,7 +316,8 @@ public final class TrademarkRulesetLoader {
         FamousNameSettings.Fame fame = fameList == null ? null : parseFame(section, fameList, historicList, plainList);
         int joined = section.optionalInteger("joined_min_letters", 7, 50, 0);
         FamousNameSettings.Variants variants = joined == 0 ? null : new FamousNameSettings.Variants(joined,
-                section.integer("split_min_letters", 3, 20), section.integer("variant_min_letters", 6, 50), words.words());
+                section.integer("split_min_letters", 3, 20), section.integer("variant_min_letters", 6, 50), words.words(),
+                section.integer("title_min_classes", 1, 3), Set.copyOf(section.integers("pod_classes", 1, 45)));
         section.finish();
         List<String> namedLists = java.util.stream.Stream.of(colleges, organisations, people).filter(java.util.Objects::nonNull).toList();
         return new FamousNameSettings(texts, cueWords, minLetters, ordinary, cueOnly, characters, phrases, allTexts, instead, guards, namedLists, fullNameFields,

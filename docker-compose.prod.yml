@@ -175,7 +175,7 @@ services:
       # the ruleset the switch above serves; ...-12j.yaml goes back to the one before famous names at "Cần sửa ngay" and fewer findings (ADR-138, ADR-139),
       # ...-12i.yaml before ADR-134, ...-12h.yaml before ADR-130, ...-12f.yaml without slogans and nicknames (ADR-122), ...-12e.yaml without well-known
       # names (ADR-115), ...-12c.yaml before ADR-114
-      LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET:-classpath:rulesets/trademark-risk-2026-12k.yaml}
+      LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET:-classpath:rulesets/trademark-risk-2026-12l.yaml}
       LISTING_GUARD_TRADEMARK_CATALOG_VERSION: ${TRADEMARK_CATALOG_VERSION:-}
       # true serves the latest activation of the catalog log instead (uspto-sync, ADR-009 PR A2d); then leave TRADEMARK_CATALOG_VERSION empty
       LISTING_GUARD_TRADEMARK_ACTIVATION_FOLLOW: ${TRADEMARK_FOLLOW_ACTIVATION:-false}
@@ -371,7 +371,7 @@ services:
       LISTING_GUARD_TRADEMARK_ACTIVATION_FOLLOW: ${TRADEMARK_FOLLOW_ACTIVATION:-false}
       LISTING_GUARD_TRADEMARK_RULESET: ${LISTING_GUARD_TRADEMARK_RULESET:-classpath:rulesets/trademark-risk-2026-11b.yaml}
       LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_ENABLED:-false}
-      LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET:-classpath:rulesets/trademark-risk-2026-12k.yaml}
+      LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET:-classpath:rulesets/trademark-risk-2026-12l.yaml}
     volumes:
       - ./operator:/operator:ro
 

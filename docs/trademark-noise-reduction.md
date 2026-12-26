@@ -1,6 +1,13 @@
 # Giảm nhiễu cảnh báo trademark (ADR-082 §1, ADR-088, ADR-114, ADR-115, ADR-122, ADR-129, ADR-130, ADR-131, ADR-134, ADR-135, ADR-138, ADR-139)
 
-Mặc định **tắt**. Bật thì lượt quét dùng ruleset `trademark-risk-2026-12k` (12b, rồi 12c của ADR-088, 12e của ADR-114, 12f của ADR-115, 12g của ADR-122, 12h của ADR-129, 12i của ADR-130 và ADR-131, 12j của ADR-134 và ADR-135, 12k của ADR-138 và ADR-139; mỗi bản chép bản trước và thêm luật): một phát hiện catalog trùng **chính xác một từ tiếng Anh thông thường**, của nhãn đăng ký
+## Bản 2026-12l đang phục vụ khi bật giảm nhiễu
+
+[ADR-141](adr/ADR-141-joined-names.md) nhận tên viết liền, tách từ và lỗi chính tả.
+[ADR-142](adr/ADR-142-titles-and-lines.md) xét ngữ cảnh và hai nhóm Nice cho tên phim dùng từ thường.
+Quay lại bằng `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12k.yaml` rồi tạo lại api.
+
+
+Mặc định **tắt**. Bật thì lượt quét dùng ruleset `trademark-risk-2026-12l` (12b, rồi 12c của ADR-088, 12e của ADR-114, 12f của ADR-115, 12g của ADR-122, 12h của ADR-129, 12i của ADR-130 và ADR-131, 12j của ADR-134 và ADR-135, 12k của ADR-138 và ADR-139; mỗi bản chép bản trước và thêm luật): một phát hiện catalog trùng **chính xác một từ tiếng Anh thông thường**, của nhãn đăng ký
 **ngoài Nice Class của listing**, xuống mức INFO trong kho listing. Đây là heuristic nội bộ, chưa được kiểm chứng (`source: unverified`), không phải kết luận pháp lý.
 
 ## Khi nào hạ xuống INFO
@@ -125,7 +132,7 @@ Pack 12j (và 12k) còn đọc ba danh sách mới và bản 3 của danh sách 
 "Army green", "navy blue", "air dry", "Red Cross stitch" không báo gì. "Let It Go" chỉ báo khi có từ về phim hoặc ca sĩ. Trang "Chất lượng kiểm" xếp nguyên nhân ở ô thương hiệu lên đầu, để lead cho phép
 thương hiệu của chính shop trong dự án.
 
-## Tên nổi tiếng đứng trước từ thường (ADR-138, pack 12k, đang phục vụ)
+## Tên nổi tiếng đứng trước từ thường (ADR-138, pack 12k)
 
 Bản `trademark-risk-2026-12k` là 12j cộng các điểm dưới đây ([ADR-138](adr/ADR-138-a-famous-name-is-never-lost-among-ordinary-words.md)) và mục "Ít phát hiện hơn" bên dưới.
 
@@ -157,7 +164,7 @@ Với 12i:
 2. Không thì **Nhóm Nice mặc định** của project (`/console/projects/{id}/nice-classes`; OWNER và LEAD sửa; mỗi lần đổi ghi một dòng log; đổi thì các tài khoản của project được rà lại một lượt).
 3. Không có cả hai: không xác định.
 
-12j và 12k (đang phục vụ) thêm category của Etsy (sau bước 1) và tên sản phẩm trong title (sau bước 2), xem mục trên.
+12j và 12k thêm category của Etsy (sau bước 1) và tên sản phẩm trong title (sau bước 2), xem mục trên.
 
 ## Danh sách từ
 
