@@ -52,6 +52,8 @@ public class UsptoOdpCheckRunner implements ApplicationRunner {
     private final PrintStream out;
     private final Clock clock;
 
+    // two constructors: the container has to be told which one is its own
+    @org.springframework.beans.factory.annotation.Autowired
     public UsptoOdpCheckRunner(UsptoSyncProperties properties, UsptoConvertProperties convert, ResourceLoader resources) {
         this(properties, convert, resources, System.out, Clock.systemUTC());
     }
