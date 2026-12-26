@@ -71,5 +71,6 @@ class TitlesAndLinesTest {
         assertThat(highest(printed("Friends We were on a break"))).isEqualTo(RiskLevel.HIGH);
         assertThat(printed("As you wish")).noneMatch(f -> f.message().contains("The Princess Bride"));
         assertThat(highest(title("Easter Bunny movie"))).isEqualTo(RiskLevel.HIGH);
+        assertThat(printed("Chillin with my peeps")).noneMatch(f -> f.message().contains("Chilli"));
     }
 }
