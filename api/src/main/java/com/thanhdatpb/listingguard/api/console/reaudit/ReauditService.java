@@ -268,7 +268,8 @@ public class ReauditService {
 
     private String trademark(UUID clientId, EditorMarketplace marketplace, Input input, State state, List<Found> found) {
         try {
-            TrademarkCheckResult result = trademarks.check(clientId, new CheckRequest(marketplace.code(), input.listing()));
+            TrademarkCheckResult result = trademarks.checkApp(clientId, null, new CheckRequest(marketplace.code(), input.listing()),
+                    null, null, null, com.thanhdatpb.listingguard.api.trademark.AppEvidence.bulk()).result();
             if (result.catalogStatus() == TrademarkCheckResult.CatalogStatus.SERVED && state.catalogVersion == null) {
                 state.catalogVersion = result.catalogVersion();
             }

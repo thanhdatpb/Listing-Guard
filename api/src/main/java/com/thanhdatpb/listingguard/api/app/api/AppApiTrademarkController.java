@@ -49,6 +49,9 @@ class AppApiTrademarkController {
     record EmailRequest(boolean enabled) {
     }
 
+    @org.springframework.beans.factory.annotation.Value("${listing-guard.app.trademark.enabled:false}")
+    private boolean enabled;
+
     private final AppApiSupport support;
     private final ObjectProvider<TrademarkScreen> screens;
 
@@ -59,7 +62,7 @@ class AppApiTrademarkController {
 
     private TrademarkScreen screen() {
         TrademarkScreen screen = screens.getIfAvailable();
-        if (screen == null) {
+        if (!enabled || screen == null) {
             throw support.missing();
         }
         return screen;

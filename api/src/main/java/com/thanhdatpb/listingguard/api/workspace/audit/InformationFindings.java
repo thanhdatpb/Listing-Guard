@@ -29,10 +29,14 @@ public final class InformationFindings {
      * @return every finding that is not information of the catalog, the examples, and the total when some were left out
      */
     static List<NewFinding> capped(List<NewFinding> findings, int examples, Predicate<String> spokenOf) {
+        return capped(findings, examples, 0, spokenOf);
+    }
+
+    static List<NewFinding> capped(List<NewFinding> findings, int examples, int omitted, Predicate<String> spokenOf) {
         List<NewFinding> kept = new ArrayList<>(findings.size());
         Set<String> shown = new HashSet<>();
-        int information = 0;
-        int left = 0;
+        int information = omitted;
+        int left = omitted;
         String catalogVersion = null;
         for (NewFinding finding : findings) {
             if (!informs(finding)) {

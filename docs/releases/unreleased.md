@@ -1,5 +1,7 @@
 # Unreleased changes
 
+- [Keep the evidence shown on listing pages and shorten superseded check retention](../adr/ADR-143-lighter-checks.md) (ADR-143).
+
 - [Check everyday titles against context and live POD classes](../adr/ADR-142-titles-and-lines.md) (ADR-142).
 
 - [Recognise joined and split names in candidate 2026-12l](../adr/ADR-141-joined-names.md) (ADR-141).

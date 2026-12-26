@@ -187,6 +187,17 @@ class TrademarkScreenIntegrationTest extends AppApiTestBase {
     }
 
     @Test
+    void aProjectWithOnlyDraftsLinksToTheDraftsTheReaderCanSee() throws Exception {
+        jdbc.update("DELETE FROM workspace_alert WHERE client_id = ?", CLIENT);
+        jdbc.update("UPDATE workspace_listing SET status = 'DRAFT' WHERE client_id = ?", CLIENT);
+        JsonNode lead = view("lead", "?project=" + ALPHA).path("empty");
+        assertThat(lead.path("code").asText()).isEqualTo("NO_LIVE");
+        assertThat(lead.path("action").path("code").asText()).isEqualTo("/app/listings?tab=DRAFT&project=" + ALPHA);
+        assertThat(lead.path("action").path("label").asText()).contains("3");
+        assertThat(view("seller", "").path("empty").path("action").path("label").asText()).contains("2");
+    }
+
+    @Test
     void withoutACatalogTheScreenSaysThereIsNoDataAndOnlyAnAdminIsOfferedTheWayToSeeWhy() throws Exception {
         jdbc.update("DELETE FROM workspace_alert WHERE client_id = ?", CLIENT);
         JsonNode lead = view("lead", "");
@@ -242,7 +253,9 @@ class TrademarkScreenIntegrationTest extends AppApiTestBase {
                 + "ARRAY[21, 25]::smallint[], 'REGISTERED', ARRAY['other:77', 'uspto:91234567', 'uspto:91234568'])", catalog);
         jdbc.update("UPDATE workspace_alert SET catalog_version = ? WHERE client_id = ? AND subject = 'demomark'", version, CLIENT);
 
-        JsonNode demo = view("lead", "?tab=NOW").path("marks").get(0);
+        JsonNode page = view("lead", "?tab=NOW");
+        assertThat(page.path("header").path("dataDate").asText()).doesNotContain("2020");
+        JsonNode demo = page.path("marks").get(0);
 
         assertThat(demo.path("label").asText()).isEqualTo("Demomark");
         assertThat(demo.path("detail").asText()).contains("21, 25").contains("91234567");

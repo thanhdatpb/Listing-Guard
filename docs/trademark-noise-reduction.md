@@ -1,5 +1,17 @@
 # Giảm nhiễu cảnh báo trademark (ADR-082 §1, ADR-088, ADR-114, ADR-115, ADR-122, ADR-129, ADR-130, ADR-131, ADR-134, ADR-135, ADR-138, ADR-139)
 
+### Lưu kết quả và kiểm tra trang Trademark
+
+Từ [ADR-143](adr/ADR-143-lighter-checks.md), ứng dụng lưu tối đa mười ví dụ thông tin từ catalog cùng số còn lại theo quy tắc.
+Các nhãn cần để giải thích cảnh báo vẫn được giữ. Kết quả đầy đủ của API có khóa riêng.
+Sau bảy ngày chỉ dọn sớm lần kiểm listing đã có kết quả đầy đủ mới hơn và không còn tham chiếu cần giữ.
+
+Trên VPS đã cập nhật, chạy `bash scripts/vps/trademark-setup.sh check` để xem cài đặt còn thiếu.
+Để hiện trang, cần `LISTING_GUARD_APP_TRADEMARK_ENABLED=true`, `LISTING_GUARD_WORKSPACE_ALERTS_MODE=project`
+và các thành phần workspace, console, audit, projects. Khi tắt, chỉ chủ tài khoản thấy mục này cùng lời giải thích.
+Ngày dữ liệu theo catalog đang phục vụ. Nếu chưa có listing đang bán và không có cảnh báo cần sửa ngay,
+liên kết bản nháp chỉ tính những listing người xem có quyền xem.
+
 ## Bản 2026-12l đang phục vụ khi bật giảm nhiễu
 
 [ADR-141](adr/ADR-141-joined-names.md) nhận tên viết liền, tách từ và lỗi chính tả.

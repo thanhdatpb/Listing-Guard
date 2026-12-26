@@ -85,6 +85,9 @@ public class AppWebNav {
     private final ObjectProvider<ListingIndexScreen> listings;
     private final ScreenAccess screens;
     private final WorkspaceAccess access;
+    @org.springframework.beans.factory.annotation.Value("${listing-guard.app.trademark.enabled:false}")
+    private boolean trademarkEnabled;
+
     private final ObjectProvider<TrademarkScreen> trademarks;
     private final ObjectProvider<ListingPreviewScreen> previews;
     private final ObjectProvider<DesignHandoffScreen> designs;
@@ -133,6 +136,7 @@ public class AppWebNav {
                 .findFirst().orElseGet(() -> roleLabel(viewer, view));
         Map<String, Boolean> flags = new java.util.HashMap<>();
         flags.put("PREVIEW_STUDIO", previews.getIfAvailable() != null);
+        flags.put("TRADEMARK_OFF", viewer.owner() && (!trademarkEnabled || trademarks.getIfAvailable() == null));
         flags.put("STYLE_GUIDE", ScreenAccess.appStyleGuide(viewer));
         // ADR-111: the shell of a person who only checks designs has no search and no project picker, which would lead to nothing of theirs
         flags.put("DESIGN_ONLY", viewer.designerOnly());
@@ -301,7 +305,7 @@ public class AppWebNav {
 
     /** The alerts by mark (ADR-086). */
     private Link trademark(Viewer viewer, String project) {
-        if (viewer.trademarkReviewer() && trademarks.getIfAvailable() == null) {
+        if (!viewer.owner() && (!trademarkEnabled || trademarks.getIfAvailable() == null)) {
             return null;
         }
         String label = messages.getMessage("app.nav.trademark", null, viewer.locale());
@@ -348,7 +352,7 @@ public class AppWebNav {
                 counts.add(open);
             }
         } else if (TRADEMARK.equals(entry)) {
-            Long now = with(trademarks, screen -> (long) screen.fixNowCount(viewer));
+            Long now = !trademarkEnabled ? null : with(trademarks, screen -> (long) screen.fixNowCount(viewer));
             if (now != null) {
                 counts.add(now);
             }

@@ -247,12 +247,18 @@ public class TrademarkScreen {
             marks.add(mark(viewer, loaded, tab, lines, entries, filings, emails, assignable, now));
         }
         boolean ready = catalog.ready() || catalog.demoStatus(viewer.clientId()).isPresent();
-        LocalDate date = store.newestCatalogDate();
-        long liveListings = store.liveListings(viewer.clientId(), loaded.roles.keySet());
+        LocalDate date = store.servedDate(catalog.operationsView(viewer.clientId()).servingId());
+        var own = loaded.roles.entrySet().stream().filter(e -> e.getValue() == ProjectRole.SELLER).map(Map.Entry::getKey).toList();
+        var counts = store.counts(viewer.clientId(), loaded.roles.keySet(), own, viewer.accountId());
+        long liveListings = counts.live();
         String dataDate = date == null ? null : day(date);
         Header header = new Header(subline(locale, dataDate, liveListings), dataDate, liveListings,
                 !viewer.trademarkReviewer() && audits.emailEnabled(viewer.clientId(), viewer.accountId()));
-        Empty empty = !marks.isEmpty() ? null : !ready
+        Empty empty = !marks.isEmpty() ? null : NOW.equals(tab) && liveListings == 0
+                ? new Empty("NO_LIVE", messages.get(locale, "app.trademark.no.live"), messages.get(locale, "app.trademark.draft.detail"),
+                        new Coded("/app/listings?tab=DRAFT" + (project == null || project.isBlank() ? "" : "&project=" + project),
+                                messages.get(locale, "app.trademark.drafts", counts.drafts())))
+                : !ready
                 ? new Empty("NO_CATALOG", messages.get(locale, "app.trademark.nocatalog"), messages.get(locale, "app.trademark.nocatalog.detail"),
                         ScreenAccess.administers(viewer) ? new Coded("/app/admin/trademark-data", messages.get(locale, "app.trademark.nocatalog.action")) : null)
                 : new Empty("TAB", messages.get(locale, "app.trademark.empty." + tab.toLowerCase(Locale.ROOT)), messages.get(locale, "app.trademark.empty.detail"), null);

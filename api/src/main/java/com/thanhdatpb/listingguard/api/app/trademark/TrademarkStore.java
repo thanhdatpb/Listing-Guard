@@ -24,7 +24,7 @@ import org.springframework.stereotype.Repository;
 
 /**
  * The statements of the Trademark screen (ADR-086). Each starts from {@code client_id = ?}; the whole screen is four statements whatever the number of marks:
- * the alerts, the catalog entries behind them, the newest catalog date and the count of listings on sale.
+ * the alerts, the catalog entries behind them, the served catalog date and the counts of visible live listings and drafts.
  */
 @Repository
 @ProjectAlertsEnabled
@@ -146,23 +146,26 @@ public class TrademarkStore {
                 });
     }
 
-    /** The date of the newest catalog version, or null when there is none. */
-    public LocalDate newestCatalogDate() {
-        return jdbc.query("SELECT source_date FROM trademark_catalog_version ORDER BY source_date DESC, id DESC LIMIT 1",
-                (rs, n) -> rs.getObject(1, LocalDate.class)).stream().findFirst().orElse(null);
+    public LocalDate servedDate(Long id) {
+        return id == null ? null : jdbc.query("SELECT source_date FROM trademark_catalog_version WHERE id = ?",
+                (rs, n) -> rs.getObject(1, LocalDate.class), id).stream().findFirst().orElse(null);
     }
 
-    /** How many listings are on sale in these projects: the ones the weekly re-audit looks at again. */
-    public long liveListings(UUID clientId, Collection<UUID> projects) {
-        if (projects.isEmpty()) {
-            return 0;
-        }
-        return jdbc.query("SELECT COUNT(*) FROM workspace_listing l JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id "
-                + "WHERE l.client_id = ? AND a.project_id = ANY (?) AND l.status = 'LIVE' AND l.deleted_at IS NULL AND l.parent_sku IS NULL",
-                (PreparedStatementSetter) ps -> {
+    public record Counts(long live, long drafts) {}
+
+    public Counts counts(UUID clientId, Collection<UUID> projects, Collection<UUID> own, UUID account) {
+        return jdbc.query("""
+                SELECT count(*) FILTER (WHERE l.status = 'LIVE'),
+                       count(*) FILTER (WHERE l.status IN ('DRAFT','CHANGES_REQUESTED'))
+                FROM workspace_listing l JOIN workspace_account a ON a.id = l.account_id AND a.client_id = l.client_id
+                WHERE l.client_id = ? AND a.project_id = ANY (?) AND l.deleted_at IS NULL AND l.parent_sku IS NULL
+                  AND (NOT (a.project_id = ANY (?)) OR l.owner_account_id = ?)
+                """, (PreparedStatementSetter) ps -> {
                     ps.setObject(1, clientId);
                     ps.setArray(2, ps.getConnection().createArrayOf("uuid", projects.toArray()));
-                }, (rs, n) -> rs.getLong(1)).stream().findFirst().orElse(0L);
+                    ps.setArray(3, ps.getConnection().createArrayOf("uuid", own.toArray()));
+                    ps.setObject(4, account);
+                }, (rs, n) -> new Counts(rs.getLong(1), rs.getLong(2))).getFirst();
     }
 
     /**

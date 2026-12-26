@@ -33,6 +33,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import com.thanhdatpb.listingguard.api.check.CheckRequest;
+import com.thanhdatpb.listingguard.api.trademark.AppEvidence;
+import com.thanhdatpb.listingguard.api.trademark.TrademarkCheckService;
+import com.thanhdatpb.listingguard.api.trademark.TrademarkRetentionCleanup;
+import com.thanhdatpb.listingguard.trademark.RiskLevel;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
@@ -196,6 +201,39 @@ class OrdinaryWordsSurfacesIntegrationTest extends QueueBase {
         Set<String> messages = new LinkedHashSet<>();
         preview.path("sets").forEach(set -> set.path("rows").forEach(row -> row.path("fresh").forEach(line -> messages.add(line.path("message").asText()))));
         assertThat(messages).anyMatch(message -> message.contains("Happy Days") && message.contains("gồm toàn từ thường"));
+    }
+
+    @Autowired TrademarkCheckService trademarkChecks;
+    @Autowired TrademarkRetentionCleanup retention;
+
+    @Test
+    void compactAndFullChecksGiveTheSamePageAndOnlyTheOldListingCheckExpiresEarly() {
+        World w = world();
+        serveWords();
+        Listing listing = etsyListing(w, w.seller(), w.alphaShop(), "OW-3", "Happy Days Zorvex mug", DESCRIPTION, "gift");
+        var input = new CheckRequest("ETSY", listing.fields());
+        var scope = new AppEvidence(listing.id(), "old", mark -> false, mark -> false, ListingAuditor::loweredToInformation);
+        var old = trademarkChecks.checkApp(w.client(), w.alpha().id(), input, null, null, null, scope);
+        var full = trademarkChecks.checkListing(w.client(), w.alpha().id(), input, null, null);
+        assertThat(old.result().checkId()).isNotEqualTo(full.checkId());
+        assertThat(old.result().riskLevel()).isEqualTo(full.riskLevel());
+        assertThat(old.omitted()).isPositive();
+        assertThat(old.result().findings().stream().filter(f -> f.risk() != RiskLevel.LOW).toList())
+                .isEqualTo(full.findings().stream().filter(f -> f.risk() != RiskLevel.LOW).toList());
+        var info = full.findings().stream().filter(f -> f.risk() == RiskLevel.LOW && f.riskAdjustments().stream()
+                .anyMatch(adj -> ListingAuditor.loweredToInformation(adj.reason()))).toList();
+        assertThat(old.result().findings().stream().filter(f -> f.risk() == RiskLevel.LOW).toList()).isEqualTo(info.stream().limit(10).toList());
+        assertThat(old.omitted() + 10).isEqualTo(info.size());
+        jdbc.update("UPDATE trademark_check SET created_at = now() - interval '6 days' WHERE id IN (?, ?)", old.result().checkId(), full.checkId());
+        retention.runOnce();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM trademark_check WHERE id = ?", Integer.class, old.result().checkId())).isOne();
+        audit();
+        jdbc.update("UPDATE trademark_check SET created_at = now() - interval '8 days' WHERE id IN (?, ?)", old.result().checkId(), full.checkId());
+        retention.runOnce();
+        assertThat(jdbc.queryForList("SELECT id FROM trademark_check WHERE id IN (?, ?)", UUID.class, old.result().checkId(), full.checkId()))
+                .containsExactly(full.checkId());
+        assertThat(findingsOf(listing)).filteredOn(f -> "info".equals(f.get("level")) && f.get("mark") != null)
+                .extracting(f -> f.get("mark")).containsExactlyInAnyOrderElementsOf(info.stream().limit(10).map(f -> (Object) f.mark()).toList());
     }
 
     @Test

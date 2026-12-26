@@ -10,6 +10,7 @@ import com.thanhdatpb.listingguard.api.console.reaudit.ReauditBaselines;
 import com.thanhdatpb.listingguard.api.plan.PlanNotAllowedException;
 import com.thanhdatpb.listingguard.api.plan.QuotaExceededException;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCheckResult;
+import com.thanhdatpb.listingguard.api.trademark.AppEvidence;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCheckService;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCheckService.VerificationScan;
 import com.thanhdatpb.listingguard.trademark.AdjustmentReason;
@@ -307,13 +308,25 @@ public class ListingAuditor {
         boolean primaryVerified = false;
         VerificationScan snapshot = null;
         TrademarkReason trademarkReason = unavailableReason(env);
+        UUID appCheckId = null;
+        int omitted = 0;
+        Set<String> referenced = Set.of();
         String trademarkAnalysis = null;
         String catalogVersion = env.context.catalogVersion();
         String watchlistVersion = env.context.watchlistVersion();
         if (trademarks.available(env.clientId, env.context.projectId())) {
             try {
-                TrademarkCheckResult result = trademarks.checkListing(env.clientId, env.context.projectId(), request, env.context.defaultNiceClasses(),
-                        listing.designText());
+                Set<String> spoken = trademarks.informationExamples().isPresent() ? store.marksSpokenOf(env.clientId, listing.id()) : Set.of();
+                referenced = spoken;
+                String scope = AuditHasher.analysis(List.of(listing.id().toString(), env.profile == null ? "" : String.valueOf(env.profile.version()),
+                        AuditHasher.analysis(spoken.stream().sorted().toList())));
+                var app = new AppEvidence(listing.id(), scope, mark -> env.profile != null && env.profile.allows(normalizer.normalizeMark(mark)),
+                        mark -> spoken.contains("A:" + normalizer.normalizeMark(mark)) || spoken.contains("C:" + mark.toLowerCase(java.util.Locale.ROOT)),
+                        ListingAuditor::loweredToInformation);
+                var checked = trademarks.checkApp(env.clientId, env.context.projectId(), request, null, env.context.defaultNiceClasses(), listing.designText(), app);
+                TrademarkCheckResult result = checked.result();
+                appCheckId = result.checkId();
+                omitted = checked.omitted();
                 trademarkAnalysis = result.analysisVersion();
                 trademarkRan = result.completeness() == Completeness.COMPLETE && result.catalogStatus() == TrademarkCheckResult.CatalogStatus.SERVED;
                 trademarkReason = trademarkRan ? TrademarkReason.RAN
@@ -386,14 +399,15 @@ public class ListingAuditor {
                 nothingNewlyNew ? prior.map(StoredAudit::alertedAt).orElse(null) : null,
                 fresh == 0 || nothingNewlyNew ? prior.map(StoredAudit::ackAt).orElse(null) : null, trademarkReason,
                 env.profile == null ? null : env.profile.version(), env.requirements == null ? null : env.requirements.version(), pictures.readingsHash(), false);
-        List<NewFinding> kept = kept(findings, () -> store.marksSpokenOf(env.clientId, listing.id()));
+        Set<String> protectedMarks = referenced;
+        List<NewFinding> kept = kept(findings, () -> protectedMarks, omitted);
         if (prior.isPresent() && prior.get().inputHash().equals(inputHash)) {
             // the last moment at which the check an old verdict was given on is there to say what the verdict is about (ADR-127)
             store.fingerprintVerdicts(env.clientId, listing.id());
         }
         String verificationKey = rulesComplete && primaryVerified && requiredInputsComplete && trademarkReason == TrademarkReason.RAN
                 ? verification.key(env.verification.context(), listing, env.template, custom) : null;
-        boolean saved = store.save(audit, kept, verificationKey);
+        boolean saved = store.save(audit, kept, verificationKey, appCheckId);
         return new Result(saved ? Outcome.AUDITED : Outcome.STALE, saved ? audit : null);
     }
 
@@ -999,11 +1013,15 @@ public class ListingAuditor {
 
     /** What an audit keeps of what it found: the information findings capped (ADR-130), then the worst first and at most {@code max-findings}. */
     private List<NewFinding> kept(List<NewFinding> found, Supplier<Set<String>> spokenOf) {
+        return kept(found, spokenOf, 0);
+    }
+
+    private List<NewFinding> kept(List<NewFinding> found, Supplier<Set<String>> spokenOf, int omitted) {
         List<NewFinding> capped = found;
         OptionalInt examples = trademarks.informationExamples();
-        if (examples.isPresent() && found.stream().filter(f -> f.level() == Level.INFO && TRADEMARK_PACK.equals(f.pack())).count() > examples.getAsInt()) {
+        if (examples.isPresent() && (omitted > 0 || found.stream().filter(f -> f.level() == Level.INFO && TRADEMARK_PACK.equals(f.pack())).count() > examples.getAsInt())) {
             Set<String> names = spokenOf.get();
-            capped = InformationFindings.capped(found, examples.getAsInt(), mark -> names.contains("A:" + normalizer.normalizeMark(mark))
+            capped = InformationFindings.capped(found, examples.getAsInt(), omitted, mark -> names.contains("A:" + normalizer.normalizeMark(mark))
                     || names.contains("C:" + mark.toLowerCase(java.util.Locale.ROOT)));
         }
         return capped.stream().sorted(Comparator.comparingInt((NewFinding f) -> -f.level().weight())).limit(properties.maxFindings()).toList();

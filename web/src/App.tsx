@@ -249,7 +249,7 @@ export function FrameView({ frame, t }: { frame: Frame; t: Translate }) {
       <main id="main" tabIndex={-1}>
         <ErrorBoundary key={pathname} fallback={<Status kind="failed" t={t} retry={() => window.location.reload()} />}>
           <Suspense fallback={<Skeleton label={t('app.web.loading')} />}>
-            {restricted ? <Status kind="forbidden" t={t} /> : <>
+            {pathname === '/trademark' && nav.screens?.TRADEMARK_OFF ? <section className="state"><p>{t('app.trademark.off')}</p></section> : restricted ? <Status kind="forbidden" t={t} /> : <>
               {pathname === '/' && (nav.home?.startsWith('/app/')
                 ? <Navigate replace to={nav.home.slice('/app'.length)} />
                 : <ClassicLanding href={nav.home ?? '/console'} />)}

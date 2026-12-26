@@ -99,9 +99,11 @@ function Findings({ pictures, findings, columns, goTo, filing, draft, t }: {
     {findings.groups.map(group => <section key={group.field || 'general'} aria-label={group.label}>
       <h3>{group.label}{group.template && <> · {t('app.listing.findings.template')}</>}</h3>
       <ul>{group.findings.map((finding: ListingFinding, index) => <li key={index} data-severity={finding.severity}>
-        <span className="listing-chip" data-severity={finding.severity}>{finding.level}</span> {finding.message}
-        {finding.mark && <> <q>{finding.mark}</q></>}
-        {finding.suggestion && <span className="listing-suggestion">{fill(t('app.listing.findings.suggestion'), finding.suggestion)}</span>}
+        <span className="listing-chip" data-severity={finding.severity}>{finding.level}</span> {finding.mark ? <><q>{finding.mark}</q>
+          <details><summary>{t('app.causes.details')}</summary>{finding.message}
+            {finding.suggestion && <span className="listing-suggestion">{finding.suggestion}</span>}
+          </details></> : <>{finding.message}
+          {finding.suggestion && <span className="listing-suggestion">{fill(t('app.listing.findings.suggestion'), finding.suggestion)}</span>}</>}
         <span className="files-note" title={finding.rule}> {finding.source}</span>
         {finding.image && <> <Link className="listing-link" to={pictures}>{t('app.listing.findings.image')}</Link></>}
         {group.column && <> <button type="button" className="listing-link" onClick={() => goTo(group.column ?? '', finding.start ?? null, finding.end ?? null)}>

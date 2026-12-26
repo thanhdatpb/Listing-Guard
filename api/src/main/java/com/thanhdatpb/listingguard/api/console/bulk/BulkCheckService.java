@@ -382,14 +382,15 @@ public class BulkCheckService {
     private BulkResult.Trademark trademark(UUID clientId, EditorMarketplace marketplace, Input input, RunState state,
                                            String productType) {
         try {
-            TrademarkCheckResult result = trademarks.check(clientId, new CheckRequest(marketplace.code(), input.listing()),
-                    productType);
+            var checked = trademarks.checkApp(clientId, null, new CheckRequest(marketplace.code(), input.listing()), productType,
+                    null, null, com.thanhdatpb.listingguard.api.trademark.AppEvidence.bulk());
+            TrademarkCheckResult result = checked.result();
             List<Item> items = new ArrayList<>();
             // ADR-130: with a catalog, dozens of ordinary words of a listing are marks. A few stay as examples and one item says how many there are
             OptionalInt examples = trademarks.informationExamples();
             Set<String> shown = new HashSet<>();
-            int information = 0;
-            int left = 0;
+            int information = checked.omitted();
+            int left = checked.omitted();
             for (int index = 0; index < result.findings().size(); index++) {
                 TrademarkCheckResult.FindingView finding = result.findings().get(index);
                 if (examples.isPresent() && informs(finding)) {

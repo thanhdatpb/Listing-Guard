@@ -196,7 +196,7 @@ class AppListingCausesIntegrationTest extends VariationsBase {
         assertThat(view.path("rows").get(0).asText()).isEqualTo(set.get(0).id().toString());
         JsonNode first = view.path("causes").get(0);
         assertThat(first.path("id").asText()).isEqualTo("m:zetamark");
-        assertThat(first.path("title").asText()).isEqualTo("“Zetamark”");
+        assertThat(first.path("title").asText()).startsWith("“Zetamark” matches ").contains(" in ");
         assertThat(first.path("level").asText()).isEqualTo("FIX");
         assertThat(first.path("levelLabel").asText()).isEqualTo("Fix now");
         assertThat(first.path("where").asText()).isEqualTo("4 places in 3 rows");

@@ -566,12 +566,16 @@ public class AuditStore {
     }
 
     public boolean save(StoredAudit audit, List<NewFinding> findings, String verificationKey) {
+        return save(audit, findings, verificationKey, null);
+    }
+
+    public boolean save(StoredAudit audit, List<NewFinding> findings, String verificationKey, UUID appCheckId) {
         return Boolean.TRUE.equals(transactions.execute(status -> {
             // ADR-073 §3: while the work queue is on, a finding keeps the time it first appeared on its listing; read before the audit row is replaced
             Map<String, Instant> firstSeen = keepFirstSeen ? firstSeen(audit.clientId(), audit.listingId()) : null;
             int written =jdbc.update("INSERT INTO workspace_listing_audit (listing_id, client_id, account_id, run_id, state, input_hash, analysis_version, "
                     + "rules_analysis, trademark_analysis, trademark_ran, listing_version, catalog_version, watchlist_version, error_count, warning_count, "
-                    + "new_count, audited_at, alerted_at, ack_at, trademark_reason, rule_profile_version, template_requirements_version, readings_hash, content_hash, trademark_verification_key) SELECT l.id, l.client_id, l.account_id, ?, ?, ?, ?, ?, ?, ?, l.version, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, l.content_hash, ? "
+                    + "new_count, audited_at, alerted_at, ack_at, trademark_reason, rule_profile_version, template_requirements_version, readings_hash, content_hash, trademark_verification_key, app_check_id) SELECT l.id, l.client_id, l.account_id, ?, ?, ?, ?, ?, ?, ?, l.version, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, l.content_hash, ?, ? "
                     + "FROM workspace_listing l WHERE l.id = ? AND l.client_id = ? AND l.version = ? AND l.deleted_at IS NULL "
                     + "ON CONFLICT (listing_id) DO UPDATE SET run_id = EXCLUDED.run_id, state = EXCLUDED.state, input_hash = EXCLUDED.input_hash, "
                     + "analysis_version = EXCLUDED.analysis_version, rules_analysis = EXCLUDED.rules_analysis, trademark_analysis = EXCLUDED.trademark_analysis, "
@@ -580,12 +584,12 @@ public class AuditStore {
                     + "new_count = EXCLUDED.new_count, audited_at = EXCLUDED.audited_at, alerted_at = EXCLUDED.alerted_at, ack_at = EXCLUDED.ack_at, "
                     + "trademark_reason = EXCLUDED.trademark_reason, rule_profile_version = EXCLUDED.rule_profile_version, "
                     + "template_requirements_version = EXCLUDED.template_requirements_version, readings_hash = EXCLUDED.readings_hash, content_hash = EXCLUDED.content_hash, "
-                    + "trademark_verification_key = EXCLUDED.trademark_verification_key",
+                    + "trademark_verification_key = EXCLUDED.trademark_verification_key, app_check_id = EXCLUDED.app_check_id",
                     audit.runId(), audit.state().name(), audit.inputHash(), audit.analysisVersion(), audit.rulesAnalysis(), audit.trademarkAnalysis(),
                     audit.trademarkRan(), audit.catalogVersion(), audit.watchlistVersion(), audit.errorCount(), audit.warningCount(), audit.newCount(),
                     ts(audit.auditedAt()), ts(audit.alertedAt()), ts(audit.ackAt()),
                     audit.trademarkReason() == null ? null : audit.trademarkReason().name(), audit.ruleProfileVersion(), audit.templateRequirementsVersion(),
-                    audit.readingsHash(), verificationKey,
+                    audit.readingsHash(), verificationKey, appCheckId,
                     audit.listingId(), audit.clientId(), audit.listingVersion());
             if (written == 0) {
                 status.setRollbackOnly();

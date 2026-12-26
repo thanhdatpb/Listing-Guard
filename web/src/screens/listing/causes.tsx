@@ -308,11 +308,18 @@ export function CausesPanel({ t, csrf, id, beside }: { t: Translate; csrf: strin
       <h3 id={name}><span className="listing-chip" data-risk={cause.level}>{cause.levelLabel}</span> {cause.title}</h3>
       {cause.state && <p className="files-note">{cause.state}</p>}
       {dealt(cause) && <p className="cause-typed">{t('app.causes.typed')}</p>}
-      <ul className="cause-why">{cause.reasons.map((reason, at) => <li key={at}>{reason.message}
-        {reason.suggestion && <span className="files-note"> {fill(t('app.listing.findings.suggestion'), reason.suggestion)}</span>}
-        <span className="files-note cause-source">{[reason.source, reason.date].filter(Boolean).join(' · ')}
-          {reason.link && <> · <a className="listing-link" href={reason.link} target="_blank" rel="noopener noreferrer">{t('app.objects.logo.link')}</a></>}</span>
-      </li>)}</ul>
+      {cause.reasons[0]?.suggestion && <p>{cause.reasons[0].suggestion}</p>}
+      {cause.reasons.length > 0 && <>
+        <small className="files-note">{[cause.reasons[0].source, cause.reasons[0].date].filter(Boolean).join(' · ')}</small>
+        <details>
+          <summary>{t('app.causes.details')}</summary>
+          <ul className="cause-why">{cause.reasons.map((reason, at) => <li key={at}>{reason.message}
+            {at > 0 && reason.suggestion && reason.suggestion !== cause.reasons[0].suggestion && <span className="files-note"> {reason.suggestion}</span>}
+            {at > 0 && <span className="files-note cause-source">{[reason.source, reason.date].filter(Boolean).join(' · ')}</span>}
+            {reason.link && <> · <a className="listing-link" href={reason.link} target="_blank" rel="noopener noreferrer">{t('app.objects.logo.link')}</a></>}
+          </li>)}</ul>
+        </details>
+      </>}
       {cause.kept.map((kept, at) => <p key={at} className="files-note">“{kept.text}” {kept.line}</p>)}
       <details className="cause-places">
         <summary>{cause.where}</summary>

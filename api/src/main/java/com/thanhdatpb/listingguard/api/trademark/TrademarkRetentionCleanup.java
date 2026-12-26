@@ -88,7 +88,17 @@ public class TrademarkRetentionCleanup {
         }
         return jdbc.update("""
                 DELETE FROM trademark_check WHERE id IN (
-                    SELECT id FROM trademark_check WHERE expires_at <= now()
-                    ORDER BY expires_at, id LIMIT ? FOR UPDATE SKIP LOCKED)""", batchSize);
+                    SELECT c.id FROM trademark_check c
+                    WHERE c.expires_at <= now() OR (
+                        c.app_listing_id IS NOT NULL AND c.created_at <= now() - interval '7 days'
+                        AND EXISTS (SELECT 1 FROM workspace_listing_audit latest JOIN trademark_check newer ON newer.id = latest.app_check_id
+                            WHERE latest.listing_id = c.app_listing_id AND latest.client_id = c.client_id AND newer.client_id = c.client_id AND newer.app_listing_id = c.app_listing_id
+                              AND newer.completeness = 'COMPLETE' AND newer.created_at > c.created_at)
+                        AND NOT EXISTS (SELECT 1 FROM finding_verdict v WHERE v.client_id = c.client_id AND v.check_id = c.id)
+                        AND NOT EXISTS (SELECT 1 FROM review_case r WHERE r.client_id = c.client_id AND r.check_id = c.id)
+                        AND NOT EXISTS (SELECT 1 FROM workspace_finding_verdict v WHERE v.client_id = c.client_id AND v.listing_id = c.app_listing_id)
+                        AND NOT EXISTS (SELECT 1 FROM workspace_alert a WHERE a.client_id = c.client_id AND a.listing_id = c.app_listing_id)
+                        AND NOT EXISTS (SELECT 1 FROM workspace_dashboard_risk r WHERE r.client_id = c.client_id AND r.listing_id = c.app_listing_id))
+                    ORDER BY c.expires_at, c.id LIMIT ? FOR UPDATE SKIP LOCKED)""", batchSize);
     }
 }
