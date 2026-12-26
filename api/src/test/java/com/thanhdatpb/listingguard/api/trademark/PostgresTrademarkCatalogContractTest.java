@@ -177,6 +177,10 @@ class PostgresTrademarkCatalogContractTest {
             var scans = statement.getResultSet();
             scans.next();
             assertThat(scans.getString(1)).isEqualTo("on");
+            statement.execute("SELECT current_setting('jit')");
+            var jit = statement.getResultSet();
+            jit.next();
+            assertThat(jit.getString(1)).isEqualTo("on");
         }
     }
 }

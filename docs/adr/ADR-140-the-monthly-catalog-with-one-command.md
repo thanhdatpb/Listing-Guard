@@ -58,6 +58,10 @@ of the open sets, each with a scanner that remembers nothing, the database havin
 `PostgresTrademarkCatalog` sets `enable_seqscan = off` for the one transaction of the similar search, beside the threshold and the plan setting of
 ADR-068. The answer is the same; only the plan changes. The measurement's copy of the query does the same.
 
+Added after the merge: `jit` is off for the same transaction. Where there is no index to use, as in the synthetic catalog of the evaluation test,
+the penalty of `enable_seqscan = off` makes the plan look so dear that PostgreSQL compiled every query (466 ms, then 48 ms, against 0.03 ms with
+`jit` off), and the build on `main` went over its 35 minutes.
+
 ### 4. Restores leave owners and grants to the new server
 
 `restore.sh` restores with `--no-owner --no-acl`, as `restore-drill.sh` already did; `scripts/vps/restore-test.sh` proves it with a dump that

@@ -126,9 +126,10 @@ public final class PostgresTrademarkCatalog implements TrademarkCatalog {
             // cannot know how rare a trigram match is: the lookup became a scan of the catalog (measured, ADR-068: 3 s a test of a listing at 50,000 marks, 0.1 s
             // with a plan made for the values). enable_seqscan: after an import the planner still chose a parallel scan of the catalog for a listing's many
             // forms (ADR-140: 9 s a listing at 1.4 million marks, 0.4 s through the trigram index). Local to this transaction, like the threshold; the result
-            // of the query is the same either way
+            // of the query is the same either way. jit: where a scan is left as the only way, its penalty makes the plan look so dear that PostgreSQL
+            // compiles every query (48 ms and more, against under 1 ms)
             jdbc.queryForObject("SELECT set_config('pg_trgm.similarity_threshold', ?, true) || set_config('plan_cache_mode', 'force_custom_plan', true) "
-                            + "|| set_config('enable_seqscan', 'off', true)", String.class,
+                            + "|| set_config('enable_seqscan', 'off', true) || set_config('jit', 'off', true)", String.class,
                     BigDecimal.valueOf(candidateThreshold).toPlainString());
             int[] count = {0};
             jdbc.query("SELECT f.form, " + COLUMNS + " FROM unnest(?::text[]) AS f(form) "
