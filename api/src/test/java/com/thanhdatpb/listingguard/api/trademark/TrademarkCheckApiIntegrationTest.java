@@ -460,8 +460,9 @@ class TrademarkCheckApiIntegrationTest {
                 SELECT table_name || '.' || column_name FROM information_schema.columns
                 WHERE table_name IN ('trademark_check', 'trademark_check_finding')""", String.class);
         assertThat(columns).as("no column can hold a title, tags or a description")
-                .noneMatch(c -> c.contains("title") || c.contains("tags") || c.endsWith(".description") || c.contains("listing")
-                        || c.contains("brand") || c.contains("search_terms"));
+                // app_listing_id (ADR-143) is the id of a workspace listing, not its text
+                .noneMatch(c -> c.contains("title") || c.contains("tags") || c.endsWith(".description")
+                        || c.contains("listing") && !c.endsWith(".app_listing_id") || c.contains("brand") || c.contains("search_terms"));
         String stored = jdbc.queryForObject("SELECT row_to_json(c)::text FROM trademark_check c WHERE id = ?::uuid",
                 String.class, id)
                 + jdbc.queryForList("SELECT row_to_json(f)::text FROM trademark_check_finding f WHERE check_id = ?::uuid",

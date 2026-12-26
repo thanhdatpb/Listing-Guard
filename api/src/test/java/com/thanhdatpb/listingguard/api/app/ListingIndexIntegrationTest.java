@@ -599,8 +599,9 @@ class ListingIndexIntegrationTest extends AppApiTestBase {
 
     @Test
     void theMenuFollowsTheRoleAndTheLogoGoesToTheLandingPage() throws Exception {
-        assertThat(menu("seller")).startsWith("LISTINGS", "TRADEMARK");
-        assertThat(menu("lead")).startsWith("PROJECT_STATUS", "REVIEW", "LISTINGS", "TRADEMARK");
+        // ADR-143: the trademark screen is off here, so only the owner keeps its link, to read why
+        assertThat(menu("seller")).startsWith("LISTINGS").doesNotContain("TRADEMARK");
+        assertThat(menu("lead")).startsWith("PROJECT_STATUS", "REVIEW", "LISTINGS").doesNotContain("TRADEMARK");
         assertThat(menu("reviewer")).containsExactly("REVIEW", "LISTINGS");
         assertThat(menu("owner")).startsWith("PROJECT_STATUS", "TRADEMARK");
         assertThat(nav("seller").path("nav").path("home").asText()).startsWith("/app/listings");
