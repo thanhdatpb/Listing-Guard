@@ -16,6 +16,9 @@ import org.springframework.stereotype.Component;
 @Profile("!dev")
 @ConditionalOnProperty(prefix = "listing-guard.console", name = "enabled", havingValue = "true")
 @org.springframework.context.annotation.Conditional(ConsoleMagicLinkModeCondition.class)
+// Sign-in is a part of the web application: a job signs nobody in and is told no mail server.
+@org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication(
+        type = org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type.SERVLET)
 public class ConsoleMailDelivery implements MagicLinkDelivery {
 
     private static final Logger log = LoggerFactory.getLogger(ConsoleMailDelivery.class);

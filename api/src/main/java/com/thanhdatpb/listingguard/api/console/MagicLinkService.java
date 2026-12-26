@@ -22,6 +22,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 @ConditionalOnProperty(prefix = "listing-guard.console", name = "enabled", havingValue = "true")
 @org.springframework.context.annotation.Conditional(ConsoleMagicLinkModeCondition.class)
+@org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication(
+        type = org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type.SERVLET)
 public class MagicLinkService {
 
     private static final Duration TOKEN_LIFETIME = Duration.ofMinutes(15);
