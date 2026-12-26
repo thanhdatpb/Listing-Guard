@@ -57,6 +57,8 @@ final class FameList {
     private final Map<String, Set<List<String>>> cueSets = new LinkedHashMap<>();
     private final Map<String, Set<List<String>>> senses = new HashMap<>();
     private final Set<List<String>> everyCue = new LinkedHashSet<>();
+    /** The cues of the sets, such as "season" and "tour": words of a kind of work, not of one name (ADR-144). */
+    private final Set<List<String>> generalCues = new LinkedHashSet<>();
     /** The words right before and soon after a name that say the goods fit it. */
     private final Set<String> fitsBefore = new HashSet<>();
     private final Set<String> fitsAfter = new HashSet<>();
@@ -80,6 +82,7 @@ final class FameList {
     private void read(String resource, JsonNode document, TextNormalizer normalizer) {
         document.path("cue_sets").properties().forEach(set -> cueSets.put(set.getKey(), cues(resource, set.getValue(), normalizer)));
         cueSets.values().forEach(everyCue::addAll);
+        cueSets.values().forEach(generalCues::addAll);
         for (JsonNode item : document.path("famous_words")) {
             famousWords.add(word(resource, item.path("word").asText(), normalizer));
         }
@@ -195,6 +198,10 @@ final class FameList {
         return cueSets.getOrDefault(kind, Set.of());
     }
 
+    Set<List<String>> generalCues() {
+        return generalCues;
+    }
+
     /** Every cue and sense word of the list, as match tokens. */
     Set<List<String>> everyCue() {
         return everyCue;
@@ -219,15 +226,15 @@ final class FameList {
     }
 
     /** The names of the list that start at {@code start} of the text {@code text}. */
-    void find(List<List<String>> texts, Supplier<List<List<String>>> beside, boolean printed, boolean includeTitles, int text, int start, List<FamousNames.Match> found) {
+    void find(List<List<String>> texts, Supplier<List<List<String>>> beside, boolean printed, boolean includeTitles, int text, int start, Layout layout,
+              List<FamousNames.Match> found) {
         List<String> tokens = texts.get(text);
         for (Entry entry : byFirst.getOrDefault(tokens.get(start), List.of())) {
             int end = start + entry.tokens().size();
             if (end > tokens.size() || !tokens.subList(start, end).equals(entry.tokens())) {
                 continue;
             }
-            boolean cued = entry.type() != Type.NAME && (FamousNames.anyStands(entry.cues(), texts, text, start, end, false)
-                    || FamousNames.anyStands(entry.cues(), beside.get(), -1, -1, -1, false));
+            boolean cued = entry.type() != Type.NAME && FamousNames.cued(entry.cues(), generalCues, texts, beside, text, start, end, layout);
             if (!includeTitles && entry.type() == Type.PHRASE && !cued && !(printed && start == 0 && end == tokens.size())) {
                 continue;
             }

@@ -9,6 +9,7 @@ import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
 import com.thanhdatpb.listingguard.trademark.normalize.NormalizedField;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import com.thanhdatpb.listingguard.trademark.rules.Candidate;
+import com.thanhdatpb.listingguard.trademark.rules.AcrossPunctuation;
 import com.thanhdatpb.listingguard.trademark.rules.CatalogCalibration;
 import com.thanhdatpb.listingguard.trademark.rules.Precedence;
 import com.thanhdatpb.listingguard.trademark.rules.ScanContext;
@@ -311,6 +312,11 @@ public final class TrademarkScanner {
                             rule.id(), ruleset.version(), e);
                     failed.add(rule.id());
                 }
+            }
+            // ADR-144: before the watched marks join, which are never lowered
+            var famous = ruleset.famousName();
+            if (famous != null && famous.places() != null) {
+                candidates = AcrossPunctuation.apply(context, candidates, famous.places().acrossNote());
             }
             if (!watchlist.isEmpty()) {
                 try {

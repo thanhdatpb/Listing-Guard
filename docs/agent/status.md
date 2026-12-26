@@ -1,5 +1,7 @@
 # Feature status, history and roadmap
 
+- [Read a name by where its words stand: candidate 2026-12m](../adr/ADR-144-names-in-prose.md) (ADR-144), `fix/names-in-prose`.
+
 - [Keep the evidence shown on listing pages and shorten superseded check retention](../adr/ADR-143-lighter-checks.md) (ADR-143).
 
 - [Check everyday titles against context and live POD classes](../adr/ADR-142-titles-and-lines.md) (ADR-142).

@@ -15,6 +15,7 @@ import com.thanhdatpb.listingguard.trademark.normalize.NormalizedField;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import com.thanhdatpb.listingguard.trademark.normalize.Token;
 import com.thanhdatpb.listingguard.trademark.scoring.FamousNames;
+import com.thanhdatpb.listingguard.trademark.scoring.Layout;
 import com.thanhdatpb.listingguard.trademark.scoring.MisspelledBrands;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -76,15 +77,19 @@ final class FamousNameRule implements TrademarkRule {
         List<NormalizedField> fields = context.fields();
         List<Candidate> result = new ArrayList<>(soFar);
         List<List<String>> texts = fields.stream().map(field -> field.tokens().stream().map(Token::text).toList()).toList();
-        List<FamousNames.Match> matches = names.find(texts, context::beside, context.printed(), context.manyMarks());
+        // ADR-144: null before 2026-12m, and then nothing is read by its place
+        FamousNameSettings.Places places = settings.places();
+        Layout layout = places == null ? Layout.NONE : Layout.of(fields, context.printed(), places.proseCueWords());
+        List<FamousNames.Match> matches = names.find(texts, context::beside, context.printed(), context.manyMarks(), layout);
         Set<FamousNames.Match> titles = new HashSet<>();
         Set<String> required = new HashSet<>();
         if (settings.variants() != null) {
             for (var match : matches) {
-                if (names.uncuedTitle(match, texts, context::beside)) {
+                if (names.uncuedTitle(match, texts, context::beside, layout)) {
                     titles.add(match);
                 }
-                if (titles.contains(match) || match.group() == FamousNames.Group.PHRASE_ORDINARY_SENSE) {
+                // with the list of ADR-144 an everyday title is lowered whatever the catalog holds
+                if (places == null && titles.contains(match) || match.group() == FamousNames.Group.PHRASE_ORDINARY_SENSE) {
                     required.add(names.canonical(match));
                 }
             }
@@ -123,13 +128,14 @@ final class FamousNameRule implements TrademarkRule {
                 if (titles.contains(match)) {
                     boolean prominent = context.printed() ? match.start() == 0 && match.endExclusive() == field.tokens().size()
                             : base(field.name()).equals("title");
-                    if (!live || mark.niceClasses().stream().distinct().filter(settings.variants().podClasses()::contains).count()
+                    if (places != null || !live || mark.niceClasses().stream().distinct().filter(settings.variants().podClasses()::contains).count()
                             < settings.variants().titleClasses()) {
                         risk = prominent ? RiskLevel.MEDIUM : RiskLevel.LOW;
-                        RiskLevel cap = risk;
-                        result.replaceAll(old -> (old.ruleId().equals(RuleIds.CATALOG_EXACT) || old.ruleId().equals(RuleIds.CATALOG_PHRASE))
-                                && old.field().equals(field.name()) && old.tokenFrom() == match.start() && old.tokenTo() + 1 == match.endExclusive()
-                                && old.risk().ordinal() > cap.ordinal() ? old.withRisk(cap) : old);
+                        cap(result, field.name(), match, risk);
+                        // ADR-144: in a tag or a sentence everyday words are no name, so the rule says nothing of its own
+                        if (places != null && !prominent) {
+                            continue;
+                        }
                     }
                 } else if (live) {
                     group = FamousNames.Group.CATCHPHRASE;
@@ -143,6 +149,9 @@ final class FamousNameRule implements TrademarkRule {
         if (misspellings != null) {
             RiskLevel risk = settings.of(FamousNames.Group.BRAND_MISSPELLED).risk();
             for (MisspelledBrands.Match match : misspellings.find(texts)) {
+                if (layout.crosses(match.text(), match.start(), match.endExclusive())) {
+                    continue;
+                }
                 result.add(candidate(context, FamousNames.Group.BRAND_MISSPELLED, risk, match.text(), match.start(), match.endExclusive(), match.brand(), "", "", ""));
             }
         }
@@ -154,6 +163,13 @@ final class FamousNameRule implements TrademarkRule {
             result.replaceAll(candidate -> plainOrHistoric(context, fame, texts, historic, candidate));
         }
         return result;
+    }
+
+    /** The catalog's mark of the same words at the same place is no higher than what the words are read as. */
+    private static void cap(List<Candidate> result, String field, FamousNames.Match match, RiskLevel cap) {
+        result.replaceAll(old -> (old.ruleId().equals(RuleIds.CATALOG_EXACT) || old.ruleId().equals(RuleIds.CATALOG_PHRASE))
+                && old.field().equals(field) && old.tokenFrom() == match.start() && old.tokenTo() + 1 == match.endExclusive()
+                && old.risk().ordinal() > cap.ordinal() ? old.withRisk(cap) : old);
     }
 
     /** A name whose estate enforces it that no list reports is reported as a person, which the step after caps at "Nên xem". */

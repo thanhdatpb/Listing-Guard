@@ -136,13 +136,22 @@ public final class FamousNames {
         return spelling.normalizeMark(match.name());
     }
 
-    public boolean uncuedTitle(Match match, List<List<String>> texts, Supplier<List<List<String>>> beside) {
+    private static Set<String> everyday(String list, TextNormalizer normalizer) {
+        Set<String> forms = new HashSet<>();
+        document(list).path("everyday").forEach(name -> forms.add(normalizer.normalizeMark(name.asText())));
+        return Set.copyOf(forms);
+    }
+
+    /**
+     * Whether this is a title, a character or a shop of ordinary words with no word of its work: every such title before the list of ADR-144, and with that list
+     * only one it reads as words people say without thinking of the work.
+     */
+    public boolean uncuedTitle(Match match, List<List<String>> texts, Supplier<List<List<String>>> beside, Layout layout) {
         if (match.group() != Group.ENTITY && match.group() != Group.CHARACTER && match.group() != Group.CHARACTER_ORDINARY_SENSE) {
             return false;
         }
         String form = canonical(match);
-        boolean listed = fame.phrase(form);
-        if (!listed && (!Set.of("film", "series", "game", "character", "franchise").contains(match.kind())
+        if (everyday != null ? !everyday.contains(form) : !fame.phrase(form) && (!Set.of("film", "series", "game", "character", "franchise").contains(match.kind())
                 || !form.contains(" ") || !spelling.tokenTexts(form).stream().allMatch(CommonWordFilter.shipped()::isScowlWord))) {
             return false;
         }
@@ -152,8 +161,26 @@ public final class FamousNames {
         if (character != null) {
             cues.addAll(character.cues());
         }
-        return !anyStands(cues, texts, match.text(), match.start(), match.endExclusive(), false)
-                && !anyStands(cues, beside.get(), -1, -1, -1, false);
+        return !cued(cues, fame.generalCues(), texts, beside, match.text(), match.start(), match.endExclusive(), layout);
+    }
+
+    /**
+     * Whether one of the cues stands: anywhere in the texts and beside them, and for a name in prose a general cue, such as "season", only near it (ADR-144).
+     */
+    static boolean cued(Set<List<String>> cues, Set<List<String>> general, List<List<String>> texts, Supplier<List<List<String>>> beside, int text, int start,
+                        int end, Layout layout) {
+        if (!layout.inProse(text)) {
+            return anyStands(cues, texts, text, start, end, false) || anyStands(cues, beside.get(), -1, -1, -1, false);
+        }
+        Set<List<String>> specific = new HashSet<>(cues);
+        specific.removeAll(general);
+        if (anyStands(specific, texts, text, start, end, false) || anyStands(specific, beside.get(), -1, -1, -1, false)) {
+            return true;
+        }
+        Set<List<String>> near = new HashSet<>(cues);
+        near.retainAll(general);
+        int from = layout.from(start);
+        return anyStands(near, List.of(layout.near(texts.get(text), start, end)), 0, start - from, end - from, false);
     }
 
     public long variantMapBytes() {
@@ -177,6 +204,8 @@ public final class FamousNames {
     private final List<NamedEntries> named = new ArrayList<>();
     /** The list of ADR-138, null when the ruleset names none: then every name is read as before. */
     private final FameList fame;
+    /** The match forms of the titles the list of ADR-144 reads as everyday words; null when the ruleset names none, and then SCOWL decides as before. */
+    private final Set<String> everyday;
     /** The lists of ADR-139, named with that list: historic names and plain uses of words. Null without it. */
     private final HistoricNames historic;
     private final PlainUses plain;
@@ -199,6 +228,7 @@ public final class FamousNames {
                 : HISTORIC.computeIfAbsent(Map.entry(settings.fame().historicList(), normalization), key -> HistoricNames.load(key.getKey(), normalizer));
         this.plain = settings.fame() == null ? null
                 : PLAIN.computeIfAbsent(Map.entry(settings.fame().plainList(), normalization), key -> PlainUses.load(key.getKey(), normalizer));
+        this.everyday = settings.places() == null ? null : everyday(settings.places().titleReadings(), normalizer);
         readCharacters(normalizer);
         if (settings.hasPhrases()) {
             readPhrases(normalizer);
@@ -360,14 +390,19 @@ public final class FamousNames {
      * @param manyMarks the words that many marks of several words of the served catalog hold; null while nobody counted them
      */
     public List<Match> find(List<List<String>> texts, Supplier<List<List<String>>> beside, boolean printed, Set<String> manyMarks) {
-        List<Match> found = exact(texts, beside, printed, manyMarks);
+        return find(texts, beside, printed, manyMarks, Layout.NONE);
+    }
+
+    /** @param layout where the prose and the punctuation of the texts are (ADR-144) */
+    public List<Match> find(List<List<String>> texts, Supplier<List<List<String>>> beside, boolean printed, Set<String> manyMarks, Layout layout) {
+        List<Match> found = exact(texts, beside, printed, manyMarks, layout);
         if (variants != null) {
-            variants.find(texts, expanded -> exact(expanded, beside, printed, manyMarks), found);
+            variants.find(texts, expanded -> exact(expanded, beside, printed, manyMarks, layout), layout, found);
         }
         return found;
     }
 
-    private List<Match> exact(List<List<String>> texts, Supplier<List<List<String>>> beside, boolean printed, Set<String> manyMarks) {
+    private List<Match> exact(List<List<String>> texts, Supplier<List<List<String>>> beside, boolean printed, Set<String> manyMarks, Layout layout) {
         List<Match> found = new ArrayList<>();
         for (int text = 0; text < texts.size(); text++) {
             List<String> tokens = texts.get(text);
@@ -381,16 +416,16 @@ public final class FamousNames {
                 character(texts, settings.allTexts() ? beside : List::of, printed, manyMarks, text, start, found);
                 phrase(texts, beside, text, start, found);
                 for (NamedEntries list : named) {
-                    list.find(texts, beside, text, start, entries);
+                    list.find(texts, beside, text, start, layout, entries);
                 }
                 if (fame != null) {
-                    fame.find(texts, beside, printed, variants != null, text, start, found);
+                    fame.find(texts, beside, printed, variants != null, text, start, layout, found);
                 }
             }
             for (NamedEntries.Found entry : entries) {
                 found.add(new Match(entry.group(), text, entry.start(), entry.endExclusive(), entry.name(), entry.detail(), false));
             }
-            List<SportsTeams.TeamMatch> named = settings.allTexts()
+            List<SportsTeams.TeamMatch> named = layout.inProse(text) ? teams.findNear(tokens, layout.cueWords()) : settings.allTexts()
                     ? teams.findNamed(tokens, () -> Stream.concat(others.stream(), beside.get().stream()).toList()) : teams.find(tokens, others);
             for (SportsTeams.TeamMatch match : named) {
                 found.add(new Match(match.cue() ? Group.TEAM : Group.TEAM_NICKNAME, text, match.start(), match.endExclusive(), match.team().fullName(),
@@ -412,7 +447,7 @@ public final class FamousNames {
                             match.level() != Step5Level.FIX_NOW, "", "event"));
                 }
             }
-            entities(texts, beside, printed, manyMarks, text, found);
+            entities(texts, beside, printed, manyMarks, text, layout, found);
         }
         return found;
     }
@@ -524,7 +559,8 @@ public final class FamousNames {
         return false;
     }
 
-    private void entities(List<List<String>> texts, Supplier<List<List<String>>> beside, boolean printed, Set<String> manyMarks, int text, List<Match> found) {
+    private void entities(List<List<String>> texts, Supplier<List<List<String>>> beside, boolean printed, Set<String> manyMarks, int text, Layout layout,
+                          List<Match> found) {
         List<String> tokens = texts.get(text);
         record Window(int start, int endExclusive, String form) {
         }
@@ -564,8 +600,7 @@ public final class FamousNames {
                         // "the crown", "the voice": an article before one everyday word is the name only with a word of its field, or printed alone
                         if (!core.equals(entity.normalizedLabel()) && core.indexOf(' ') < 0 && fame.everyday(core, manyMarks)
                                 && !(printed && window.start() == 0 && window.endExclusive() == tokens.size())
-                                && !anyStands(fame.kindCues(kind), texts, text, window.start(), window.endExclusive(), false)
-                                && !anyStands(fame.kindCues(kind), beside.get(), -1, -1, -1, false)) {
+                                && !cued(fame.kindCues(kind), fame.generalCues(), texts, beside, text, window.start(), window.endExclusive(), layout)) {
                             return;
                         }
                         found.add(new Match(entity.kind() == FamousEntity.Kind.CELEBRITY ? Group.PERSON : Group.ENTITY, text, window.start(),

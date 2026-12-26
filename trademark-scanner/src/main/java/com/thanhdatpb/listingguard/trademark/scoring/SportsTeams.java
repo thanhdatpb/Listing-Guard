@@ -158,6 +158,11 @@ public final class SportsTeams {
         return find(tokens, team -> others.get().stream().map(other -> cueElsewhere(team, other)).flatMap(Optional::stream).findFirst(), true);
     }
 
+    /** A name in prose has a team cue only {@code within} that many words of it, in its own text (ADR-144). */
+    List<TeamMatch> findNear(List<String> tokens, int within) {
+        return find(tokens, team -> Optional.empty(), true, within);
+    }
+
     private Optional<String> cueElsewhere(Team team, List<String> other) {
         if (sportCue(team, other, -1, -1)) {
             return Optional.of("sport");
@@ -188,6 +193,11 @@ public final class SportsTeams {
     }
 
     private List<TeamMatch> find(List<String> tokens, Function<Team, Optional<String>> elsewhere, boolean ordinaryWordsAsWritten) {
+        return find(tokens, elsewhere, ordinaryWordsAsWritten, 0);
+    }
+
+    /** @param within how many words from a name its cues may stand; 0: anywhere in the text */
+    private List<TeamMatch> find(List<String> tokens, Function<Team, Optional<String>> elsewhere, boolean ordinaryWordsAsWritten, int within) {
         List<TeamMatch> matches = new ArrayList<>();
         Set<String> known = new HashSet<>(tokens);
         tokens.forEach(token -> known.add(Step6Lexicons.singular(token)));
@@ -209,7 +219,9 @@ public final class SportsTeams {
                 continue;
             }
             Step6Lexicons.Span span = nickname.get();
-            Optional<String> cue = cue(team, tokens, span.start(), span.endExclusive())
+            int from = within == 0 ? 0 : Math.max(0, span.start() - within);
+            int to = within == 0 ? tokens.size() : Math.min(tokens.size(), span.endExclusive() + within);
+            Optional<String> cue = cue(team, tokens.subList(from, to), span.start() - from, span.endExclusive() - from)
                     .or(() -> elsewhere.apply(team));
             if (cue.isPresent()) {
                 matches.add(new TeamMatch(team, span.start(), span.endExclusive(), false, true, cue.get()));

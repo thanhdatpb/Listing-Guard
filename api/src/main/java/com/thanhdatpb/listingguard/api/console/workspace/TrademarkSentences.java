@@ -44,6 +44,9 @@ public class TrademarkSentences {
             return Optional.empty();
         }
         FamousNameSettings names = rulesets.ruleset().famousName();
+        if (names != null && names.places() != null && message.contains(Templates.fill(names.places().acrossNote(), Map.of("mark", mark)))) {
+            return Optional.of(why("across_punctuation", mark));
+        }
         if (names != null && names.fame() != null) {
             // ADR-138, ADR-139: the notes that come with the list of famous names, each up to the other words it names; the ones that say "information" first
             FamousNameSettings.Fame fame = names.fame();
@@ -81,7 +84,8 @@ public class TrademarkSentences {
     /** {@link #fresh(String, List, RiskLevel)} in the language a screen was asked in. */
     public Optional<String> fresh(Locale locale, String mark, List<String> reasons, RiskLevel level) {
         boolean information = level == RiskLevel.LOW;
-        String key = reasons.contains(AdjustmentReason.HISTORIC_NAME.code()) ? information ? "historic_name_info" : "historic_name"
+        String key = reasons.contains(AdjustmentReason.ACROSS_PUNCTUATION.code()) ? "across_punctuation"
+                : reasons.contains(AdjustmentReason.HISTORIC_NAME.code()) ? information ? "historic_name_info" : "historic_name"
                 : reasons.contains(AdjustmentReason.OTHER_SENSE.code()) ? information ? "other_sense_info" : "other_sense"
                 : reasons.contains(AdjustmentReason.BRAND_WORD.code()) ? "brand_word"
                 : reasons.contains(AdjustmentReason.ORDINARY_WORD.code()) ? information ? "ordinary_word" : "ordinary_word_alone"

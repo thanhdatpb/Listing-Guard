@@ -50,6 +50,8 @@ import java.util.TreeSet;
 public final class ServedRulesetEval {
 
     static final String DEFAULT_RULESET = "rulesets/trademark-risk-2026-12l.yaml";
+    /** The 200 famous names must not fall below what these said (ADR-144), apart from everyday titles, which the report lists. */
+    private static final List<String> NAMES_COMPARED = List.of("rulesets/trademark-risk-2026-12k.yaml", "rulesets/trademark-risk-2026-12l.yaml");
     /** The ruleset served before: the report counts the rows the lists alone say less about than it did. */
     static final String BEFORE_RULESET = "rulesets/trademark-risk-2026-12i.yaml";
 
@@ -64,10 +66,10 @@ public final class ServedRulesetEval {
     private static final String NAMES = "famous-names-200.v1.jsonl";
     /** Written before the lists of ADR-138 were changed: made-up clean and risky listings; totals by marketplace and label. */
     private static final String FAME = "fame-pod-120.v1.jsonl";
-    private static final String NOW = "Cần sửa ngay";
-    private static final String WATCH = "Nên xem";
-    private static final String OK = "Ổn";
-    private static final List<String> LEVELS = List.of(NOW, WATCH, OK);
+    static final String NOW = "Cần sửa ngay";
+    static final String WATCH = "Nên xem";
+    static final String OK = "Ổn";
+    static final List<String> LEVELS = List.of(NOW, WATCH, OK);
     private static final int DEFAULT_TIMED = 100;
     private static final int WARM_UP = 5;
     /** As the server keeps them (ADR-131). */
@@ -225,11 +227,29 @@ public final class ServedRulesetEval {
                     }
                 }
             }
+            Map<String, String> levelOfName = new LinkedHashMap<>();
             for (Row row : names) {
                 Outcome outcome = check(scanner, row);
+                levelOfName.put(row.set() + " " + row.listing().title(), outcome.level());
                 nameTotals.computeIfAbsent(row.set() + " | " + row.expected(), key -> new Totals()).add(outcome);
                 nameTotals.computeIfAbsent(row.set() + " | all", key -> new Totals()).add(outcome);
             }
+            StringBuilder fallen = new StringBuilder("\n## Famous names lower than before\n\n");
+            for (String path : NAMES_COMPARED) {
+                TrademarkRuleset before = TrademarkRulesetLoader.loadClasspath(path);
+                TrademarkScanner compared = new TrademarkScanner(before.noise().declared() ? before.withCommonWords(ruleset.noise().words()) : before, counter);
+                List<String> lower = new ArrayList<>();
+                for (Row row : names) {
+                    String then = check(compared, row).level();
+                    String now = levelOfName.get(row.set() + " " + row.listing().title());
+                    if (LEVELS.indexOf(now) > LEVELS.indexOf(then)) {
+                        lower.add(row.set() + " " + row.listing().title() + ": " + then + " then " + now);
+                    }
+                }
+                fallen.append("- against ").append(before.version()).append(": ").append(lower.size()).append(lower.isEmpty() ? "" : " (" + String.join("; ", lower) + ")")
+                        .append('\n');
+            }
+            String realLength = RealLengthSets.report(ruleset, scanner);
 
             int timed = number(env, "LG_EVAL_TIMED", DEFAULT_TIMED);
             List<Long> millis = new ArrayList<>();
@@ -248,6 +268,18 @@ public final class ServedRulesetEval {
                     long start = System.nanoTime();
                     check(fresh, row);
                     millis.add((System.nanoTime() - start) / 1_000_000);
+                }
+            }
+
+            List<Long> longMillis = new ArrayList<>();
+            if (timed > 0) {
+                List<Row> longRows = RealLengthSets.cleanRows(ruleset);
+                int step = Math.max(1, longRows.size() / timed);
+                for (int i = 0; i < longRows.size() && longMillis.size() < timed; i += step) {
+                    TrademarkScanner fresh = new TrademarkScanner(ruleset, served(database, env));
+                    long start = System.nanoTime();
+                    check(fresh, longRows.get(i));
+                    longMillis.add((System.nanoTime() - start) / 1_000_000);
                 }
             }
 
@@ -275,7 +307,10 @@ public final class ServedRulesetEval {
                     + labelTable("## The 200 famous names of ADR-138, alone as title and printed text", "Product | Kind", nameTotals)
                     + "\nEstimated variant map bytes " + new com.thanhdatpb.listingguard.trademark.scoring.FamousNames(
                             ruleset.famousName(), ruleset.normalization()).variantMapBytes() + "\n"
-                    + labelTable("## ADR-141 independent samples", "Set | Kind", variants);
+                    + labelTable("## ADR-141 independent samples", "Set | Kind", variants)
+                    + fallen + realLength
+                    + (longMillis.isEmpty() ? "" : "\n- " + longMillis.size() + " listings of real length checked one by one, nothing cached: p50 "
+                            + percentile(longMillis, 50) + " ms, p95 " + percentile(longMillis, 95) + " ms\n");
         }
     }
 
@@ -328,7 +363,7 @@ public final class ServedRulesetEval {
         return out.toString();
     }
 
-    private static Outcome check(TrademarkScanner scanner, Row row) {
+    static Outcome check(TrademarkScanner scanner, Row row) {
         TrademarkResult fields = scanner.scan(row.listing(), Watchlist.EMPTY, row.classes(), scanner.cuesIn(row.imageText()));
         List<TrademarkFinding> findings = new ArrayList<>(fields.findings());
         String level = level(scanner, fields);
@@ -356,10 +391,10 @@ public final class ServedRulesetEval {
         };
     }
 
-    private record Outcome(String level, List<TrademarkFinding> findings) {
+    record Outcome(String level, List<TrademarkFinding> findings) {
     }
 
-    private record Row(String set, String id, String expected, TrademarkCheckInput listing, String imageText, List<String> texts, ListingClasses classes) {
+    record Row(String set, String id, String expected, TrademarkCheckInput listing, String imageText, List<String> texts, ListingClasses classes) {
     }
 
     private static List<Row> rows(List<String> sets, TrademarkRuleset ruleset) throws IOException {
@@ -400,26 +435,26 @@ public final class ServedRulesetEval {
 
     /** A set as the server checks an imported listing: its classes by its marketplace, product type or category and title. */
     private static List<Row> labelledRows(TrademarkRuleset ruleset, String file) throws IOException {
-        List<Row> rows = new ArrayList<>();
-        for (JsonNode node : RealCatalogEval.readJsonl(file)) {
-            String marketplace = node.path("marketplace").asText().toUpperCase(Locale.ROOT);
-            String title = node.path("title").asText("");
-            List<String> tags = strings(node.path("tags"));
-            List<String> bullets = strings(node.path("bullets"));
-            String description = node.path("description").asText("");
-            String searchTerms = node.path("search_terms").asText("");
-            String brand = node.path("brand").asText("");
-            String category = node.path("category").asText(null);
-            List<String> texts = new ArrayList<>(bullets);
-            texts.addAll(tags);
-            texts.addAll(List.of(title, description, searchTerms, brand));
-            ListingClasses classes = ListingClasses.resolve(ruleset.noise(), marketplace,
-                    new ListingClasses.Product(node.path("product_type").asText(null), category, title), Set.of()).orElse(null);
-            rows.add(new Row(marketplace.toLowerCase(Locale.ROOT), node.path("id").asText(), node.path("expected_level").asText(),
-                    new TrademarkCheckInput(title, tags, bullets, description, brand, null, searchTerms, category),
-                    node.path("image_text").asText(""), texts, classes));
-        }
-        return rows;
+        return RealCatalogEval.readJsonl(file).stream().map(node -> labelledRow(ruleset, node)).toList();
+    }
+
+    static Row labelledRow(TrademarkRuleset ruleset, JsonNode node) {
+        String marketplace = node.path("marketplace").asText().toUpperCase(Locale.ROOT);
+        String title = node.path("title").asText("");
+        List<String> tags = strings(node.path("tags"));
+        List<String> bullets = strings(node.path("bullets"));
+        String description = node.path("description").asText("");
+        String searchTerms = node.path("search_terms").asText("");
+        String brand = node.path("brand").asText("");
+        String category = node.path("category").asText(null);
+        List<String> texts = new ArrayList<>(bullets);
+        texts.addAll(tags);
+        texts.addAll(List.of(title, description, searchTerms, brand));
+        ListingClasses classes = ListingClasses.resolve(ruleset.noise(), marketplace,
+                new ListingClasses.Product(node.path("product_type").asText(null), category, title), Set.of()).orElse(null);
+        return new Row(marketplace.toLowerCase(Locale.ROOT), node.path("id").asText(), node.path("expected_level").asText(),
+                new TrademarkCheckInput(title, tags, bullets, description, brand, null, searchTerms, category),
+                node.path("image_text").asText(""), texts, classes);
     }
 
     private static List<String> strings(JsonNode array) {
