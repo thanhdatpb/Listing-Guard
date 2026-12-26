@@ -113,6 +113,27 @@ public final class FamousNames {
     private record Phrase(String text, String owner, Group group, boolean needsCue, List<String> tokens, Set<List<String>> cues, String instead, boolean cueOnly) {
     }
 
+    private final NameVariants variants;
+    private static final Map<Map.Entry<FamousNameSettings, NormalizationSettings>, NameVariants> INDEX = new ConcurrentHashMap<>();
+
+    private NameVariants index(TextNormalizer normalizer) {
+        NameVariants index = new NameVariants(settings.variants());
+        characters.keySet().forEach(index::add);
+        entities.forEachLabel(index::add);
+        named.forEach(list -> list.indexNames(index));
+        if (fame != null) {
+            fame.indexNames(index);
+        }
+        phrases.values().forEach(list -> list.forEach(phrase -> index.add(String.join(" ", phrase.tokens()))));
+        document("us-sports-teams.v1.json").path("teams").forEach(team -> index.add(normalizer.normalizeMark(team.path("full_name").asText())));
+        items("event-terms.v1.json").forEach(event -> event.path("terms").forEach(term -> index.add(normalizer.normalizeMark(term.asText()))));
+        return index;
+    }
+
+    public long variantMapBytes() {
+        return variants == null ? 0 : variants.mapBytes();
+    }
+
     private final SportsTeams teams;
     private final EventTerms events;
     private final FamousEntitySnapshot entities;
@@ -164,6 +185,7 @@ public final class FamousNames {
         if (fame != null) {
             everyCue.addAll(fame.everyCue());
         }
+        variants = settings.variants() == null ? null : INDEX.computeIfAbsent(Map.entry(settings, normalization), key -> index(normalizer));
         settings.guards().keySet().stream().filter(form -> !characters.containsKey(form)).findFirst().ifPresent(form -> {
             throw new TrademarkRulesetException("famous_name.guarded_characters names '" + form + "', which is not in " + settings.characters());
         });
@@ -208,8 +230,12 @@ public final class FamousNames {
     }
 
     private static JsonNode items(String list) {
+        return document(list).path("items");
+    }
+
+    private static JsonNode document(String list) {
         try (InputStream in = FamousNames.class.getResourceAsStream("/" + DIRECTORY + list)) {
-            return JSON.readTree(in.readAllBytes()).path("items");
+            return JSON.readTree(in.readAllBytes());
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read " + list, e);
         }
@@ -307,6 +333,14 @@ public final class FamousNames {
      * @param manyMarks the words that many marks of several words of the served catalog hold; null while nobody counted them
      */
     public List<Match> find(List<List<String>> texts, Supplier<List<List<String>>> beside, boolean printed, Set<String> manyMarks) {
+        List<Match> found = exact(texts, beside, printed, manyMarks);
+        if (variants != null) {
+            variants.find(texts, expanded -> exact(expanded, beside, printed, manyMarks), found);
+        }
+        return found;
+    }
+
+    private List<Match> exact(List<List<String>> texts, Supplier<List<List<String>>> beside, boolean printed, Set<String> manyMarks) {
         List<Match> found = new ArrayList<>();
         for (int text = 0; text < texts.size(); text++) {
             List<String> tokens = texts.get(text);

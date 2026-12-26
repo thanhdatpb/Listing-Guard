@@ -162,6 +162,15 @@ public final class FamousEntitySnapshot implements FamousEntityLookup {
         return sha256;
     }
 
+    /** Only canonical labels qualify for alternate spellings. */
+    public void forEachLabel(java.util.function.Consumer<String> accept) {
+        byNormalizedForm.forEach((form, rows) -> {
+            if (rows.stream().anyMatch(row -> row.normalizedLabel().equals(form))) {
+                accept.accept(form);
+            }
+        });
+    }
+
     public int entityCount() {
         return entityCount;
     }

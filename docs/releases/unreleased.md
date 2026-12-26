@@ -1,5 +1,7 @@
 # Unreleased changes
 
+- [Recognise joined and split names in candidate 2026-12l](../adr/ADR-141-joined-names.md) (ADR-141).
+
 - The `/app` export area accepts a manually downloaded Processing Report, matches messages to workspace listings by account and SKU, and keeps unknown SKUs separate (V94 and V95, ADR-098). Report layouts remain unverified pending a real company file check.
 - Workspace history now retains entries within the newest 20 versions or newer than 14 days by default. The `/app` seller guide covers import, review, export and report feedback.
 - Thêm chẩn đoán catalog nhãn hiệu chỉ đọc, kiểm thử hành vi hiện tại và runbook đối chiếu trên VPS. [Hướng dẫn vận hành](../operations/trademark-readiness/05-vps-verification-runbook.md)

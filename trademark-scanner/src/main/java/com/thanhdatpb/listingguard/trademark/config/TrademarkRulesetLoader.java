@@ -130,7 +130,7 @@ public final class TrademarkRulesetLoader {
         TrademarkRuleset.ColorContainsMark colorContains =
                 parseColorContainsMark(rules.section(RuleIds.COLOR_NAME_CONTAINS_MARK));
         TrademarkRuleset.PureColor pureColor = parsePureColor(rules.section(RuleIds.PURE_COLOR_DESCRIPTION));
-        FamousNameSettings famousName = parseFamousName(rules.optionalSection(RuleIds.FAMOUS_NAME), normalizer, !ordinary.misspelledBrands().isEmpty());
+        FamousNameSettings famousName = parseFamousName(rules.optionalSection(RuleIds.FAMOUS_NAME), normalizer, ordinary);
         rules.finish();
         root.finish();
 
@@ -241,7 +241,8 @@ public final class TrademarkRulesetLoader {
      * its groups are optional together (ADR-122). The list of characters and that of phrases have versions, and a ruleset may let the cues of a name stand in any text
      * of the listing or design and say what to write instead of an entry (ADR-129).
      */
-    private static FamousNameSettings parseFamousName(Section section, TextNormalizer normalizer, boolean misspellings) {
+    private static FamousNameSettings parseFamousName(Section section, TextNormalizer normalizer, OrdinaryWords words) {
+        boolean misspellings = !words.misspelledBrands().isEmpty();
         if (section == null) {
             return null;
         }
@@ -313,10 +314,13 @@ public final class TrademarkRulesetLoader {
             }
         }
         FamousNameSettings.Fame fame = fameList == null ? null : parseFame(section, fameList, historicList, plainList);
+        int joined = section.optionalInteger("joined_min_letters", 7, 50, 0);
+        FamousNameSettings.Variants variants = joined == 0 ? null : new FamousNameSettings.Variants(joined,
+                section.integer("split_min_letters", 3, 20), section.integer("variant_min_letters", 6, 50), words.words());
         section.finish();
         List<String> namedLists = java.util.stream.Stream.of(colleges, organisations, people).filter(java.util.Objects::nonNull).toList();
         return new FamousNameSettings(texts, cueWords, minLetters, ordinary, cueOnly, characters, phrases, allTexts, instead, guards, namedLists, fullNameFields,
-                entities, fame);
+                entities, fame, variants);
     }
 
     /** ADR-138: the keys that come with the list {@code fame.vN.json}, all of them required with it. */
