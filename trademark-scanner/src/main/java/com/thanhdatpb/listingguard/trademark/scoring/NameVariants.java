@@ -55,6 +55,10 @@ final class NameVariants {
         if (word.length() < limits.typo() - 1 || word.length() > longest + 1 || limits.excluded().contains(word)) {
             return null;
         }
+        // "chillin" is "chilling" with its g dropped, not a misspelled Chilli
+        if (word.endsWith("in") && limits.excluded().contains(word + "g")) {
+            return null;
+        }
         String missing = deletes.get(word);
         if (missing != null && !missing.isEmpty()) {
             return missing;

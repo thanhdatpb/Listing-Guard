@@ -37,3 +37,6 @@ and January clean 5 / 33 / 62. Cold p95 376 ms. Estimated map bytes 23,522,024.
 The 60 clean titles at one, two and three classes gave 10 / 24 / 26, 5 / 29 / 26 and 5 / 29 / 26.
 Lines gave 48 / 45 / 7. Joined and hashtag each gave 135 / 6 / 9, three more at Ổn than the target of six.
 Within the agreed margin, serve 12l with noise reduction. Restore 12k by the ruleset setting and recreate api.
+
+A word ending in "in" whose form with "g" is an ordinary word ("chillin") is not read as a misspelled name. The numbers above were
+measured before this rule and were not measured again.
