@@ -12,14 +12,20 @@ và các thành phần workspace, console, audit, projects. Khi tắt, chỉ ch�
 Ngày dữ liệu theo catalog đang phục vụ. Nếu chưa có listing đang bán và không có cảnh báo cần sửa ngay,
 liên kết bản nháp chỉ tính những listing người xem có quyền xem.
 
-## Bản 2026-12l đang phục vụ khi bật giảm nhiễu
+## Bản 2026-12m đang phục vụ khi bật giảm nhiễu
+
+[ADR-144](adr/ADR-144-names-in-prose.md) đọc theo chỗ đứng của chữ: cụm từ đời thường trong câu không phải tên tác phẩm, chữ như "season" chỉ tính khi đứng gần tên,
+không ghép tên qua dấu câu, và tên hãng áo phôi, hãng vận chuyển, cách thanh toán, mạng xã hội hay điện thoại mà ốp dùng được thì chỉ để ghi nhận hoặc "Nên xem".
+Quay lại bằng `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12l.yaml` rồi tạo lại api.
+
+## Bản 2026-12l
 
 [ADR-141](adr/ADR-141-joined-names.md) nhận tên viết liền, tách từ và lỗi chính tả.
 [ADR-142](adr/ADR-142-titles-and-lines.md) xét ngữ cảnh và hai nhóm Nice cho tên phim dùng từ thường.
 Quay lại bằng `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12k.yaml` rồi tạo lại api.
 
 
-Mặc định **tắt**. Bật thì lượt quét dùng ruleset `trademark-risk-2026-12l` (12b, rồi 12c của ADR-088, 12e của ADR-114, 12f của ADR-115, 12g của ADR-122, 12h của ADR-129, 12i của ADR-130 và ADR-131, 12j của ADR-134 và ADR-135, 12k của ADR-138 và ADR-139; mỗi bản chép bản trước và thêm luật): một phát hiện catalog trùng **chính xác một từ tiếng Anh thông thường**, của nhãn đăng ký
+Mặc định **tắt**. Bật thì lượt quét dùng ruleset `trademark-risk-2026-12m` (12b, rồi 12c của ADR-088, 12e của ADR-114, 12f của ADR-115, 12g của ADR-122, 12h của ADR-129, 12i của ADR-130 và ADR-131, 12j của ADR-134 và ADR-135, 12k của ADR-138 và ADR-139, 12l của ADR-141 và ADR-142, 12m của ADR-144; mỗi bản chép bản trước và thêm luật): một phát hiện catalog trùng **chính xác một từ tiếng Anh thông thường**, của nhãn đăng ký
 **ngoài Nice Class của listing**, xuống mức INFO trong kho listing. Đây là heuristic nội bộ, chưa được kiểm chứng (`source: unverified`), không phải kết luận pháp lý.
 
 ## Khi nào hạ xuống INFO

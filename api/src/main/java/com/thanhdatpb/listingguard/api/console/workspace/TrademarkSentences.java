@@ -47,6 +47,15 @@ public class TrademarkSentences {
         if (names != null && names.places() != null && message.contains(Templates.fill(names.places().acrossNote(), Map.of("mark", mark)))) {
             return Optional.of(why("across_punctuation", mark));
         }
+        if (names != null && names.places() != null && names.places().supply() != null) {
+            // ADR-144: a maker, a carrier, a payment, a marketplace or a device, each note up to the words beside the name
+            FamousNameSettings.Supply supply = names.places().supply();
+            for (String note : List.of(supply.makerNote(), supply.makerTitleNote(), supply.carrierNote(), supply.placeNote(), supply.fitsNote())) {
+                if (message.contains(Templates.fill(note.substring(0, note.indexOf("{word}")), Map.of("mark", mark)))) {
+                    return Optional.of(why("supply_name", mark));
+                }
+            }
+        }
         if (names != null && names.fame() != null) {
             // ADR-138, ADR-139: the notes that come with the list of famous names, each up to the other words it names; the ones that say "information" first
             FamousNameSettings.Fame fame = names.fame();
@@ -84,7 +93,8 @@ public class TrademarkSentences {
     /** {@link #fresh(String, List, RiskLevel)} in the language a screen was asked in. */
     public Optional<String> fresh(Locale locale, String mark, List<String> reasons, RiskLevel level) {
         boolean information = level == RiskLevel.LOW;
-        String key = reasons.contains(AdjustmentReason.ACROSS_PUNCTUATION.code()) ? "across_punctuation"
+        String key = reasons.contains(AdjustmentReason.SUPPLY_NAME.code()) ? "supply_name"
+                : reasons.contains(AdjustmentReason.ACROSS_PUNCTUATION.code()) ? "across_punctuation"
                 : reasons.contains(AdjustmentReason.HISTORIC_NAME.code()) ? information ? "historic_name_info" : "historic_name"
                 : reasons.contains(AdjustmentReason.OTHER_SENSE.code()) ? information ? "other_sense_info" : "other_sense"
                 : reasons.contains(AdjustmentReason.BRAND_WORD.code()) ? "brand_word"

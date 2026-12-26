@@ -41,6 +41,12 @@ public enum AdjustmentReason {
     /** The words make the name only when punctuation between them is not read (ADR-144), as in "Tee, Cool Aunt": "Nên xem" at most. */
     ACROSS_PUNCTUATION("across_punctuation"),
 
+    /**
+     * The name says what the goods are made of, how they travel, where the shop is or what they fit (ADR-144), such as the maker of a blank shirt beside a
+     * garment word: information in a description or a bullet point, "Nên xem" at most for a maker in a title or a tag and for a device a thing fits.
+     */
+    SUPPLY_NAME("supply_name"),
+
     CATALOG_WEAK_EXACT("catalog_weak_exact"),
     CATALOG_ORDINARY_EXACT("catalog_ordinary_exact"),
 

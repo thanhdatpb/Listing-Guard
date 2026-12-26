@@ -12,10 +12,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** ADR-141: a famous name is "Cần sửa ngay" in the title, the tags and a printed text of ruleset 2026-12l, whatever its words and class. */
+/** ADR-141: a famous name is "Cần sửa ngay" in the title, the tags and a printed text of ruleset 2026-12m, whatever its words and class. */
 class NameVariantsTest {
 
-    private static final TrademarkRuleset RULESET = TrademarkRulesetLoader.loadClasspath("rulesets/trademark-risk-2026-12l.yaml");
+    private static final TrademarkRuleset RULESET = TrademarkRulesetLoader.loadClasspath("rulesets/trademark-risk-2026-12m.yaml");
     private static final TrademarkScanner SCANNER = TrademarkScanner.withoutCatalog(RULESET);
 
     private static List<TrademarkFinding> named(TrademarkResult result) {

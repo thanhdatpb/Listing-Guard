@@ -26,7 +26,7 @@ public final class AcrossPunctuation {
     public static List<Candidate> apply(ScanContext context, List<Candidate> candidates, String note) {
         Map<String, BitSet> breaks = new HashMap<>();
         for (NormalizedField field : context.fields()) {
-            breaks.put(field.name(), Layout.breaks(field.text(), field.tokens()));
+            breaks.put(field.name(), Layout.breaks(field.text(), field.tokens(), context.printed()));
         }
         List<Candidate> result = new ArrayList<>(candidates.size());
         for (Candidate candidate : candidates) {

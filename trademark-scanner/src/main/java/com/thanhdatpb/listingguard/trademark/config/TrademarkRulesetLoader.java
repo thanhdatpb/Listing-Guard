@@ -266,6 +266,10 @@ public final class TrademarkRulesetLoader {
         if (titleReadings != null && fameList == null) {
             throw new TrademarkRulesetException(section.path() + ".lists: " + titleReadings + " is read only with a list " + FamousNameSettings.FAME);
         }
+        String supplyList = versionOf(FamousNameSettings.SUPPLY_NAMES, named);
+        if (supplyList != null && titleReadings == null) {
+            throw new TrademarkRulesetException(section.path() + ".lists: " + supplyList + " is read only with a list of title readings");
+        }
         if (characters == null || entities == null || !named.equals(Set.copyOf(FamousNameSettings.LISTS))
                 || (fameList == null) != (historicList == null) || (fameList == null) != (plainList == null)) {
             throw new TrademarkRulesetException(section.path() + ".lists must name " + FamousNameSettings.LISTS + " and one list " + FamousNameSettings.CHARACTERS
@@ -323,8 +327,16 @@ public final class TrademarkRulesetLoader {
         FamousNameSettings.Variants variants = joined == 0 ? null : new FamousNameSettings.Variants(joined,
                 section.integer("split_min_letters", 3, 20), section.integer("variant_min_letters", 6, 50), words.words(),
                 section.integer("title_min_classes", 1, 3), Set.copyOf(section.integers("pod_classes", 1, 45)));
+        FamousNameSettings.Supply supply = null;
+        if (supplyList != null) {
+            Section notes = section.section("supply_notes");
+            Set<String> ofSupply = Set.of("mark", "word");
+            supply = new FamousNameSettings.Supply(supplyList, template(notes, "blank_maker", ofSupply), template(notes, "blank_maker_title", ofSupply),
+                    template(notes, "carrier_payment", ofSupply), template(notes, "selling_place", ofSupply), template(notes, "fits", ofSupply));
+            notes.finish();
+        }
         FamousNameSettings.Places places = titleReadings == null ? null : new FamousNameSettings.Places(titleReadings,
-                section.integer("prose_cue_words", 1, 50), template(section, "across_punctuation_note", Set.of("mark")));
+                section.integer("prose_cue_words", 1, 50), template(section, "across_punctuation_note", Set.of("mark")), supply);
         section.finish();
         List<String> namedLists = java.util.stream.Stream.of(colleges, organisations, people).filter(java.util.Objects::nonNull).toList();
         return new FamousNameSettings(texts, cueWords, minLetters, ordinary, cueOnly, characters, phrases, allTexts, instead, guards, namedLists, fullNameFields,
