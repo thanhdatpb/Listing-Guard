@@ -41,6 +41,10 @@ final class NamedEntries {
     }
 
     /** The first token of a text to the entries that begin with it. */
+    void indexNames(NameVariants index) {
+        byFirst.values().forEach(entries -> entries.forEach(entry -> index.add(String.join(" ", entry.tokens()))));
+    }
+
     private final Map<String, List<Entry>> byFirst = new HashMap<>();
     private final Set<List<String>> everyCue = new LinkedHashSet<>();
     private final Set<String> ownWords = new LinkedHashSet<>();

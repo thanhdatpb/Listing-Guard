@@ -30,7 +30,10 @@ import java.util.regex.Pattern;
  */
 public record FamousNameSettings(Map<FamousNames.Group, Text> groups, int ownerCueWords, int minLetters, Set<String> ordinary, Set<String> cueOnly, String characters,
                                  String phrases, boolean allTexts, String instead, Map<String, Guard> guards, List<String> namedLists, Set<String> fullNameFields,
-                                 String entities, Fame fame) {
+                                 String entities, Fame fame, Variants variants) {
+
+    public record Variants(int joined, int split, int typo, Set<String> excluded) {
+    }
 
     /**
      * The list of ADR-138 and what comes with it: a famous name is "Cần sửa ngay" where buyers and marketplaces read it, whatever its words and its class.

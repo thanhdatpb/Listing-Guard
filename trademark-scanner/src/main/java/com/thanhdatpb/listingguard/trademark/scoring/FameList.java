@@ -45,6 +45,10 @@ final class FameList {
     private static final int WORDS_TO_JUDGE = 100;
     private static final ObjectMapper JSON = new ObjectMapper();
 
+    void indexNames(NameVariants index) {
+        byFirst.values().forEach(entries -> entries.forEach(entry -> index.add(String.join(" ", entry.tokens()))));
+    }
+
     private final Map<String, List<Entry>> byFirst = new HashMap<>();
     /** The match forms of every entry: the other lists do not decide them. */
     private final Set<String> forms = new HashSet<>();

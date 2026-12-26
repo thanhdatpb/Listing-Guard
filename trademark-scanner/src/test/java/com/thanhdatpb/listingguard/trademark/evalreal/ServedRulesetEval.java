@@ -176,6 +176,34 @@ public final class ServedRulesetEval {
                 }
             }
             Map<String, Totals> nameTotals = new LinkedHashMap<>();
+            Map<String, Totals> variants = new LinkedHashMap<>();
+            for (String set : List.of("joined", "hashtag", "lines", "clean")) {
+                String resource = switch (set) {
+                    case "joined", "hashtag" -> "names";
+                    default -> set;
+                };
+                try (var in = ServedRulesetEval.class.getResourceAsStream("/matching/adr141-" + resource + ".txt")) {
+                    var totals = new Totals();
+                    int id = 0;
+                    for (String sample : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).lines().toList()) {
+                        String joined = sample.replace(" ", "");
+                        String title = switch (set) {
+                            case "joined" -> joined.toLowerCase(Locale.ROOT) + " shirt";
+                            case "clean" -> sample + " shirt";
+                            default -> "Shirt";
+                        };
+                        String image = switch (set) {
+                            case "hashtag" -> "#" + joined;
+                            case "lines" -> sample;
+                            default -> "";
+                        };
+                        ListingClasses classes = ListingClasses.resolve(ruleset.noise(), "AMAZON", new ListingClasses.Product("SHIRT", null, title),
+                                Set.of()).orElse(null);
+                        totals.add(check(scanner, new Row(set, String.valueOf(++id), resource, TrademarkCheckInput.ofTitle(title), image, List.of(title), classes)));
+                    }
+                    variants.put(set + " | all", totals);
+                }
+            }
             for (Row row : names) {
                 Outcome outcome = check(scanner, row);
                 nameTotals.computeIfAbsent(row.set() + " | " + row.expected(), key -> new Totals()).add(outcome);
@@ -223,7 +251,10 @@ public final class ServedRulesetEval {
                     + labelTable("## The unseen set (ADR-134), totals only", "Marketplace | Label", byMarketplace)
                     + labelTable("## The listings of ADR-138, totals only", "Marketplace | Label", fameTotals)
                     + "\n- clean rows at Cần sửa ngay only because of the brand field: " + cleanOnlyByBrand + "\n"
-                    + labelTable("## The 200 famous names of ADR-138, alone as title and printed text", "Product | Kind", nameTotals);
+                    + labelTable("## The 200 famous names of ADR-138, alone as title and printed text", "Product | Kind", nameTotals)
+                    + "\nEstimated variant map bytes " + new com.thanhdatpb.listingguard.trademark.scoring.FamousNames(
+                            ruleset.famousName(), ruleset.normalization()).variantMapBytes() + "\n"
+                    + labelTable("## ADR-141 independent samples", "Set | Kind", variants);
         }
     }
 
