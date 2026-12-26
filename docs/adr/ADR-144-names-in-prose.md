@@ -42,6 +42,19 @@ The lists are written by the maintainer's agent from general knowledge and are u
 2026-12m is the served ruleset when trademark noise reduction is on. To go back, set
 `LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12l.yaml` and recreate the API.
 
+## Where the noise is
+
+The first real listings on the server are read by nobody, so the counts say where the levels come from. No new page, right or migration.
+
+- `scripts/vps/measure-listings.sh` prints, for Etsy and for Amazon and for "Cần sửa ngay" and "Nên xem", how many listings are held only by the title
+  or the tags, only by the description or the bullet points, only by the printed text, only by another field, and by more than one. Only the findings of the
+  listing's highest trademark level count. The reading role gets one more column, the name of the field.
+- "Chất lượng kiểm", "Nguyên nhân giữ lại nhiều listing nhất": each cause also shows its share of the checked listings and the place where it stands in
+  the most of them.
+- A mark in 20% or more of at least 20 checked listings gets one line: often a sentence the listings share. It links to the page of the cause, which lists
+  those listings and has the existing form that adds the mark to the ignored marks of a project. A watched mark, a mark of a rule and the brand-field
+  allowance rules of ADR-131 are unchanged: the line appears only where that form can act.
+
 ## Measured
 
 Gate sets written before any rule changed (`adr144-*`, `generate-adr144-clean.py`) and the earlier sets, with the October 2026 catalog
@@ -77,4 +90,6 @@ Of the 200 famous names of ADR-138, against 12l only The Godfather, Inside Out a
 - "A maker of blanks is Nên xem in a title" is read as at most: a maker of ordinary words ("Comfort Colors") that the words already made information
   stays information. Proposal: keep, since raising it would add noise.
 - Devices are phones, tablets, watches, readers and consoles. Cups such as Stanley are not in the group. Proposal: add them when a seller reports one.
+- The place counts of the server script read the findings of the trademark check only; the places of the quality page read whatever the cause is.
+  Proposal: keep, since the script answers where the trademark noise is.
 - A carrier or a marketplace in a title or a tag is unchanged, as is every supply name in the Amazon search terms. Proposal: decide from the server counts.

@@ -1,6 +1,6 @@
 # Feature status, history and roadmap
 
-- [Read a name by where its words stand: 2026-12m, served when noise reduction is on](../adr/ADR-144-names-in-prose.md) (ADR-144), `fix/names-in-prose` and `feature/supply-names`.
+- [Read a name by where its words stand: 2026-12m, served when noise reduction is on](../adr/ADR-144-names-in-prose.md) (ADR-144), `fix/names-in-prose` and `feature/supply-names`; `feature/causes-by-place` adds the place and share of each cause to "Chất lượng kiểm" and to `scripts/vps/measure-listings.sh`.
 
 - [Keep the evidence shown on listing pages and shorten superseded check retention](../adr/ADR-143-lighter-checks.md) (ADR-143).
 

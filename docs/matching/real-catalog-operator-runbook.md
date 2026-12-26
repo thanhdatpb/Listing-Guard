@@ -203,7 +203,8 @@ Nó in cho tất cả, rồi riêng Etsy và Amazon:
 
 - số listing, số đã kiểm đủ theo ba mức, số chưa kiểm xong và chưa kiểm lần nào;
 - hai phần của lượt kiểm: "Kiểm nhãn hiệu" và "Trường thiếu và quy tắc sàn";
-- (riêng từng sàn) số listing theo từng quy tắc đang giữ chúng ở "Cần sửa ngay" hay "Nên xem".
+- (riêng từng sàn) số listing theo từng quy tắc đang giữ chúng ở "Cần sửa ngay" hay "Nên xem";
+- (riêng từng sàn) kiểm nhãn hiệu giữ listing ở đâu: chỉ title/tags, chỉ mô tả/gạch đầu dòng, chỉ chữ in, chỉ chỗ khác, hay hơn một chỗ (ADR-144).
 
 Cuối cùng là số listing đã kiểm đủ theo ruleset và catalog của lượt kiểm ("kiểm ngay khi lưu": lượt kiểm lúc bấm Lưu không ghi ruleset). Định nghĩa
 giống khối "Chất lượng kiểm": listing đã xóa hoặc ngừng bán không được đếm; listing đã đổi sau lượt kiểm, hay lượt kiểm nhãn hiệu chưa chạy hết, là
