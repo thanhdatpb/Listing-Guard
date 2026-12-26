@@ -99,13 +99,13 @@ class JoinedNamesSurfacesIntegrationTest extends QueueBase {
     void theKeywordCheckStopsAFamousNameAndSaysInBothLanguagesWhyASharedNameIsLower() throws Exception {
         World w = world();
         serve("famous", "Zorvex");
-        Map<String, String> body = Map.of("data", "starwars\nbatman mug\npuma jungle\n", "marketplace", "ETSY", "productType", "");
+        Map<String, String> body = Map.of("data", "taylorswift\nbatman mug\npuma jungle\n", "marketplace", "ETSY", "productType", "");
 
         Map<String, JsonNode> rows = rowsByPhrase(send(w.seller(), "/app-api/check/keywords", body));
 
-        assertThat(rows.keySet()).containsExactlyInAnyOrder("BLOCK starwars", "BLOCK batman mug", "REVIEW puma jungle");
-        assertThat(rows.get("BLOCK starwars").path("match").asText()).contains("Star Wars", "tên nổi tiếng").doesNotContain("đăng ký");
-        assertThat(rows.get("BLOCK starwars").path("reason").asText()).contains("Tên nổi tiếng");
+        assertThat(rows.keySet()).containsExactlyInAnyOrder("BLOCK taylorswift", "BLOCK batman mug", "REVIEW puma jungle");
+        assertThat(rows.get("BLOCK taylorswift").path("match").asText()).contains("Taylor Swift", "tên nổi tiếng").doesNotContain("đăng ký");
+        assertThat(rows.get("BLOCK taylorswift").path("reason").asText()).contains("Tên nổi tiếng");
         assertThat(rows.get("REVIEW puma jungle").path("reason").asText()).contains("Puma", "nghĩa khác");
 
         JsonNode english = data(w.seller(), post("/app-api/check/keywords").cookie(new Cookie(ConsoleLocaleResolver.COOKIE, "en"))
@@ -123,11 +123,11 @@ class JoinedNamesSurfacesIntegrationTest extends QueueBase {
                 ImageTextFixtures.picture(Color.BLUE))).param("project", w.alpha().id().toString()).param("name", "Saga mug").param("marketplace", "ETSY"));
         String design = "/app-api/design-checks/" + sent.path("id").asText();
 
-        assertThat(send(designer, design + "/confirm", Map.of("text", "#StarWars")).path("outcome").asText()).isEqualTo("DONE");
+        assertThat(send(designer, design + "/confirm", Map.of("text", "#TaylorSwift")).path("outcome").asText()).isEqualTo("DONE");
 
         JsonNode result = data(designer, get(design));
         assertThat(result.path("level").asText()).isEqualTo("FIX");
-        assertThat(result.toString()).contains("Star Wars", "tên nổi tiếng");
+        assertThat(result.toString()).contains("Taylor Swift", "tên nổi tiếng");
     }
 
     @Test

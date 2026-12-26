@@ -4,6 +4,8 @@ import com.thanhdatpb.listingguard.trademark.AdjustmentReason;
 import com.thanhdatpb.listingguard.trademark.MatchType;
 import com.thanhdatpb.listingguard.trademark.RiskAdjustment;
 import com.thanhdatpb.listingguard.trademark.RiskLevel;
+import com.thanhdatpb.listingguard.trademark.catalog.CatalogMark;
+import com.thanhdatpb.listingguard.trademark.catalog.MarkStatus;
 import com.thanhdatpb.listingguard.trademark.config.FamousNameSettings;
 import com.thanhdatpb.listingguard.trademark.config.OrdinaryWords;
 import com.thanhdatpb.listingguard.trademark.config.RuleIds;
@@ -74,7 +76,30 @@ final class FamousNameRule implements TrademarkRule {
         List<NormalizedField> fields = context.fields();
         List<Candidate> result = new ArrayList<>(soFar);
         List<List<String>> texts = fields.stream().map(field -> field.tokens().stream().map(Token::text).toList()).toList();
-        for (FamousNames.Match match : names.find(texts, context::beside, context.printed(), context.manyMarks())) {
+        List<FamousNames.Match> matches = names.find(texts, context::beside, context.printed(), context.manyMarks());
+        Set<FamousNames.Match> titles = new HashSet<>();
+        Set<String> required = new HashSet<>();
+        if (settings.variants() != null) {
+            for (var match : matches) {
+                if (names.uncuedTitle(match, texts, context::beside)) {
+                    titles.add(match);
+                }
+                if (titles.contains(match) || match.group() == FamousNames.Group.PHRASE_ORDINARY_SENSE) {
+                    required.add(names.canonical(match));
+                }
+            }
+        }
+        Map<String, CatalogMark> marks = new HashMap<>();
+        if (context.catalog() != null && !required.isEmpty()) {
+            for (var hit : context.exactHits()) {
+                marks.put(hit.mark().normalized(), hit.mark());
+            }
+            required.removeAll(context.lookupForms(false).toList());
+            if (!required.isEmpty()) {
+                marks.putAll(context.catalog().findExact(required));
+            }
+        }
+        for (FamousNames.Match match : matches) {
             if (match.group() == FamousNames.Group.CHARACTER_ORDINARY_SENSE && !writtenAsName(context, settings, match)) {
                 continue;
             }
@@ -91,6 +116,25 @@ final class FamousNameRule implements TrademarkRule {
             // a match to review is "Nên xem"; with ADR-138 so is a name outside the fields buyers and marketplaces read first
             if (risk == RiskLevel.HIGH && (match.review() || fame != null && !context.printed() && !fame.fields().contains(base(field.name())))) {
                 risk = RiskLevel.MEDIUM;
+            }
+            if (settings.variants() != null && (titles.contains(match) || group == FamousNames.Group.PHRASE_ORDINARY_SENSE)) {
+                CatalogMark mark = marks.get(names.canonical(match));
+                boolean live = mark != null && (mark.status() == MarkStatus.REGISTERED || mark.status() == MarkStatus.PENDING);
+                if (titles.contains(match)) {
+                    boolean prominent = context.printed() ? match.start() == 0 && match.endExclusive() == field.tokens().size()
+                            : base(field.name()).equals("title");
+                    if (!live || mark.niceClasses().stream().distinct().filter(settings.variants().podClasses()::contains).count()
+                            < settings.variants().titleClasses()) {
+                        risk = prominent ? RiskLevel.MEDIUM : RiskLevel.LOW;
+                        RiskLevel cap = risk;
+                        result.replaceAll(old -> (old.ruleId().equals(RuleIds.CATALOG_EXACT) || old.ruleId().equals(RuleIds.CATALOG_PHRASE))
+                                && old.field().equals(field.name()) && old.tokenFrom() == match.start() && old.tokenTo() + 1 == match.endExclusive()
+                                && old.risk().ordinal() > cap.ordinal() ? old.withRisk(cap) : old);
+                    }
+                } else if (live) {
+                    group = FamousNames.Group.CATCHPHRASE;
+                    risk = settings.of(group).risk();
+                }
             }
             Candidate candidate = candidate(context, group, risk, match.text(), match.start(), match.endExclusive(), match.name(), match.detail(), match.instead(),
                     fame == null ? "" : fame.kinds().getOrDefault(match.kind(), ""));

@@ -386,7 +386,7 @@ listing-guard:
       # names information (ADR-139). classpath:rulesets/trademark-risk-2026-12j.yaml goes back to the version before those two, ...-12i.yaml to the one
       # before ADR-134, ...-12h.yaml before ADR-130, ...-12g.yaml before ADR-129, ...-12f.yaml without slogans, ...-12e.yaml without any name,
       # ...-12c.yaml before ADR-114; all name the same word list.
-      ruleset: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET:classpath:rulesets/trademark-risk-2026-12k.yaml}
+      ruleset: ${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET:classpath:rulesets/trademark-risk-2026-12l.yaml}
     watchlist:
       # Each client's own list of marks (ADR-031), scanned by every trademark check next to the catalog. The settings file holds
       # the minimum level of a watchlist finding (HIGH) and its messages; it is versioned and immutable like a ruleset. Point this
