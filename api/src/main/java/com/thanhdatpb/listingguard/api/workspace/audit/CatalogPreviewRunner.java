@@ -1,6 +1,5 @@
 package com.thanhdatpb.listingguard.api.workspace.audit;
 
-import com.thanhdatpb.listingguard.api.console.ConsoleProperties;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCatalogRuntime;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccounts;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceListings;
@@ -19,7 +18,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -33,8 +31,6 @@ import org.springframework.stereotype.Component;
 @Component
 @Profile("catalog-preview")
 @AuditEnabled
-// The workspace reads the settings of the Console, which a process without a web server does not bind by itself.
-@EnableConfigurationProperties(ConsoleProperties.class)
 public class CatalogPreviewRunner implements ApplicationRunner {
 
     /** What the script prints: the lines between these two. */

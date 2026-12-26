@@ -1,6 +1,5 @@
 package com.thanhdatpb.listingguard.api.workspace.designcheck;
 
-import com.thanhdatpb.listingguard.api.console.ConsoleProperties;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTypes.Marketplace;
 import com.thanhdatpb.listingguard.api.workspace.assets.ImageTextProperties;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditContexts;
@@ -36,7 +35,6 @@ import java.util.stream.Stream;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
@@ -55,8 +53,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @Profile("design-measure")
-// The workspace reads the settings of the Console, which a process without a web server does not bind by itself.
-@EnableConfigurationProperties(ConsoleProperties.class)
 public class DesignMeasureRunner implements ApplicationRunner {
 
     /** What the script prints: the lines between these two. */

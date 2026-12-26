@@ -1,5 +1,7 @@
 # Unreleased changes
 
+- One-shot jobs start again on a server with the workspace on and the demo off. Every job profile except `design-measure` and `catalog-preview` failed there on a missing `ConsoleProperties` (and next, with magic-link sign-in, on a mail server a job is not told), and `uspto-odp-check` never started at all. No migration, no API change.
+
 - [Keep the evidence shown on listing pages and shorten superseded check retention](../adr/ADR-143-lighter-checks.md) (ADR-143).
 
 - [Check everyday titles against context and live POD classes](../adr/ADR-142-titles-and-lines.md) (ADR-142).
