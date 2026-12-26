@@ -137,7 +137,7 @@ public class TrademarkCheckService {
     public TrademarkCheckResult check(UUID clientId, UUID projectId, CheckRequest request, String requestedProductType) {
         // the last TSDR status is added to the answer only (ADR-009, "TSDR status check"): never stored, never cached, and
         // nothing when the deployment has not turned it on
-        return withTsdrStatus(checkStored(clientId, projectId, request, requestedProductType, null, null));
+        return withTsdrStatus(checkStored(clientId, projectId, request, requestedProductType, null, null, null));
     }
 
     /**
@@ -150,7 +150,7 @@ public class TrademarkCheckService {
      *                       character's or a team's in the fields is count (ADR-129), and they are part of the analysis version
      */
     public TrademarkCheckResult checkListing(UUID clientId, UUID projectId, CheckRequest request, Set<Integer> projectDefault, String designText) {
-        return withTsdrStatus(checkStored(clientId, projectId, request, null, projectDefault, designText));
+        return withTsdrStatus(checkStored(clientId, projectId, request, null, projectDefault, designText, null));
     }
 
     /** {@link #evaluate} of a stored listing, with its Nice classes and the words of its printed text taken as {@link #checkListing} takes them. */
@@ -219,8 +219,17 @@ public class TrademarkCheckService {
         return all;
     }
 
+    public record AppResult(TrademarkCheckResult result, int omitted) {}
+
+    public AppResult checkApp(UUID clientId, UUID projectId, CheckRequest request, String productType, Set<Integer> defaults,
+                              String designText, AppEvidence app) {
+        var mode = informationExamples().isPresent() ? app : null;
+        var result = withTsdrStatus(checkStored(clientId, projectId, request, productType, defaults, designText, mode));
+        return new AppResult(result, mode == null ? 0 : store.omitted(clientId, result.checkId()));
+    }
+
     private TrademarkCheckResult checkStored(UUID clientId, UUID projectId, CheckRequest request, String requestedProductType,
-                                             Set<Integer> projectDefault, String designText) {
+                                             Set<Integer> projectDefault, String designText, AppEvidence app) {
         PlanService.Admission admission = plans.requirePack(clientId, Pack.TRADEMARK_RISK);
         Normalizer normalizer = normalizers.get(request.marketplace());
         Listing listing = normalizer.normalize(request.listing());
@@ -232,6 +241,10 @@ public class TrademarkCheckService {
         // absent the map is empty and the fingerprint is the one a check always had
         ListingClasses classes = listingClasses(marketplace, listing, projectDefault).orElse(null);
         var watchlistComponents = withClasses(watchlist.watchlist().fingerprintComponents(), classes);
+        if (app != null) {
+            watchlistComponents = new java.util.TreeMap<>(watchlistComponents);
+            watchlistComponents.put("app_examples_v1", app.scope());
+        }
         Prepared prepared = prepareFor(clientId, marketplace, watchlist, watchlistComponents);
         // the words of the printed text that can change what the fields say, as the scanner's own lists write them; a text without one asks for the
         // check of the same fields without it, which may be stored already
@@ -269,7 +282,8 @@ public class TrademarkCheckService {
                 if (result.completeness() == Completeness.COMPLETE) {
                     plans.charge(admission);
                 }
-                UUID id = store.insert(identity, catalogVersionId, result, productType, watchlist, scanner.dataVersions());
+                UUID id = app == null ? store.insert(identity, catalogVersionId, result, productType, watchlist, scanner.dataVersions())
+                        : store.insert(identity, catalogVersionId, result, productType, watchlist, scanner.dataVersions(), app, informationExamples().orElseThrow());
                 return store.find(clientId, id).orElseThrow();
             });
         } catch (DataIntegrityViolationException e) {

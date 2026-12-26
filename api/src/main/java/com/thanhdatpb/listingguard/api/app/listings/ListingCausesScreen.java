@@ -169,7 +169,7 @@ public class ListingCausesScreen {
         if (unseen > 0) {
             notes.add(messages.get("app.causes.note.unseen", unseen));
         }
-        notes.add(messages.get("app.causes.caveat"));
+        notes.add(messages.get("app.causes.disclaimer"));
         Listing head = head(found.family());
         return new Causes(title(found, left, whole), left, notes, unchecked > 0 && !running && access.canEdit(actor, head.accountId(), head.ownerAccountId()), pending,
                 List.of(new Coded(FeedbackVerdict.FALSE_POSITIVE.name(), messages.get("app.causes.keep.wrong")),
@@ -357,7 +357,11 @@ public class ListingCausesScreen {
             StoredFinding finding = worst.finding();
             return switch (cause.kind()) {
                 case OBJECT -> worst.object().headline();
-                case MARK -> messages.get("app.causes.mark", finding.mark().strip());
+                case MARK -> messages.get("app.causes.summary", finding.mark().strip(),
+                        messages.get("famous_name".equals(finding.ruleId()) ? "app.causes.known"
+                                : finding.source() == com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Source.WATCHLIST
+                                ? "app.causes.watched" : "app.causes.reference"),
+                        cause.found().stream().map(this::field).distinct().limit(4).collect(java.util.stream.Collectors.joining(", ")));
                 case MISSING -> messages.get("app.causes.missing", field(worst));
                 default -> TemplateFinding.PACK.equals(finding.pack()) ? messages.get("app.causes.template", field(worst), rule(finding)) : rule(finding);
             };
@@ -411,7 +415,8 @@ public class ListingCausesScreen {
             StoredFinding finding = place.finding();
             String day = dates.of(finding.catalogVersion()).map(of -> messages.get("app.finding.data_of", messages.date(of.atStartOfDay(messages.zone()).toInstant())))
                     .orElseGet(() -> messages.get("app.finding.checked_on", ConsoleDates.date(messages, rows.get(place.row()).audit().auditedAt())));
-            return new CauseReason(words.text(finding), words.source(finding, found.account().marketplace().name()), day, finding.suggestion(), finding.tsdrUrl());
+            return new CauseReason(words.text(finding), words.source(finding, found.account().marketplace().name()), day,
+                    finding.mark() == null ? finding.suggestion() : messages.get("app.causes.action"), finding.tsdrUrl());
         }
 
         private CauseReason why(SeenObject object) {

@@ -876,6 +876,10 @@ cmd_check() {
   local failed=0 count pinned code key state
   report() { printf '%-5s %s\n' "$1" "$2"; [[ $1 != FAIL ]] || failed=1; }
   if [[ $(health_code) == 200 ]]; then report PASS '/health trả 200'; else report FAIL '/health không trả 200'; fi
+  for key in LISTING_GUARD_APP_TRADEMARK_ENABLED LISTING_GUARD_WORKSPACE_ENABLED LISTING_GUARD_CONSOLE_ENABLED LISTING_GUARD_WORKSPACE_AUDIT_ENABLED LISTING_GUARD_WORKSPACE_PROJECTS_ENABLED; do
+    is_on "$key" || report WARN "Trang Trademark cần $key=true"
+  done
+  [[ $(envget LISTING_GUARD_WORKSPACE_ALERTS_MODE) == project ]] || report WARN 'Trang Trademark cần LISTING_GUARD_WORKSPACE_ALERTS_MODE=project'
   count=$(words_loaded)
   if [[ -z $count ]]; then report FAIL 'Không đọc được database'
   elif (( count > 0 )); then report PASS "Danh sách từ thông thường: $count từ"

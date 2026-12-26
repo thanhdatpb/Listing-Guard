@@ -102,7 +102,12 @@ it('draws one card for each cause, the first ones at once, with where it comes f
   expect(left.getByRole('button', { name: '6 left' }).getAttribute('aria-expanded')).toBe('true');
   expect(left.getAllByRole('heading', { level: 3 }).slice(0, 5).map(heading => heading.textContent)).toEqual(['Fix now “Demomark”', 'Fix now Cause r:1', 'Fix now Cause r:2', 'Fix now Cause r:3', 'Fix now Cause r:4']);
   expect(left.queryByText('Cause r:5')).toBeNull();
-  expect(left.getByText('Like a mark')).toBeDefined();
+  expect(left.getByText('Another word').closest('details')).toBeNull();
+  expect(left.getByText('USPTO · data of 01/12/2026').closest('details')).toBeNull();
+  const details = left.getByText(/Like a mark/).closest('details');
+  expect(details?.open).toBe(false);
+  fireEvent.click(left.getAllByText('app.causes.details')[0]);
+  expect(details?.open).toBe(true);
   expect(left.getByRole('link', { name: 'app.objects.logo.link' }).getAttribute('href')).toBe('https://tsdr.uspto.gov/#caseNumber=90000001');
   // what was dealt with is folded under the rest, and still says why it stays
   expect(left.getByText('app.causes.list.done')).toBeDefined();

@@ -16,7 +16,7 @@ public final class TrademarkView {
     private TrademarkView() {
     }
 
-    /** {@code dataDate} is the date of the newest catalog, already written in the reader's language; null when there is none. */
+    /** {@code dataDate} is the date of the catalog served to this client, already written in the reader's language; null when there is none. */
     @Schema(name = "TrademarkHeader")
     public record Header(String subline, @Schema(nullable = true) String dataDate, long liveListings, boolean emailDigest) {
     }

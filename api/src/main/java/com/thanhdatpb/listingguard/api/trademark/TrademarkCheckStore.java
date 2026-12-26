@@ -128,12 +128,25 @@ public class TrademarkCheckStore {
 
     public UUID insert(Identity identity, Long catalogVersionId, TrademarkResult result, String productType,
                        WatchlistService.Active watchlist, DataVersions fallbackDataVersions) {
+        return insert(identity, catalogVersionId, result, productType, watchlist, fallbackDataVersions, null, 0);
+    }
+
+    int omitted(UUID clientId, UUID id) {
+        return jdbc.queryForObject("""
+                SELECT COALESCE(sum(n.value::int), 0) FROM trademark_check c
+                CROSS JOIN LATERAL jsonb_each_text(c.omitted_information) n
+                WHERE c.client_id = ? AND c.id = ?""", Integer.class, clientId, id);
+    }
+
+    public UUID insert(Identity identity, Long catalogVersionId, TrademarkResult result, String productType,
+                       WatchlistService.Active watchlist, DataVersions fallbackDataVersions, AppEvidence app, int limit) {
         if (result.completeness() == Completeness.COMPLETE) {
             jdbc.update("DELETE FROM trademark_check c WHERE " + IDENTITY_FILTER + " AND c.expires_at <= now()",
                     identity.clientId(), identity.marketplace(), identity.packId(), identity.inputHash(),
                     identity.rulesetVersionId(), identity.analysisVersion());
         }
         UUID id = UUID.randomUUID();
+        var selection = app == null ? new AppEvidence.Selection(result.findings(), java.util.Map.of()) : app.select(result.findings(), limit);
         double retentionSeconds = retention.period().toMillis() / 1000.0;
         DataVersions dataVersions = result.findings().stream()
                 .map(f -> f.evidence().dataVersions())
@@ -143,8 +156,8 @@ public class TrademarkCheckStore {
                 INSERT INTO trademark_check (id, client_id, marketplace_code, pack_id, input_hash, ruleset_version_id,
                     catalog_version_id, analysis_version, completeness, risk_level, failed_rule_ids, disclaimer,
                     product_type, skipped_rule_ids, watchlist_revision, watchlist_version, watchlist_entries,
-                    data_versions, created_at, expires_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, now(), now() + make_interval(secs => ?))""",
+                    data_versions, created_at, expires_at, app_listing_id, omitted_information)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, now(), now() + make_interval(secs => ?), ?, ?::jsonb)""",
                 ps -> {
                     ps.setObject(1, id);
                     ps.setObject(2, identity.clientId());
@@ -175,8 +188,10 @@ public class TrademarkCheckStore {
                     }
                     ps.setString(18, dataVersions == null ? null : json(TrademarkCheckResult.DataVersionsView.of(dataVersions)));
                     ps.setDouble(19, retentionSeconds);
+                    ps.setObject(20, app == null ? null : app.listing());
+                    ps.setString(21, selection.omitted().isEmpty() ? null : json(selection.omitted()));
                 });
-        List<TrademarkFinding> findings = result.findings();
+        List<TrademarkFinding> findings = selection.kept();
         if (!findings.isEmpty()) {
             jdbc.batchUpdate(INSERT_FINDING, new BatchPreparedStatementSetter() {
                 @Override
