@@ -131,6 +131,9 @@ final class HttpTransport implements AutoCloseable {
         if (request.ifMatch() != null) {
             builder.header("If-Match", request.ifMatch());
         }
+        if (request.caller() != null) {
+            builder.header("X-Listing-Guard-Caller", request.caller());
+        }
         if (request.operation().isPost()) {
             builder.header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(request.jsonBody(), StandardCharsets.UTF_8));

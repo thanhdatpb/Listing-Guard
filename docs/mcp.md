@@ -1,8 +1,9 @@
 # MCP server
 
-> **Never expose the HTTP transport to the internet.** The optional Streamable HTTP transport has no authentication: whoever
+> **Never expose the HTTP transport to the internet without a sign-in.** With `LISTING_GUARD_MCP_AUTH=none` (the default) whoever
 > can reach its port acts as the client of the API key it holds and spends that client's quota. Use STDIO (the default), or
-> bind HTTP to loopback or a private network and nothing else. No port forwarding, no public reverse proxy, no tunnel.
+> bind HTTP to loopback or a private network and nothing else. The only mode that may be reached from outside is
+> [the connector for Claude](#the-connector-for-claude-cloudflare-access), behind Cloudflare Access.
 
 The MCP server lets an AI agent (Claude Code, Claude Desktop, an agent a department builds for itself) call the checks of
 Listing Guard through the [Model Context Protocol](https://modelcontextprotocol.io). It is a thin adapter around the REST API
@@ -11,8 +12,9 @@ Listing Guard through the [Model Context Protocol](https://modelcontextprotocol.
 - **The model does not decide.** Every conclusion is the answer of the Listing Guard API, handed to the agent unchanged: its
   findings, its `disclaimer`, `rulesetVersion`, `catalogVersion`, `analysisVersion` and `completeness`. An `INCOMPLETE`
   result is not a clean result and an `UNKNOWN` risk is not `LOW`; the server never turns one into the other.
-- **It only checks.** Nine tools, none writes: no tool edits a listing, applies a fix, publishes or changes a plan. It makes
-  `GET` and `POST` calls to nine paths of the API and nothing else.
+- **It only checks.** No tool edits a listing, applies a fix, publishes or changes a plan. The one write is
+  `report_false_alarm`, which records that a finding was wrong. It makes `GET` and `POST` calls to a fixed list of API paths and
+  nothing else.
 - **It is a client of the API, nothing more.** It has no database and calls no internal service. It sends the client's
   `X-API-Key`, so key validity, the per-client rate limit, the plan and the monthly quota
   ([ADR-007](adr/ADR-007-multi-client-model.md), [ADR-013](adr/ADR-013-client-plans-and-monthly-quota.md)) apply exactly as
@@ -133,8 +135,26 @@ What protects it, and what does not:
 - It listens on one loopback or private-network address and **refuses to start** on a wildcard or a public one.
 - It checks the `Host` and `Origin` headers (protection against DNS rebinding): a request that names another origin is
   refused with `403`, a foreign host name with `421`.
-- It has **no login**. Anyone who can open a connection to the port can use the key's client. Run it only where that is
-  acceptable, and never behind a public address, a port forward or a tunnel.
+- In this mode it has **no login**. Anyone who can open a connection to the port can use the key's client. Run it only where
+  that is acceptable, and never behind a public address, a port forward or a tunnel.
+
+## The connector for Claude (Cloudflare Access)
+
+For staff who add one address to Claude and sign in (ADR-145). The set-up on a server, step by step and in Vietnamese, is
+[claude-connector.md](claude-connector.md).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `LISTING_GUARD_MCP_AUTH` | `none` | `cloudflare-access` needs `LISTING_GUARD_MCP_TRANSPORT=http` and the three settings below, and allows `LISTING_GUARD_MCP_HTTP_HOST=0.0.0.0`. |
+| `LISTING_GUARD_MCP_ACCESS_TEAM_DOMAIN` | required | `<team>.cloudflareaccess.com`: the issuer of a good assertion and the address of its keys. |
+| `LISTING_GUARD_MCP_ACCESS_AUD` | required | The audience tag of the Access application of this server alone. |
+| `LISTING_GUARD_MCP_PUBLIC_HOST` | required | The host name the server is reached at, for the `Host` and `Origin` checks. |
+| `LISTING_GUARD_MCP_ACCESS_CERTS_URL` | from the team domain | Where the signing keys are read; `https`, or this machine. |
+
+Every request to `/mcp` needs a valid `Cf-Access-Jwt-Assertion`, else it gets `401`; a session belongs to the address that opened
+it; that address goes to the API as `X-Listing-Guard-Caller`, so the API key needs the right "names its caller"
+(`admin key names-caller <keyId> on`). This mode serves five tools only: `review_listing`, `screen_ideas`, `mark_lookup`,
+`get_limits` and `report_false_alarm`.
 
 ## Example questions
 
@@ -152,7 +172,19 @@ Ask in your own words; the agent picks the tool and sends the listing in the mar
 - "Does this deployment have a trademark catalog, and is it the demo one?" (`get_capabilities`)
 - "Which names are on our own trademark watchlist, and why?" (`get_watchlist`)
 
-## The nine tools
+## The tools
+
+STDIO and HTTP without a sign-in serve every tool; the connector for Claude serves the five named above. Besides the ones of
+the table: `mark_lookup`, `mark_screen` and `get_data_versions` read the mark data, `screen_phrases` is described at the end, and
+three give short answers:
+
+| Tool | API call | Arguments | Counts against the quota (where plans are on) |
+|---|---|---|---|
+| `review_listing` | `POST /api/v1/listing-reviews` | `marketplace`, `title`, optional `tags`, `bullet_points`, `description`, `search_terms`, `brand`, `product`, `printed_text` | as one listing check and one trademark check |
+| `screen_ideas` | `POST /api/v1/phrase-screenings/short` | `phrases`, optional `marketplace`, `product_type` | as `screen_phrases` |
+| `report_false_alarm` | `POST /api/v1/feedback` | `pack`, `checkId`, `findingIndex`, optional `note` | no |
+
+The other tools:
 
 | Tool | API call | Arguments | Counts against the quota (where plans are on) |
 |---|---|---|---|
@@ -232,8 +264,8 @@ it came from the API's `503 trademark-not-configured`. The risk is unknown, not 
   not log it. Do not copy it into other tools or documents.
 - **No retries, no cache, no batching in the server.** The SDK underneath is configured with `RetryPolicy.none()`, so an agent
   sees each answer once and decides. To check a whole export use [`batch-check`](batch-check.md).
-- **Not in this server:** reading a stored result by id, resources or prompts, a Docker image or compose service,
-  authentication on the HTTP transport, mapping your own listing format to the standard input.
+- **Not in this server:** reading a stored result by id, resources or prompts, a sign-in other than Cloudflare Access, checking
+  pictures, mapping your own listing format to the standard input.
 
 ## Troubleshooting
 

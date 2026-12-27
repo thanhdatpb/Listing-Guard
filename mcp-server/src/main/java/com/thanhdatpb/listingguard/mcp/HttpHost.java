@@ -1,8 +1,10 @@
 package com.thanhdatpb.listingguard.mcp;
 
+import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.json.McpJsonDefaults;
 import io.modelcontextprotocol.server.transport.DefaultServerTransportSecurityValidator;
 import io.modelcontextprotocol.server.transport.HttpServletStreamableServerTransportProvider;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -10,18 +12,22 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 import org.apache.catalina.Context;
 import org.apache.catalina.LifecycleException;
 import org.apache.catalina.Wrapper;
 import org.apache.catalina.connector.Connector;
 import org.apache.catalina.startup.Tomcat;
+import org.apache.tomcat.util.descriptor.web.FilterDef;
+import org.apache.tomcat.util.descriptor.web.FilterMap;
 
 /**
  * The optional Streamable HTTP transport (ADR-017): the SDK's servlet on an embedded Tomcat, bound to one loopback or
- * private-network address ({@link McpServerConfig} refuses anything else). It has no authentication, so it must never be
- * exposed to the internet. The SDK validates {@code Host} and {@code Origin} (DNS-rebinding protection); a request that
- * names another origin is refused.
+ * private-network address ({@link McpServerConfig} refuses anything else). Without a sign-in it must never be exposed to the
+ * internet. With {@code cloudflare-access} (ADR-145) an {@link AccessFilter} stands before the servlet, and the server may
+ * listen on 0.0.0.0 for a container network. The SDK validates {@code Host} and {@code Origin} (DNS-rebinding protection); a
+ * request that names another origin is refused.
  */
 final class HttpHost implements AutoCloseable {
 
@@ -47,17 +53,29 @@ final class HttpHost implements AutoCloseable {
                 hosts.add(form);
             }
         }
-        List<String> allowedHosts = hosts.stream().map(h -> h + ":*").toList();
-        List<String> allowedOrigins = hosts.stream().map(h -> "http://" + h + ":*").toList();
+        List<String> allowedHosts = new ArrayList<>(hosts.stream().map(h -> h + ":*").toList());
+        List<String> allowedOrigins = new ArrayList<>(hosts.stream().map(h -> "http://" + h + ":*").toList());
+        if (config.access() != null) {
+            allowedHosts.add(config.access().publicHost());
+            allowedHosts.add(config.access().publicHost() + ":*");
+            allowedOrigins.add("https://" + config.access().publicHost());
+        }
         return HttpServletStreamableServerTransportProvider.builder()
                 .jsonMapper(McpJsonDefaults.getMapper())
                 .mcpEndpoint(ENDPOINT)
+                .contextExtractor(HttpHost::context)
                 .maxRequestSize(MAX_REQUEST_BYTES)
                 .securityValidator(DefaultServerTransportSecurityValidator.builder()
                         .allowedHosts(allowedHosts)
                         .allowedOrigins(allowedOrigins)
                         .build())
                 .build();
+    }
+
+    /** What a tool call learns of its HTTP request: the verified address, in the remote mode. */
+    private static McpTransportContext context(HttpServletRequest request) {
+        Object caller = request.getAttribute(AccessFilter.CALLER);
+        return caller == null ? McpTransportContext.EMPTY : McpTransportContext.create(Map.of(AccessFilter.CALLER, caller));
     }
 
     /** Starts Tomcat on the configured address and port (0 asks the system for a free port). */
@@ -81,6 +99,9 @@ final class HttpHost implements AutoCloseable {
             Wrapper wrapper = Tomcat.addServlet(context, SERVLET_NAME, servlet);
             wrapper.setAsyncSupported(true);
             context.addServletMappingDecoded(ENDPOINT, SERVLET_NAME);
+            if (config.access() != null) {
+                requireSignIn(context, new AccessFilter(new AccessVerifier(config.access())));
+            }
 
             tomcat.start();
             return new HttpHost(tomcat, baseDir, connector.getLocalPort());
@@ -89,6 +110,18 @@ final class HttpHost implements AutoCloseable {
             deleteQuietly(baseDir);
             throw e;
         }
+    }
+
+    private static void requireSignIn(Context context, AccessFilter filter) {
+        FilterDef definition = new FilterDef();
+        definition.setFilterName("access");
+        definition.setFilter(filter);
+        definition.setAsyncSupported("true");
+        context.addFilterDef(definition);
+        FilterMap mapping = new FilterMap();
+        mapping.setFilterName("access");
+        mapping.addURLPatternDecoded("/*");
+        context.addFilterMap(mapping);
     }
 
     /** The port the server listens on (the real one when 0 was asked). */

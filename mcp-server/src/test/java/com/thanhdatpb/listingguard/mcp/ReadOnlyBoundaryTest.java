@@ -14,8 +14,8 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * What the module can never do (ADR-017), checked on its own sources and POM: it only reads and checks, reaches exactly ten
- * API paths with GET and POST, and has no database and no internal service behind it.
+ * What the module can never do (ADR-017, ADR-145), checked on its own sources and POM: it reads and checks, its one write is
+ * the report of a false alarm, it reaches only the API paths below with GET and POST, and has no database behind it.
  */
 class ReadOnlyBoundaryTest {
 
@@ -28,7 +28,7 @@ class ReadOnlyBoundaryTest {
     }
 
     @Test
-    void theServerCanOnlyIssueGetAndPostToTheThirteenApiPaths() {
+    void theServerCanOnlyIssueGetAndPostToTheseApiPaths() {
         assertThat(Arrays.stream(Endpoint.values()).map(Endpoint::method).collect(Collectors.toSet()))
                 .isSubsetOf("GET", "POST");
         assertThat(Arrays.stream(Endpoint.values()).map(Endpoint::path)).containsExactlyInAnyOrder(
@@ -44,7 +44,10 @@ class ReadOnlyBoundaryTest {
                 "/api/v1/trademark-watchlist",
                 "/api/v1/marks/lookup",
                 "/api/v1/marks/screen",
-                "/api/v1/data-versions");
+                "/api/v1/data-versions",
+                "/api/v1/listing-reviews",
+                "/api/v1/phrase-screenings/short",
+                "/api/v1/feedback");
     }
 
     @Test
@@ -54,8 +57,8 @@ class ReadOnlyBoundaryTest {
         assertThat(catalog.tools()).extracting(ToolSpec::endpoint).doesNotHaveDuplicates()
                 .containsExactlyInAnyOrder(Endpoint.values());
         for (ToolSpec tool : catalog.tools()) {
-            assertThat(tool.readOnly()).as(tool.name()).isEqualTo(tool.endpoint().method().equals("GET") || tool.endpoint() == Endpoint.PHRASE_SCREENINGS
-                    || tool.endpoint() == Endpoint.MARK_SCREEN);
+            // the one POST that changes nothing: a mark screening stores no phrase and counts no quota by default
+            assertThat(tool.readOnly()).as(tool.name()).isEqualTo(tool.endpoint().method().equals("GET") || tool.endpoint() == Endpoint.MARK_SCREEN);
         }
     }
 
@@ -96,7 +99,8 @@ class ReadOnlyBoundaryTest {
         Set<String> documented = Set.of(
                 McpServerConfig.API_KEY, McpServerConfig.BASE_URL, McpServerConfig.ALLOW_INSECURE_HTTP,
                 McpServerConfig.TIMEOUT_SECONDS, McpServerConfig.TRANSPORT, McpServerConfig.HTTP_HOST,
-                McpServerConfig.HTTP_PORT);
+                McpServerConfig.HTTP_PORT, McpServerConfig.AUTH, McpServerConfig.ACCESS_TEAM_DOMAIN, McpServerConfig.ACCESS_AUD,
+                McpServerConfig.ACCESS_CERTS_URL, McpServerConfig.PUBLIC_HOST);
         Pattern name = Pattern.compile("\"(LISTING_GUARD_[A-Z_]+)\"");
         for (Path source : mainSources()) {
             name.matcher(Files.readString(source)).results()

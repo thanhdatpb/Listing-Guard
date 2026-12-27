@@ -4,6 +4,10 @@ The official `listing-guard` skill teaches Claude Code and other agents to call 
 the results without changing the API's decision. It does not require an LLM key in the MCP server. The agent runtime may of
 course have its own model configuration.
 
+Staff who use the connector in Claude instead have a second, shorter skill in Vietnamese,
+[`listing-guard-staff`](../skills/listing-guard-staff/SKILL.md), for its five tools ([set-up](claude-connector.md)). This page is
+about `listing-guard`, for STDIO.
+
 ## Install for Claude Code
 
 Clone this repository and build the MCP server and Java client SDK:

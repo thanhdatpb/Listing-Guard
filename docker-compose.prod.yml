@@ -51,6 +51,42 @@ services:
       # the parts of a picture compared with the gallery of logos (ADR-118): standard (14) or fine (55, about four times as slow)
       AI_SIDECAR_LOGO_GRID: ${AI_SIDECAR_LOGO_GRID:-standard}
 
+  # Optional (ADR-145, docs/claude-connector.md): the MCP server a member of staff adds to Claude. Built on the host from the
+  # checkout, like the sidecar:
+  #   docker compose --profile prod --profile mcp up -d --build mcp
+  # Never give it `ports`: cloudflared reaches it as http://mcp:8765 on the compose network, and every request needs a
+  # Cloudflare Access assertion. The server does not start while the key, the team, the audience or the public host is empty.
+  mcp:
+    image: listing-guard-mcp:${LISTING_GUARD_VERSION:-local}
+    build:
+      context: .
+      target: mcp
+    profiles: ["mcp"]
+    restart: unless-stopped
+    mem_limit: ${MCP_MEM_LIMIT:-384m}
+    logging: *default-logging
+    expose:
+      - "8765"
+    environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60.0
+      LISTING_GUARD_MCP_TRANSPORT: http
+      LISTING_GUARD_MCP_HTTP_HOST: 0.0.0.0
+      LISTING_GUARD_MCP_AUTH: cloudflare-access
+      # the api over the compose network, which no other host can reach
+      LISTING_GUARD_MCP_BASE_URL: http://api:8080
+      LISTING_GUARD_MCP_ALLOW_INSECURE_HTTP: "true"
+      LISTING_GUARD_MCP_API_KEY: ${LISTING_GUARD_MCP_API_KEY:-}
+      LISTING_GUARD_MCP_ACCESS_TEAM_DOMAIN: ${LISTING_GUARD_MCP_ACCESS_TEAM_DOMAIN:-}
+      LISTING_GUARD_MCP_ACCESS_AUD: ${LISTING_GUARD_MCP_ACCESS_AUD:-}
+      LISTING_GUARD_MCP_PUBLIC_HOST: ${LISTING_GUARD_MCP_PUBLIC_HOST:-}
+    healthcheck:
+      # without a sign-in /mcp answers 401: that is the healthy answer
+      test: ["CMD-SHELL", "test \"$$(curl -s -o /dev/null -m 5 -w '%{http_code}' -X POST http://127.0.0.1:8765/mcp)\" = 401"]
+      interval: 15s
+      timeout: 10s
+      retries: 6
+      start_period: 20s
+
   api:
     image: ghcr.io/thanhdatpb/listing-guard:${LISTING_GUARD_VERSION:?Set LISTING_GUARD_VERSION in .env}
     profiles: ["prod"]

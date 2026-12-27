@@ -5,8 +5,8 @@ import java.util.Map;
 
 /**
  * Checks the arguments of a call against the tool's own input schema before anything is sent (ADR-017). It looks only at
- * what the schema says at the top level: which names exist, which are required and whether each is a string, an object
- * or an array. Everything inside a value is the API's to judge. A message names the argument, never its value.
+ * what the schema says at the top level: which names exist, which are required and whether each is a string, an object,
+ * an array or a whole number. Everything inside a value is the API's to judge. A message names the argument, never its value.
  */
 final class ArgumentChecker {
 
@@ -54,6 +54,7 @@ final class ArgumentChecker {
             case "string" -> value instanceof String;
             case "object" -> value instanceof Map;
             case "array" -> value instanceof List;
+            case "integer" -> value instanceof Integer || value instanceof Long;
             default -> true;
         };
     }
@@ -63,6 +64,7 @@ final class ArgumentChecker {
             case "string" -> "a string";
             case "object" -> "a JSON object";
             case "array" -> "a JSON array";
+            case "integer" -> "a whole number";
             default -> "of type " + type;
         };
     }

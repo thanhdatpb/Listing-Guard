@@ -13,6 +13,8 @@ public final class RawRequest {
     /** What the API accepts as {@code X-Request-Id} (ADR-005); anything else would be replaced by the server. */
     static final Pattern REQUEST_ID = Pattern.compile("^[A-Za-z0-9._-]{1,64}$");
 
+    private static final Pattern CALLER = Pattern.compile("^[\\x21-\\x7E&&[^@,]]+@[\\x21-\\x7E&&[^@,]]+$");
+
     private final Operation operation;
     private final String jsonBody;
     private final String marketplace;
@@ -20,6 +22,7 @@ public final class RawRequest {
     private final String requestId;
     private final String ifNoneMatch;
     private final String ifMatch;
+    private final String caller;
 
     private RawRequest(Operation operation, String jsonBody, String marketplace, String productType, String requestId,
             String ifNoneMatch) {
@@ -28,6 +31,12 @@ public final class RawRequest {
 
     private RawRequest(Operation operation, String jsonBody, String marketplace, String productType, String requestId,
             String ifNoneMatch, String ifMatch) {
+        this(operation, jsonBody, marketplace, productType, requestId, ifNoneMatch, ifMatch, null);
+    }
+
+    private RawRequest(Operation operation, String jsonBody, String marketplace, String productType, String requestId,
+            String ifNoneMatch, String ifMatch, String caller) {
+        this.caller = caller;
         this.ifMatch = ifMatch;
         this.operation = operation;
         this.jsonBody = jsonBody;
@@ -40,7 +49,7 @@ public final class RawRequest {
     /**
      * A {@code POST} with a JSON body that is sent exactly as given.
      *
-     * @param operation one of the four {@code POST} operations; the watchlist {@code PUT} has {@link #replaceTrademarkWatchlist}
+     * @param operation a {@code POST} operation; the watchlist {@code PUT} has {@link #replaceTrademarkWatchlist}
      * @param jsonBody  the request body, a JSON object as text
      * @throws IllegalArgumentException when the operation is not a {@code POST}
      */
@@ -118,7 +127,7 @@ public final class RawRequest {
         if (id == null || !REQUEST_ID.matcher(id).matches()) {
             throw new IllegalArgumentException("A request id is 1 to 64 characters from A-Za-z0-9._-");
         }
-        return new RawRequest(operation, jsonBody, marketplace, productType, id, ifNoneMatch, ifMatch);
+        return new RawRequest(operation, jsonBody, marketplace, productType, id, ifNoneMatch, ifMatch, caller);
     }
 
     /**
@@ -135,7 +144,7 @@ public final class RawRequest {
             throw new IllegalArgumentException("A revision is not negative");
         }
         return new RawRequest(operation, jsonBody, marketplace, productType, requestId, ifNoneMatch,
-                revision == null ? null : "\"" + revision + "\"");
+                revision == null ? null : "\"" + revision + "\"", caller);
     }
 
     /**
@@ -149,7 +158,26 @@ public final class RawRequest {
             throw new IllegalArgumentException("If-None-Match applies to a GET only");
         }
         return new RawRequest(operation, jsonBody, marketplace, productType, requestId,
-                etag == null || etag.isEmpty() ? null : etag, null);
+                etag == null || etag.isEmpty() ? null : etag, null, caller);
+    }
+
+    /**
+     * The same request made for one person, sent as {@code X-Listing-Guard-Caller} (ADR-145). The API takes the header only from a key
+     * with the right to name its caller and refuses it from any other with {@code 400 caller-not-allowed}.
+     *
+     * @param email the person's e-mail address, visible ASCII, at most 254 characters
+     * @throws IllegalArgumentException for anything else
+     */
+    public RawRequest withCaller(String email) {
+        if (email == null || email.length() > 254 || !CALLER.matcher(email).matches()) {
+            throw new IllegalArgumentException("A caller is one e-mail address of visible ASCII characters");
+        }
+        return new RawRequest(operation, jsonBody, marketplace, productType, requestId, ifNoneMatch, ifMatch, email);
+    }
+
+    /** The person the request is made for, or {@code null}. */
+    public String caller() {
+        return caller;
     }
 
     /** Which call. */

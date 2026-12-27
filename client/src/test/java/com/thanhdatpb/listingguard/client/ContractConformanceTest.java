@@ -232,7 +232,7 @@ class ContractConformanceTest {
     @Test
     void everySchemaReachableFromAllAnswersIsMapped() {
         Set<String> reachable = new LinkedHashSet<>();
-        for (Operation operation : Operation.values()) {
+        for (Operation operation : typed()) {
             Deque<JsonNode> todo = new ArrayDeque<>();
             todo.add(operation(operation).at("/responses/200/content/application~1json/schema"));
             walk(todo, reachable, "#/components/schemas/", schemas);
@@ -245,7 +245,7 @@ class ContractConformanceTest {
     void everySuccessExampleOfAllOperationsIsReadWithoutAnUnrecognizedValue() throws Exception {
         ObjectMapper sdk = Json.newMapper();
         int read = 0;
-        for (Operation operation : Operation.values()) {
+        for (Operation operation : typed()) {
             JsonNode content = operation(operation).at("/responses/200/content/application~1json");
             Class<?> type = RESPONSES.entrySet().stream()
                     .filter(e -> content.at("/schema/$ref").asText().endsWith("/" + e.getValue()))
@@ -257,7 +257,7 @@ class ContractConformanceTest {
                 read++;
             }
         }
-        assertThat(read).as("examples read").isGreaterThanOrEqualTo(Operation.values().length);
+        assertThat(read).as("examples read").isGreaterThanOrEqualTo(typed().size());
     }
 
     @Test
@@ -351,6 +351,10 @@ class ContractConformanceTest {
             case "watchlist-revision-mismatch" -> WatchlistRevisionMismatchException.class;
             default -> code.endsWith("-not-configured") ? NotConfiguredException.class : ListingGuardApiException.class;
         };
+    }
+
+    private static List<Operation> typed() {
+        return java.util.Arrays.stream(Operation.values()).filter(Operation::isTyped).toList();
     }
 
     private static JsonNode operation(Operation operation) {

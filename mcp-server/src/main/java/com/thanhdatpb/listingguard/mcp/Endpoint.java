@@ -24,7 +24,13 @@ enum Endpoint {
     /** Read only: screen phrases for trademark risk (ADR-093 section 5). */
     MARK_SCREEN(Operation.MARK_SCREEN),
     /** Read only: active catalog, bundle and scorer versions (ADR-093 section 5). */
-    DATA_VERSIONS(Operation.DATA_VERSIONS);
+    DATA_VERSIONS(Operation.DATA_VERSIONS),
+    /** A short review of one listing (ADR-145). */
+    LISTING_REVIEWS(Operation.LISTING_REVIEWS),
+    /** Phrase screening, answering only the ideas that are not clear (ADR-145). */
+    IDEA_SCREENINGS(Operation.PHRASE_SCREENINGS_SHORT),
+    /** A false alarm about a finding (ADR-034, ADR-145): a verdict is recorded, nothing in a listing or a ruleset changes. */
+    FEEDBACK(Operation.FEEDBACK);
 
     private final Operation operation;
 

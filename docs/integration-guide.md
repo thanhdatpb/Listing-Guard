@@ -1548,7 +1548,7 @@ verdicts are counted for the client and for whoever tunes the rules. Both endpoi
 `GET /api/v1/feedback/stats?from=&to=[&marketplace=]` takes the period of the health report (same limits and problems) and answers
 `totals`, `byRule` (findings of the rule in the results created in the period, verdicts given in the period per verdict, and
 `falsePositiveRate`, null without verdicts) and `byReviewer` (`kind` `ACCOUNT` or `API_KEY` and its `id`, never an e-mail). A rate is
-what reviewers reported, not a measured precision. The MCP server has no tool for either endpoint.
+what reviewers reported, not a measured precision. The MCP server can only record a `FALSE_POSITIVE` (`report_false_alarm`, [mcp.md](mcp.md)); it has no tool for the statistics.
 
 ## Errors
 

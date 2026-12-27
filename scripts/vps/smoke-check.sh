@@ -224,6 +224,22 @@ else
   fi
 fi
 
+# ---- 7. MCP server (ADR-145): when it is on, /mcp refuses a request without a sign-in ----
+if [[ -z $(env_get LISTING_GUARD_MCP_PUBLIC_HOST "") ]]; then
+  skip "MCP /mcp (không đăng nhập)" "chưa bật (LISTING_GUARD_MCP_PUBLIC_HOST trống)"
+elif ! grep -q '^  mcp:' "$REPO/docker-compose.prod.yml" 2>/dev/null; then
+  skip "MCP /mcp (không đăng nhập)" "commit này chưa có MCP server"
+else
+  # no published port: asked from inside its own container
+  code=$(cd "$REPO" && docker compose --profile prod --profile mcp exec -T mcp \
+    curl -s -o /dev/null -m "$TIMEOUT" -w '%{http_code}' -X POST http://127.0.0.1:8765/mcp 2>/dev/null || true)
+  if [[ $code == 401 ]]; then
+    pass "MCP /mcp (không đăng nhập)" "401"
+  else
+    fail "MCP /mcp (không đăng nhập)" "trả ${code:-không trả lời} (muốn 401)"
+  fi
+fi
+
 # ---- report ----
 printf '\n%-38s %-8s %s\n' "bước" "kết quả" "chi tiết"
 printf '%-38s %-8s %s\n' "--------------------------------------" "--------" "--------"

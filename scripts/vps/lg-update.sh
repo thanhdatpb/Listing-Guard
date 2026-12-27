@@ -19,6 +19,8 @@
 # script in cảnh báo nếu migration mới đã chạy.
 # Khi .env bật AI sidecar (LISTING_GUARD_AI_SIDECAR_BASE_URL), sidecar được dựng ở cùng commit và chạy sau khi API đạt.
 # Sidecar lỗi thì chỉ được báo: API vẫn ở bản mới, ảnh chờ tới khi sidecar chạy lại.
+# Khi .env có LISTING_GUARD_MCP_PUBLIC_HOST, MCP server (profile mcp, docs/claude-connector.md) được dựng ở cùng commit trước
+# smoke check. Nó là một phần của bản: MCP server hỏng thì cả lần cập nhật quay lui, và quay lui đưa nó về cùng bản trước.
 #
 # Biến (tuỳ chọn):
 #   LG_REPO=$HOME/listing-guard            thư mục checkout đang chạy (có .env)
@@ -28,6 +30,7 @@
 #   LG_UPDATE_KEEP=5                        số backup giữ trong LG_UPDATE_DIR
 #   LG_HEALTH_TIMEOUT=180                   giây chờ /health
 #   LG_SIDECAR_TIMEOUT=300                  giây chờ AI sidecar nạp xong mô hình
+#   LG_MCP_TIMEOUT=90                       giây chờ MCP server healthy
 #   LG_SMOKE_KEY_FILE=$HOME/.lg-smoke-key   file chứa một API key để đọc X-Listing-Guard-Version (không bắt buộc)
 set -euo pipefail
 
@@ -107,6 +110,30 @@ update_sidecar() {
   echo "  CẢNH BÁO: sidecar chưa sẵn sàng sau ${LG_SIDECAR_TIMEOUT:-300}s. API vẫn chạy bản mới. Xem: docker compose --profile prod --profile ai logs --tail=100 ai-sidecar"
 }
 
+# ---- MCP server cho Claude (ADR-145): dựng từ commit đang checkout, như sidecar; bật khi .env có tên miền của nó ----
+MCP_STATE="tắt"
+mcp_on() { [[ -n $(envget LISTING_GUARD_MCP_PUBLIC_HOST | tr -d '"'"'"'\r ') ]]; }
+# Dựng (tag của .env) và chạy lại. Khác sidecar: lỗi ở đây trả về 1, để cả lần cập nhật quay lui.
+update_mcp() {
+  MCP_STATE="tắt"
+  mcp_on || return 0
+  local id t=0 health=""
+  if ! dc --profile mcp config --services | grep -x mcp >/dev/null; then MCP_STATE="commit này chưa có MCP server"; return 0; fi
+  MCP_STATE="LỖI"
+  say "Dựng và chạy MCP server tại $(git -C "$REPO" rev-parse --short=8 HEAD)"
+  if ! dc --profile mcp build mcp || ! dc --profile mcp up -d --no-deps mcp; then
+    echo "  LỖI: không dựng hoặc không chạy được MCP server."; return 1
+  fi
+  while (( t < ${LG_MCP_TIMEOUT:-90} )); do
+    id=$(dc --profile mcp ps -q mcp 2>/dev/null | head -1) || id=""
+    [[ -z $id ]] || health=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$id" 2>/dev/null || true)
+    if [[ $health == healthy ]]; then MCP_STATE="sẵn sàng"; echo "  MCP server sẵn sàng sau ${t}s"; return 0; fi
+    sleep 5; t=$((t+5))
+  done
+  echo "  LỖI: MCP server chưa sẵn sàng sau ${LG_MCP_TIMEOUT:-90}s. Xem: docker compose --profile prod --profile mcp logs --tail=100 mcp"
+  return 1
+}
+
 run_smoke_check() {   # smoke test sau /health (OPS-1); hỏng thì quay lui như khi /health hỏng
   local script=$REPO/scripts/vps/smoke-check.sh
   # The script is run with bash below, so it does not need the executable bit.
@@ -131,6 +158,7 @@ print_running() {
   fi
   dc ps -a --format '  {{.Service}}: {{.Status}}'
   if [[ ${1:-} == updated ]] && sidecar_on; then echo "  ai-sidecar (cùng commit): $SIDECAR_STATE"; fi
+  if [[ ${1:-} == updated ]] && mcp_on; then echo "  mcp (cùng commit): $MCP_STATE"; fi
 }
 
 require_clean_tree() {
@@ -163,8 +191,9 @@ restore_previous() {
   if [[ $PREV_REF == main ]]; then git -C "$REPO" checkout -q main; git -C "$REPO" reset -q --keep "$PREV_COMMIT"
   else git -C "$REPO" checkout -q --detach "$PREV_COMMIT"; fi
   envset LISTING_GUARD_VERSION "$PREV_TAG"
-  dc up -d --remove-orphans
+  dc up -d --remove-orphans   # commit cũ chưa có service mcp thì container mcp bị gỡ ở đây
   wait_health || echo "  CẢNH BÁO: bản cũ cũng chưa healthy. Xem: docker compose --profile prod logs --tail=200 api"
+  update_mcp || echo "  CẢNH BÁO: MCP server của bản cũ chưa chạy lại."
 }
 
 deploy() {   # $1 mode, $2 ref, $3 image tag (đã có local)
@@ -174,7 +203,7 @@ deploy() {   # $1 mode, $2 ref, $3 image tag (đã có local)
   envset LISTING_GUARD_VERSION "$tag"
   say "Khởi động $IMAGE:$tag ($mode $ref @ $commit)"
   dc up -d --remove-orphans
-  if wait_health && run_smoke_check; then
+  if wait_health && update_mcp && run_smoke_check; then
     printf '%s\t%s\t%s\t%s\t%s\tok\n' "$(date '+%F %T')" "$mode" "$ref" "$commit" "$tag" >> "$HISTORY"
     update_sidecar
     print_running updated
@@ -186,6 +215,7 @@ deploy() {   # $1 mode, $2 ref, $3 image tag (đã có local)
 fail_deploy() {   # $1 mode, $2 ref, $3 tag, $4 commit: /health hoặc smoke check hỏng -> quay về bản trước
   local mode=$1 ref=$2 tag=$3 commit=$4
   echo "--- 80 dòng log cuối của api ---"; dc logs --tail=80 api | tail -80
+  if mcp_on; then echo "--- 40 dòng log cuối của mcp ---"; dc --profile mcp logs --tail=40 mcp | tail -40 || true; fi
   printf '%s\t%s\t%s\t%s\t%s\tFAILED\n' "$(date '+%F %T')" "$mode" "$ref" "$commit" "$tag" >> "$HISTORY"
   restore_previous
   print_running
@@ -195,7 +225,7 @@ fail_deploy() {   # $1 mode, $2 ref, $3 tag, $4 commit: /health hoặc smoke che
     echo "  Nếu bản cũ chạy sai, restore backup chụp trước lần cập nhật này:"
     echo "    cd $REPO && ./deploy/oracle/restore.sh $LAST_BACKUP"
   fi
-  die "Bản $tag không healthy hoặc smoke check hỏng, đã quay về $PREV_TAG."
+  die "Bản $tag không healthy, MCP server hoặc smoke check hỏng, đã quay về $PREV_TAG."
 }
 
 # ---- database: version Flyway, backup riêng, restore ----

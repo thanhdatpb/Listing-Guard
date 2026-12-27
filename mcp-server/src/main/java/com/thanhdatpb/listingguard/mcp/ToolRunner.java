@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thanhdatpb.listingguard.client.RawRequest;
 import com.thanhdatpb.listingguard.client.RawResponse;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -14,7 +15,7 @@ import org.slf4j.LoggerFactory;
  * Runs one tool call: checks the arguments, makes the one API call, and returns the API's answer as a tool result
  * (ADR-017). It never throws, decides nothing about the listing, retries nothing, and logs only the tool name, the
  * outcome, the request id and the time: never an argument (a listing is client data and a buyer's text is personal
- * data) and never the key.
+ * data), never the key and never who asked.
  */
 final class ToolRunner {
 
@@ -31,6 +32,11 @@ final class ToolRunner {
     }
 
     CallToolResult run(ToolSpec tool, Map<String, Object> arguments) {
+        return run(tool, arguments, null);
+    }
+
+    /** @param caller the verified address of the person, in the remote mode (ADR-145); {@code null} otherwise. It is not logged. */
+    CallToolResult run(ToolSpec tool, Map<String, Object> arguments, String caller) {
         long started = System.nanoTime();
         String requestId = UUID.randomUUID().toString();
         try {
@@ -41,7 +47,8 @@ final class ToolRunner {
                 return results.invalidArguments(problem, requestId);
             }
 
-            RawResponse response = api.call(toRequest(tool, args), requestId);
+            RawRequest request = toRequest(tool, args);
+            RawResponse response = api.call(caller == null ? request : request.withCaller(caller), requestId);
             log.info("tool={} status={} requestId={} ms={}", tool.name(), response.status(), requestId, millis(started));
 
             if (tool.endpoint() == Endpoint.TRADEMARK_CHECKS && response.status() == 503) {
@@ -72,6 +79,12 @@ final class ToolRunner {
             case MARK_LOOKUP -> RawRequest.markLookup((String) args.get("mark"), (String) args.get("marketplace"));
             case MARK_SCREEN -> RawRequest.markScreen(mapper.writeValueAsString(args));
             case DATA_VERSIONS -> RawRequest.dataVersions();
+            case FEEDBACK -> {
+                // the tool reports false alarms only: the verdict is this server's, never the agent's
+                Map<String, Object> body = new LinkedHashMap<>(args);
+                body.put("verdict", "FALSE_POSITIVE");
+                yield RawRequest.post(tool.endpoint().operation(), mapper.writeValueAsString(body));
+            }
             default -> RawRequest.post(tool.endpoint().operation(), mapper.writeValueAsString(args));
         };
     }

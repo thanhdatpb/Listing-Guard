@@ -87,6 +87,20 @@ class AgentSkillContractTest {
         }
     }
 
+    /** The staff skill is written for the remote mode (ADR-145): it names every tool served there and no other. */
+    @Test
+    void theStaffSkillNamesOnlyTheRemoteTools() throws IOException {
+        String skill = Files.readString(Path.of("..", "skills", "listing-guard-staff", "SKILL.md"));
+        ToolCatalog catalog = new ToolCatalog(ToolResults.newMapper());
+        List<String> remote = catalog.remoteTools().stream().map(ToolSpec::name).toList();
+
+        assertThat(skill).startsWith("---").contains("name: listing-guard-staff");
+        assertThat(skill.lines().count()).as("SKILL.md lines").isLessThanOrEqualTo(SKILL_MAX_LINES);
+        remote.forEach(name -> assertThat(skill).contains("`" + name + "`"));
+        assertThat(SNAKE_CASE_TOKEN.matcher(skill).results().map(token -> token.group(1)).distinct().toList())
+                .containsExactlyInAnyOrderElementsOf(remote);
+    }
+
     private static Set<String> catalogToolNames() {
         Set<String> names = new HashSet<>();
         new ToolCatalog(ToolResults.newMapper()).tools().forEach(tool -> names.add(tool.name()));

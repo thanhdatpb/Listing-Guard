@@ -327,6 +327,8 @@ final class ToolResults {
         return switch (p.code()) {
             case "unauthorized" -> "The API rejected the key in " + McpServerConfig.API_KEY
                     + " (missing, wrong or revoked). Ask the operator for a valid key; do not retry.";
+            case "caller-not-allowed" -> "The key in " + McpServerConfig.API_KEY + " may not name its caller. The operator "
+                    + "runs key names-caller <keyId> on; do not retry before that.";
             case "plan-not-allowed" -> "The client's plan does not include this check. Retrying does not help; ask the "
                     + "operator for a plan that includes it.";
             case "rate-limited" -> "Too many requests for this client. Wait retryAfterSeconds (when given), then retry.";

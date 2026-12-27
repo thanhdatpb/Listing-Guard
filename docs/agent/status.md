@@ -1,5 +1,7 @@
 # Feature status, history and roadmap
 
+- [The connector for Claude](../claude-connector.md) (ADR-145, amends ADR-017), `feature/claude-connector` on top of `feature/review-for-chat`: the MCP HTTP transport gets `LISTING_GUARD_MCP_AUTH=cloudflare-access` (verified Access assertion on every request, sessions bound to the person, the address sent to the API as the caller), five tools for staff, a Docker target and compose profile `mcp` that `lg-update.sh` and the smoke check know, and the skill `listing-guard-staff`. A real sign-in through Cloudflare and Claude is not tested.
+
 - [A short review of one listing for a chat](../adr/ADR-145-review-a-listing-from-a-chat.md) (ADR-145), `feature/review-for-chat`: `POST /api/v1/listing-reviews`, `POST /api/v1/phrase-screenings/short`, keys that may name their caller, the 90-day review log (V120) and `review stats`.
 
 - [One level on every surface](../adr/ADR-134-the-classes-of-a-product-and-words-the-catalog-shows.md) (ADR-134, amendment of 2026-12-27), `fix/quick-check-product-classes`: a check of a listing from a request derives the Nice classes as a stored listing does.

@@ -18,6 +18,8 @@
   module `client` (artifact `listing-guard-client`) with no retry, and that is the one module of this repository it may depend
   on; "it depends on no other module" below no longer holds, the rest does. `check_trademark` also takes an optional
   `product_type`, passed on unchanged.
+- Amended by: [ADR-145](ADR-145-review-a-listing-from-a-chat.md) (a remote mode with a Cloudflare Access sign-in may be exposed;
+  one tool writes, the report of a false alarm; `screen_phrases` is no longer marked read-only).
 - Acceptance convention: Keep Proposed until the PR implementing this ADR is approved and merged. Then set Status to
   Accepted and Date to the merge date.
 
