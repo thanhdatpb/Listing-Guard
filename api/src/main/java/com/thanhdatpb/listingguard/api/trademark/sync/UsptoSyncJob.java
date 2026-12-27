@@ -76,11 +76,12 @@ import org.springframework.transaction.support.TransactionTemplate;
  *   <li>gets new files: from a folder of {@code catalogs/raw} ({@code --input-dir}, no network), from the ODP when the
  *       download is on, or none (it then rebuilds from the store when its inputs changed);</li>
  *   <li>chooses the inputs: the newest complete backfile set and every stored daily file after its last day; a daily file
- *       after it that is missing or failed blocks the run;</li>
+ *       after it that is missing, failed or ignored blocks the run. A reviewed source coverage manifest must match the
+ *       complete inventory and watermark before XML conversion;</li>
  *   <li>converts them in one strict A2c run into {@code catalog/<label>/raw/<label>.jsonl}, writes
  *       {@code catalog/<label>/manifest.yaml} and imports the catalog that manifest names; inputs it converted before reuse
  *       the catalog version they made;</li>
- *   <li>activates the version unless told not to, after a rollback, or when it has far fewer entries than the served one;</li>
+ *   <li>prepares a candidate for explicit operator review. The manifest alone is not official verification;</li>
  *   <li>deletes the catalog versions it made beyond {@code keep-versions}, never the served one or one served within
  *       {@code prune-grace}.</li>
  * </ol>
@@ -298,6 +299,9 @@ public class UsptoSyncJob {
     }
 
     private Outcome execute(RunState state) throws IOException {
+        if (properties.hfBase()) {
+            hfBaseThrough();
+        }
         for (String name : state.options.ignoreFiles()) {
             ignore(name, state);
         }
@@ -321,12 +325,18 @@ public class UsptoSyncJob {
         if (state.attention != null) {
             return Outcome.of(RunStatus.BLOCKED, state.attention, true);
         }
+        byte[] coverage;
+        try {
+            coverage = coverage(inputs);
+        } catch (IllegalArgumentException invalid) {
+            return Outcome.of(RunStatus.BLOCKED, invalid.getMessage() + " No catalog was built or activated.", true);
+        }
         verifyStored(inputs.all());
 
         UsptoStatusMap statusMap = statusMap();
         UsptoConvertFilters filters = filters();
         NormalizationIdentity identity = NormalizationIdentity.of(rulesets.ruleset());
-        String digest = digest(inputs, statusMap, filters, identity);
+        String digest = digest(inputs, statusMap, filters, identity, coverage);
 
         Long versionId = null;
         String version = null;
@@ -338,7 +348,7 @@ public class UsptoSyncJob {
             state.note("These inputs were converted before (run " + earlier.get().id() + "): catalog version " + version
                     + " is reused, nothing is converted.");
         } else {
-            var result = convertAndImport(inputs, digest, statusMap, filters, identity, state);
+            var result = convertAndImport(inputs, digest, statusMap, filters, identity, coverage, state);
             if (result.isEmpty()) {
                 return Outcome.of(RunStatus.BLOCKED, state.attention, true);
             }
@@ -347,29 +357,32 @@ public class UsptoSyncJob {
             version = converted.version();
             report = converted.report();
         }
-        Outcome outcome = activate(new Outcome(RunStatus.IMPORTED, null, false, inputs.all().size(), digest, report,
+        Outcome outcome = candidateStatus(new Outcome(RunStatus.IMPORTED, null, false, inputs.all().size(), digest, report,
                 versionId, version), state);
-        prune(versionId, state);
-        reportSuperseded(inputs.through(), state);
+        if (outcome.status() == RunStatus.NO_CHANGE) {
+            prune(versionId, state);
+            reportSuperseded(inputs.through(), state);
+        }
         return outcome;
     }
 
     // --- the Hugging Face base plus daily files (ADR-079) ---
 
-    /**
-     * The last day the served catalog covers when that catalog is the Hugging Face base: its {@code source_date}, or
-     * {@code sync.daily-from} minus a day when that is set (the operator's word wins). Daily files up to this day are
-     * already in the base.
-     */
+    /** Resolves a download boundary; the stored source date does not prove compatibility with ODP. */
     private LocalDate hfBaseThrough() {
-        if (!properties.dailyFrom().isBlank()) {
-            return dailyFrom().minusDays(1);
+        Optional<CatalogVersion> base = trademark.catalogConfigured()
+                ? Optional.of(activations.find(trademark.catalogVersion()).orElseThrow(() ->
+                        new IllegalArgumentException("The pinned catalog for sync.hf-base does not exist.")))
+                : activations.current().map(Activation::catalogVersionId).flatMap(activations::find);
+        if (properties.dailyFrom().isBlank()) {
+            return base.map(CatalogVersion::sourceDate).orElseThrow(() ->
+                    new IllegalArgumentException("sync.hf-base needs a catalog or an explicit daily-from download boundary."));
         }
-        return activations.current().map(Activation::catalogVersionId).flatMap(id -> id == null ? Optional.empty()
-                        : activations.find(id)).map(CatalogVersion::sourceDate)
-                .orElseThrow(() -> new IllegalArgumentException("sync.hf-base is on but no catalog is served and "
-                        + "sync.daily-from is empty: set daily-from to the first day after the base (the day after the "
-                        + "data of the Hugging Face build)."));
+        LocalDate through = dailyFrom().minusDays(1);
+        if (base.filter(version -> !version.sourceDate().equals(through)).isPresent()) {
+            throw new IllegalArgumentException("The daily-from boundary does not match the base catalog source date.");
+        }
+        return through;
     }
 
     /**
@@ -854,13 +867,10 @@ public class UsptoSyncJob {
                 state.warn("A newer backfile set is not complete yet (" + incomplete + " file(s) missing); the set up to "
                         + through + " is used.");
             }
-        } else if (properties.requireBackfile()) {
+        } else {
             return new Inputs(null, List.of(), List.of(), "No complete backfile set is stored. Load one first: uspto-sync "
                     + "--backfile --input-dir=<folder inside catalogs/raw> (or --backfile with the download on). A daily "
                     + "file holds only the changes of one day.");
-        } else {
-            through = dailyFrom().minusDays(1);
-            set = List.of();
         }
         LocalDate after = through;
         List<SyncFile> dailies = store.files(Kind.DAILY).stream().filter(f -> f.dataDate().isAfter(after)).toList();
@@ -870,19 +880,17 @@ public class UsptoSyncJob {
                     + (f.error() == null ? "" : ": " + f.error()) + ")").toList();
             return new Inputs(through, set, List.of(), missing.size() + " daily file(s) after " + through
                     + " are not stored: " + String.join("; ", listed) + (missing.size() > LISTED_NAMES ? "; ..." : "")
-                    + ". Run again (the download tries them again), give them with --input-dir, or leave one out on "
-                    + "purpose with --ignore-file=<name> --reason=<text>. Nothing was converted.");
+                    + ". Run again (the download tries them again) or provide the reviewed files with --input-dir. "
+                    + "Nothing was converted.");
         }
         List<SyncFile> stored = dailies.stream().filter(f -> f.status() == FileStatus.STORED).toList();
         long ignored = dailies.stream().filter(f -> f.status() == FileStatus.IGNORED).count();
-        if (warn && ignored > 0) {
-            state.warn(ignored + " daily file(s) after " + through + " are left out on purpose (--ignore-file).");
+        if (ignored > 0) {
+            return new Inputs(through, set, stored, "Known daily files after " + through
+                    + " were ignored. Source coverage is incomplete; no catalog was built or activated.");
         }
         if (warn) {
             warnGaps(through, stored, state);
-        }
-        if (set.isEmpty() && stored.isEmpty()) {
-            return new Inputs(through, set, stored, "There is no stored file to convert.");
         }
         return new Inputs(through, set, stored, null);
     }
@@ -907,17 +915,29 @@ public class UsptoSyncJob {
                         + "changed since it was stored; restore it, or give it again with --input-dir after removing it "
                         + "from the store. Nothing was converted.");
             }
-            if (properties.verifyStoredSha256() && !sha256(path).equals(file.sha256())) {
+            if (!sha256(path).equals(file.sha256())) {
                 throw new IllegalStateException("The SHA-256 of the stored file " + syncDir().relativize(path)
                         + " changed since it was stored. Nothing was converted.");
             }
         }
     }
 
+    private byte[] coverage(Inputs inputs) throws IOException {
+        byte[] contents;
+        try {
+            contents = UsptoSourceCoverage.read(syncDir().resolve(UsptoSourceCoverage.FILE_NAME));
+        } catch (java.nio.file.NoSuchFileException missing) {
+            throw new IllegalArgumentException("No reviewed " + UsptoSourceCoverage.FILE_NAME + " is available.");
+        }
+        UsptoSourceCoverage.verify(contents, inputs.through(), inputs.backfile(), inputs.dailies(),
+                LocalDate.now(clock.withZone(ZoneOffset.UTC)));
+        return contents;
+    }
+
     private String digest(Inputs inputs, UsptoStatusMap statusMap, UsptoConvertFilters filters,
-                          NormalizationIdentity identity) {
-        // Earlier successful runs could omit unmapped statuses. Revalidate those inputs under the new import criteria.
-        StringBuilder text = new StringBuilder("listing-guard/uspto-sync-input/v2\n");
+                          NormalizationIdentity identity, byte[] coverage) {
+        StringBuilder text = new StringBuilder("listing-guard/uspto-sync-input/v3\n");
+        text.append("source_coverage=").append(HexFormat.of().formatHex(newDigest().digest(coverage))).append('\n');
         inputs.all().stream().sorted(Comparator.comparing((SyncFile f) -> f.kind().name()).thenComparing(SyncFile::name))
                 .forEach(f -> text.append(f.kind()).append(' ').append(f.name()).append(' ').append(f.sha256()).append('\n'));
         text.append("status_map=").append(statusMap.version()).append(' ').append(statusMap.contentHash()).append('\n');
@@ -937,7 +957,7 @@ public class UsptoSyncJob {
     }
 
     private Optional<Converted> convertAndImport(Inputs inputs, String digest, UsptoStatusMap statusMap, UsptoConvertFilters filters,
-                                                 NormalizationIdentity identity, RunState state) throws IOException {
+                                                 NormalizationIdentity identity, byte[] coverage, RunState state) throws IOException {
         requireFreeDisk(syncDir(), 0, "converting");
         LocalDate dataDate = inputs.dataDate();
         String label = properties.catalog().labelPrefix() + "-" + dataDate.format(DAY) + "-" + digest.substring(0, 8);
@@ -988,6 +1008,7 @@ public class UsptoSyncJob {
             return Optional.empty();
         }
 
+        Files.write(catalogDir.resolve(UsptoSourceCoverage.FILE_NAME), coverage);
         Files.writeString(catalogDir.resolve(CatalogManifest.FILE_NAME), manifest(label, file, report.outputSha256(),
                 dataDate, statusMap, filters), StandardCharsets.UTF_8);
         CatalogManifest.Entry entry = CatalogManifest.load(catalogDir).entry(label);
@@ -1049,43 +1070,47 @@ public class UsptoSyncJob {
 
     // --- activation ---
 
-    private Outcome activate(Outcome imported, RunState state) {
+    private Outcome candidateStatus(Outcome imported, RunState state) {
         long versionId = imported.catalogVersionId();
         String version = imported.catalogVersion();
         CatalogVersion made = activations.find(versionId).orElseThrow(() -> new IllegalStateException(
                 "Catalog version " + version + " disappeared during the run."));
         Optional<Activation> current = activations.current();
+        if (state.options.forceActivate()) {
+            return imported.with(RunStatus.IMPORTED, "The catalog is staged. --force-activate cannot bypass source review "
+                    + "and explicit administrator activation.", true);
+        }
         if (current.isPresent() && Objects.equals(current.get().catalogVersionId(), versionId)) {
-            return imported.with(RunStatus.NO_CHANGE, "Catalog version " + version + " is already the served version.",
-                    state.attention != null);
+            return imported.with(RunStatus.NO_CHANGE, "Catalog version " + version + " is already recorded as the current activation. "
+                    + "Verify the serving scanner separately.", state.attention != null);
         }
         if (state.options.noActivate()) {
             return imported.with(RunStatus.IMPORTED, "Catalog version " + version + " is imported and not activated "
                     + "(--no-activate). Review it, then: admin catalog activate " + version, state.attention != null);
         }
-        boolean force = state.options.forceActivate();
-        if (!force && current.isPresent() && current.get().reason() == CatalogActivations.Reason.ROLLBACK) {
+        if (current.map(Activation::catalogVersionId).flatMap(activations::find)
+                .filter(served -> made.sourceDate().isBefore(served.sourceDate())).isPresent()) {
+            return imported.with(RunStatus.IMPORTED, "The candidate source date is older than the current activation. "
+                    + "The current catalog is unchanged.", true);
+        }
+        if (current.isPresent() && current.get().reason() == CatalogActivations.Reason.ROLLBACK) {
             state.warn("The served version " + current.get().catalogVersion() + " was chosen by a rollback, so the sync "
                     + "does not activate " + version + " by itself.");
             return imported.with(RunStatus.IMPORTED, "Catalog version " + version + " is imported and not activated: the "
                     + "served version was chosen by a rollback. End the rollback with: admin catalog activate <version>",
                     state.attention != null);
         }
-        if (!force && current.isPresent() && current.get().catalogVersionId() != null) {
+        if (current.isPresent() && current.get().catalogVersionId() != null) {
             Optional<CatalogVersion> served = activations.find(current.get().catalogVersionId());
             if (served.isPresent() && made.entries() < properties.minLoadedRatio() * served.get().entries()) {
                 return imported.with(RunStatus.IMPORTED, "Catalog version " + version + " has " + made.entries()
                         + " entries, the served " + served.get().version() + " has " + served.get().entries()
                         + ": fewer than " + properties.minLoadedRatio() + " of them, so it is not activated (a lost file?). "
-                        + "Read its report, then activate it with `admin catalog activate " + version + "` or run again "
-                        + "with --force-activate.", true);
+                        + "Review its report before any explicit administrator activation.", true);
             }
         }
-        Activation activation = activations.activate(versionId, CatalogActivations.Reason.SYNC, state.id,
-                "uspto-sync run " + state.id);
-        return imported.with(RunStatus.ACTIVATED, "Catalog version " + version + " is activated (activation "
-                + activation.id() + "). An API that follows the activation log serves it within its refresh interval.",
-                state.attention != null);
+        return imported.with(RunStatus.IMPORTED, "Catalog version " + version + " is staged for source review. "
+                + "The current activation is unchanged.", state.attention != null);
     }
 
     // --- retention ---
@@ -1171,10 +1196,15 @@ public class UsptoSyncJob {
                 if (inputs.blocked() != null) {
                     state.note("Blocked: " + inputs.blocked());
                 } else {
-                    String digest = digest(inputs, statusMap(), filters(), NormalizationIdentity.of(rulesets.ruleset()));
-                    state.note(store.runWithDigest(digest).map(r -> "These inputs made catalog version "
-                            + r.catalogVersion() + " (run " + r.id() + "); nothing would be converted.")
-                            .orElse(inputs.all().size() + " stored file(s) would be converted."));
+                    try {
+                        String digest = digest(inputs, statusMap(), filters(), NormalizationIdentity.of(rulesets.ruleset()), coverage(inputs));
+                        state.note(store.runWithDigest(digest).map(r -> "These inputs made catalog version "
+                                + r.catalogVersion() + " (run " + r.id() + "); nothing would be converted.")
+                                .orElse(inputs.all().size() + " stored file(s) would be converted."));
+                    } catch (IllegalArgumentException invalid) {
+                        state.attention = invalid.getMessage();
+                        state.note("Blocked: " + state.attention);
+                    }
                 }
             }
         }

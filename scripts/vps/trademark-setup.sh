@@ -4,7 +4,7 @@
 #
 #   trademark-setup.sh status                    đang bật gì, có gì trong database (chỉ đọc)
 #   trademark-setup.sh words                     tải danh sách từ thông thường SCOWL, kiểm SHA-256, dựng và nạp; đếm từ của các catalog chưa đếm
-#   trademark-setup.sh catalog latest            bản mới nhất của dataset: tải, chuyển đổi, nhập, xem trước listing đổi mức, hỏi rồi mới dùng
+#   trademark-setup.sh catalog latest            bản mới nhất của dataset: tải, chuyển đổi, nhập, xem trước listing đổi mức, giữ catalog đang dùng
 #   trademark-setup.sh catalog <file.jsonl> [--pin] [--label=<tên>] [--source-date=yyyy-mm-dd] [--license=<điều khoản>]
 #                              [--source=<tên nguồn>] [--url=<địa chỉ nguồn>] [--classes=14,16,...]
 #                                                nhập một catalog, in số nhãn và ngày nguồn; --pin dùng nó và nhớ bản cũ
@@ -561,7 +561,7 @@ PY
   echo "  Phải tải $((remaining / 1000000)) MB (cả bản: $((total / 1000000)) MB). Đĩa còn trống $((free / 1000000000)) GB."
   echo "  Giấy phép theo card: $license, $license_name (\"United States government work — public domain\"). Đây là bản dựng lại của bên thứ ba, chưa ai kiểm chứng điều khoản thay bạn."
   echo "  Card: $DATASET_URL/datasets/$DATASET"
-  echo "  Sẽ tải, chuyển đổi, nhập vào database (bản mới, không xoá bản nào), đếm từ, xem trước listing, rồi hỏi trước khi dùng."
+  echo "  Sẽ tải, chuyển đổi, nhập vào database (bản mới, không xoá bản nào), đếm từ, xem trước listing, và giữ catalog đang dùng."
   confirm "Bạn đã đọc điều khoản và đồng ý tải?"
 
   say "Tải vào catalogs/raw/$(basename "$dir") (dừng giữa chừng được, chạy lại thì tải tiếp)..."
@@ -594,9 +594,8 @@ PY
     echo "  Không xem trước được: kho listing hoặc kiểm tra nền đang tắt."
   fi
 
-  pin_catalog "$version"
-  echo "  Listing trong kho được kiểm lại ở nền với bản mới. Kiểm: trademark-setup.sh check"
-  echo "  File của các tháng trước trong catalogs/raw không còn dùng, có thể xoá."
+  echo "  Đã chuẩn bị ứng viên $version. Catalog đang dùng không đổi."
+  echo "  Dữ liệu dựng lại từ Hugging Face chưa chứng minh độ phủ USPTO. Cần review riêng trước khi đổi catalog."
 }
 
 cmd_noise() {

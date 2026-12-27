@@ -1,11 +1,18 @@
 package com.thanhdatpb.listingguard.api.trademark.sync;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.LocalDate;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -63,6 +70,29 @@ final class UsptoSyncTestFiles {
             throw new UncheckedIOException(e);
         }
         return bytes.toByteArray();
+    }
+
+    static UsptoSourceCoverage.Artifact artifact(Path path) throws IOException {
+        return artifact(path.getFileName().toString(), Files.readAllBytes(path));
+    }
+
+    static UsptoSourceCoverage.Artifact artifact(String name, byte[] bytes) {
+        try {
+            return new UsptoSourceCoverage.Artifact(name, HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
+
+    static void reviewCoverage(Path syncDir, LocalDate baseDate, List<UsptoSourceCoverage.Artifact> base,
+                               Map<LocalDate, UsptoSourceCoverage.Artifact> daily) throws IOException {
+        LocalDate end = daily.keySet().stream().filter(day -> day.isAfter(baseDate)).max(LocalDate::compareTo).orElse(baseDate);
+        List<UsptoSourceCoverage.Day> days = baseDate.plusDays(1).datesUntil(end.plusDays(1))
+                .map(day -> new UsptoSourceCoverage.Day(day.toString(),
+                        daily.containsKey(day) ? List.of(daily.get(day)) : List.of())).toList();
+        byte[] json = new ObjectMapper().writeValueAsBytes(new UsptoSourceCoverage("USPTO_BACKFILE",
+                "synthetic-source-inventory", "synthetic-r1", baseDate.toString(), end.toString(), base, days));
+        write(syncDir, UsptoSourceCoverage.FILE_NAME, json);
     }
 
     static Path write(Path dir, String name, byte[] bytes) {

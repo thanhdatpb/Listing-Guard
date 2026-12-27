@@ -32,6 +32,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -163,22 +164,60 @@ class UsptoSyncJobIntegrationTest {
         return catalogs.resolve("raw").resolve("inbox").resolve(folder);
     }
 
-    private void backfileFiles(String folder, String part1, String part2) {
+    private LocalDate reviewedBaseDate;
+    private List<UsptoSourceCoverage.Artifact> reviewedBase;
+    private final Map<LocalDate, UsptoSourceCoverage.Artifact> reviewedDaily = new HashMap<>();
+    private final UsptoFileNames fixtureNames = new UsptoFileNames(UsptoSyncProperties.DEFAULT_DAILY_PATTERN,
+            UsptoSyncProperties.DEFAULT_BACKFILE_PATTERN);
+
+    private void backfileFiles(String folder, String part1, String part2) throws IOException {
         write(inbox(folder), part1, zip(part1, xml(
                 live("90000001", "20251201", "Zorvex"),
                 live("90000002", "20251202", "Brasktone"))));
         write(inbox(folder), part2, zip(part2, xml(
                 live("90000003", "20251203", "Quillfeather"),
                 cancelled("90000004", "20251204", "Marlowick"))));
+        reviewBackfile(part1, inbox(folder).resolve(part1), inbox(folder).resolve(part2));
     }
 
-    private void day(String folder, String name, String... caseFiles) {
-        write(inbox(folder), name, zip(name, xml(caseFiles)));
+    private void reviewBackfile(String name, Path... parts) throws IOException {
+        reviewedBaseDate = fixtureNames.backfile(name).orElseThrow().date();
+        var files = new ArrayList<UsptoSourceCoverage.Artifact>();
+        for (Path part : parts) {
+            files.add(UsptoSyncTestFiles.artifact(part));
+        }
+        reviewedBase = files;
+        reviewFixture();
+    }
+
+    private void reviewFixture() throws IOException {
+        if (reviewedBase != null) {
+            UsptoSyncTestFiles.reviewCoverage(syncDir(), reviewedBaseDate, reviewedBase, reviewedDaily);
+        }
+    }
+
+    private void day(String folder, String name, String... caseFiles) throws IOException {
+        byte[] bytes = zip(name, xml(caseFiles));
+        write(inbox(folder), name, bytes);
+        reviewDaily(name, bytes);
+    }
+
+    private void reviewDaily(String name, byte[] bytes) throws IOException {
+        reviewedDaily.putIfAbsent(fixtureNames.daily(name).orElseThrow().date(), UsptoSyncTestFiles.artifact(name, bytes));
+        reviewFixture();
     }
 
     private Result loadBackfile() throws IOException {
         backfileFiles("backfile", BACKFILE_1, BACKFILE_2);
-        return offline().run(backfile("inbox/backfile"));
+        Result candidate = offline().run(backfile("inbox/backfile"));
+        assertThat(activations.current()).isEmpty();
+        activateReviewed(candidate);
+        return candidate;
+    }
+
+    private void activateReviewed(Result candidate) {
+        assertThat(candidate.status()).isEqualTo(RunStatus.IMPORTED);
+        activations.activate(candidate.catalogVersion(), CatalogActivations.Reason.MANUAL, null, "synthetic review");
     }
 
     private List<String> marks(String version) {
@@ -201,7 +240,7 @@ class UsptoSyncJobIntegrationTest {
     void anOfflineBackfileThenDailyFilesKeepTheCatalogCurrentAndOldVersionsGo() throws IOException {
         Result first = loadBackfile();
 
-        assertThat(first.status()).isEqualTo(RunStatus.ACTIVATED);
+        assertThat(first.status()).isEqualTo(RunStatus.IMPORTED);
         assertThat(first.needsAttention()).isFalse();
         assertThat(marks(first.catalogVersion())).containsExactly("Brasktone", "Quillfeather", "Zorvex");
         List<SyncFile> backfile = store.files(Kind.BACKFILE);
@@ -219,10 +258,12 @@ class UsptoSyncJobIntegrationTest {
         assertThat(catalogDir.resolve("manifest.yaml")).content(StandardCharsets.UTF_8).contains("source_key: \"uspto\"")
                 .contains(LICENSE);
         assertThat(catalogDir.resolve("raw").resolve(firstLabel + ".jsonl.report.json")).exists();
+        assertThat(Files.readString(catalogDir.resolve(UsptoSourceCoverage.FILE_NAME)))
+                .isEqualTo(Files.readString(syncDir().resolve(UsptoSourceCoverage.FILE_NAME)));
         Activation activation = activations.current().orElseThrow();
         assertThat(activation.catalogVersion()).isEqualTo(first.catalogVersion());
-        assertThat(activation.reason()).isEqualTo(CatalogActivations.Reason.SYNC);
-        assertThat(activation.syncRunId()).isEqualTo(first.runId());
+        assertThat(activation.reason()).isEqualTo(CatalogActivations.Reason.MANUAL);
+        assertThat(activation.syncRunId()).isNull();
         assertThat(jdbc.queryForObject("""
                 SELECT e.source_ids[1] FROM trademark_entry e JOIN trademark_catalog_version v ON v.id = e.catalog_version_id
                 WHERE v.version = ? AND e.display = 'Zorvex'""", String.class, first.catalogVersion()))
@@ -234,16 +275,20 @@ class UsptoSyncJobIntegrationTest {
 
         day("day1", "apc260105.zip", cancelled("90000002", "20260105", "Brasktone"), live("90000005", "20260105", "Flintwave"));
         Result second = offline().run(inputDir("inbox/day1"));
-        assertThat(second.status()).isEqualTo(RunStatus.ACTIVATED);
+        assertThat(second.status()).isEqualTo(RunStatus.IMPORTED);
         assertThat(marks(second.catalogVersion())).as("Brasktone was cancelled in the later file")
                 .containsExactly("Flintwave", "Quillfeather", "Zorvex");
 
         day("day2", "apc260106.zip", live("90000006", "20260106", "Corvanta"));
         Result third = offline().run(inputDir("inbox/day2"));
+        activateReviewed(third);
+        Result thirdReplay = offline().run(Options.defaults());
         day("day3", "apc260107.zip", live("90000007", "20260107", "Sylvarine"));
         Result fourth = offline().run(inputDir("inbox/day3"));
 
-        assertThat(fourth.status()).isEqualTo(RunStatus.ACTIVATED);
+        assertThat(fourth.status()).isEqualTo(RunStatus.IMPORTED);
+        activateReviewed(fourth);
+        Result fourthReplay = offline().run(Options.defaults());
         assertThat(marks(fourth.catalogVersion())).containsExactly("Corvanta", "Flintwave", "Quillfeather", "Sylvarine",
                 "Zorvex");
         assertThat(activations.find(fourth.catalogVersion())).isPresent();
@@ -251,11 +296,11 @@ class UsptoSyncJobIntegrationTest {
         assertThat(activations.find(second.catalogVersion())).isEmpty();
         assertThat(activations.find(first.catalogVersion())).isEmpty();
         assertThat(catalogDir).as("the files of a deleted version go too").doesNotExist();
-        assertThat(third.notes()).anyMatch(note -> note.contains("Deleted catalog version " + first.catalogVersion()));
-        assertThat(fourth.notes()).anyMatch(note -> note.contains("Deleted catalog version " + second.catalogVersion()));
+        assertThat(thirdReplay.notes()).anyMatch(note -> note.contains("Deleted catalog version " + first.catalogVersion()));
+        assertThat(fourthReplay.notes()).anyMatch(note -> note.contains("Deleted catalog version " + second.catalogVersion()));
         assertThat(activations.history(10).get(1).catalogVersion()).isEqualTo(third.catalogVersion());
         assertThat(jdbc.queryForList("SELECT status FROM uspto_sync_run ORDER BY id", String.class))
-                .containsExactly("ACTIVATED", "NO_CHANGE", "ACTIVATED", "ACTIVATED", "ACTIVATED");
+                .containsExactly("IMPORTED", "NO_CHANGE", "IMPORTED", "IMPORTED", "NO_CHANGE", "IMPORTED", "NO_CHANGE");
     }
 
     // --- the Hugging Face base plus the daily files (ADR-079) ---
@@ -406,6 +451,8 @@ class UsptoSyncJobIntegrationTest {
         pinned.run(inputDir("inbox/day1"));
         day("day2", "apc260106.zip", live("90000006", "20260106", "Corvanta"));
         Result latest = pinned.run(inputDir("inbox/day2"));
+        activateReviewed(latest);
+        assertThat(pinned.run(Options.defaults()).status()).isEqualTo(RunStatus.NO_CHANGE);
         assertThat(activations.current().orElseThrow().catalogVersion()).isEqualTo(latest.catalogVersion());
         assertThat(activations.find(first.catalogVersion())).isPresent();
     }
@@ -418,7 +465,7 @@ class UsptoSyncJobIntegrationTest {
 
         Result result = offline().run(inputDir("inbox/day1"));
 
-        assertThat(result.status()).isEqualTo(RunStatus.ACTIVATED);
+        assertThat(result.status()).isEqualTo(RunStatus.IMPORTED);
         assertThat(result.needsAttention()).isFalse();
         assertThat(marks(result.catalogVersion())).contains("Silvermoor");
     }
@@ -433,6 +480,114 @@ class UsptoSyncJobIntegrationTest {
         assertThat(result.needsAttention()).isTrue();
         assertThat(result.message()).contains("No complete backfile set");
         assertThat(activations.current()).isEmpty();
+    }
+
+    @Test
+    void dailyOnlyCannotBuildACatalogEvenWhenDailyCollectionIsAllowed() throws IOException {
+        day("daily-only", "apc260105.zip", live("90000005", "20260105", "Flintwave"));
+        Result result = job(properties(Map.of(
+                "listing-guard.trademark.uspto.sync.require-backfile", "false",
+                "listing-guard.trademark.uspto.sync.daily-from", "2026-01-01"))).run(inputDir("inbox/daily-only"));
+
+        assertThat(result.status()).isEqualTo(RunStatus.BLOCKED);
+        assertThat(result.message()).contains("No complete backfile");
+        assertThat(result.catalogVersion()).isNull();
+        assertThat(activations.current()).isEmpty();
+    }
+
+    @Test
+    void missingExpectedDailyFileCannotReplaceTheServedCatalogEvenWhenForced() throws IOException {
+        Result good = loadBackfile();
+        byte[] bytes = zip("apc260105.zip", xml(live("90000005", "20260105", "Flintwave")));
+        reviewDaily("apc260105.zip", bytes); // the reviewer knows about a file the store has never seen
+        Result result = offline().run(new Options(null, false, null, false, true, false, List.of(), null, null));
+
+        assertThat(result.status()).isEqualTo(RunStatus.BLOCKED);
+        assertThat(result.message()).contains("daily files for 2026-01-05");
+        assertThat(result.catalogVersion()).isNull();
+        assertThat(activations.current().orElseThrow().catalogVersion()).isEqualTo(good.catalogVersion());
+    }
+
+    @Test
+    void consecutivePartNamesCannotProveTheBackfileHasItsFinalPart() throws IOException {
+        Result good = loadBackfile();
+        String first = "apc18840407-20260630-01.zip";
+        String last = "apc18840407-20260630-02.zip";
+        byte[] bytes = zip(first, xml(live("90000001", "20260601", "Zorvex")));
+        write(inbox("new-base"), first, bytes);
+        UsptoSyncTestFiles.reviewCoverage(syncDir(), LocalDate.parse("2026-06-30"),
+                List.of(UsptoSyncTestFiles.artifact(first, bytes),
+                        UsptoSyncTestFiles.artifact(last, zip(last, xml(live("90000005", "20260601", "Flintwave"))))),
+                Map.of());
+
+        Result result = offline().run(backfile("inbox/new-base"));
+
+        assertThat(result.status()).isEqualTo(RunStatus.BLOCKED);
+        assertThat(result.message()).contains("source coverage manifest for backfile");
+        assertThat(result.catalogVersion()).isNull();
+        assertThat(activations.current().orElseThrow().catalogVersion()).isEqualTo(good.catalogVersion());
+    }
+
+    @Test
+    void sourceNameAndBackfileCountWithoutReviewedCoverageCannotActivate() throws IOException {
+        Result good = loadBackfile();
+        Files.delete(syncDir().resolve(UsptoSourceCoverage.FILE_NAME));
+
+        Result result = offline().run(Options.defaults());
+
+        assertThat(result.status()).isEqualTo(RunStatus.BLOCKED);
+        assertThat(result.message()).contains("No reviewed source-coverage.json");
+        assertThat(activations.current().orElseThrow().catalogVersion()).isEqualTo(good.catalogVersion());
+    }
+
+    @Test
+    void hfReconstructedEvidenceAndIncompatibleWatermarkDoNotReplaceTheServingCatalog() throws IOException {
+        Result good = loadBackfile();
+        Path path = syncDir().resolve(UsptoSourceCoverage.FILE_NAME);
+        String reviewed = Files.readString(path);
+
+        Files.writeString(path, reviewed.replace("USPTO_BACKFILE", "HF_RECONSTRUCTED"));
+        Result reconstructed = offline().run(Options.defaults());
+        assertThat(reconstructed.status()).isEqualTo(RunStatus.BLOCKED);
+        assertThat(reconstructed.message()).contains("Reconstructed bases");
+
+        Files.writeString(path, reviewed.replaceFirst("2025-12-31", "2025-12-30"));
+        Result mismatched = offline().run(Options.defaults());
+        assertThat(mismatched.status()).isEqualTo(RunStatus.BLOCKED);
+        assertThat(mismatched.message()).contains("base watermark does not match");
+
+        Files.writeString(path, reviewed.replace("synthetic-r1", ""));
+        Result unknown = offline().run(Options.defaults());
+        assertThat(unknown.status()).isEqualTo(RunStatus.BLOCKED);
+        assertThat(unknown.message()).contains("source revision");
+
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var duplicate = (com.fasterxml.jackson.databind.node.ArrayNode) mapper.readTree(reviewed).get("backfile");
+        duplicate.add(duplicate.get(0).deepCopy());
+        Files.writeString(path, reviewed.replace(mapper.readTree(reviewed).get("backfile").toString(), duplicate.toString()));
+        Result repeated = offline().run(Options.defaults());
+        assertThat(repeated.status()).isEqualTo(RunStatus.BLOCKED);
+        assertThat(repeated.message()).contains("Invalid file evidence");
+
+        Files.writeString(path, reviewed.replaceFirst("[0-9a-f]{64}", "0".repeat(64)));
+        Result changed = offline().run(Options.defaults());
+        assertThat(changed.status()).isEqualTo(RunStatus.BLOCKED);
+        assertThat(changed.message()).contains("source coverage manifest for backfile");
+
+        assertThat(activations.current().orElseThrow().catalogVersion()).isEqualTo(good.catalogVersion());
+    }
+
+    @Test
+    void aMismatchedHfDownloadBoundaryIsRejectedBeforeRegisteringAnything() throws IOException {
+        Result good = loadBackfile();
+        day("hand", "apc260105.zip", live("90000005", "20260105", "Flintwave"));
+        var job = job(properties(Map.of(HF_BASE, "true",
+                "listing-guard.trademark.uspto.sync.daily-from", "2026-01-02")), good.catalogVersion());
+
+        assertThatThrownBy(() -> job.run(inputDir("inbox/hand"))).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("boundary does not match");
+        assertThat(store.files(Kind.DAILY)).isEmpty();
+        assertThat(activations.current().orElseThrow().catalogVersion()).isEqualTo(good.catalogVersion());
     }
 
     @Test
@@ -491,7 +646,7 @@ class UsptoSyncJobIntegrationTest {
         assertThat(result.notes()).anyMatch(note -> note.startsWith(BACKFILE_1 + ": would be registered (2025-12-31)"));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM uspto_sync_run", Integer.class)).isZero();
         assertThat(store.files(Kind.BACKFILE)).isEmpty();
-        assertThat(syncDir()).doesNotExist();
+        assertThat(syncDir().resolve("files")).doesNotExist();
     }
 
     // --- activation gates ---
@@ -500,7 +655,7 @@ class UsptoSyncJobIntegrationTest {
     void aRollbackHoldsTheNextActivationUntilAnOperatorActivates() throws IOException {
         Result first = loadBackfile();
         day("day1", "apc260105.zip", live("90000005", "20260105", "Flintwave"));
-        offline().run(inputDir("inbox/day1"));
+        activateReviewed(offline().run(inputDir("inbox/day1")));
         activations.rollback(null, "test");
 
         day("day2", "apc260106.zip", live("90000006", "20260106", "Corvanta"));
@@ -514,15 +669,17 @@ class UsptoSyncJobIntegrationTest {
         activations.activate(held.catalogVersion(), CatalogActivations.Reason.MANUAL, null, "reviewed");
         day("day3", "apc260107.zip", live("90000007", "20260107", "Sylvarine"));
         Result resumed = offline().run(inputDir("inbox/day3"));
-        assertThat(resumed.status()).isEqualTo(RunStatus.ACTIVATED);
+        assertThat(resumed.status()).isEqualTo(RunStatus.IMPORTED);
+        assertThat(activations.current().orElseThrow().catalogVersion()).isEqualTo(held.catalogVersion());
     }
 
     @Test
-    void aMuchSmallerCatalogIsImportedButNotActivatedUnlessForced() throws IOException {
+    void aMuchSmallerCatalogRemainsStagedEvenWithForce() throws IOException {
         Result first = loadBackfile();
         write(inbox("small"), "apc18840407-20260630-01.zip", zip("apc18840407-20260630-01.zip",
                 xml(live("90000001", "20260601", "Zorvex"))));
 
+        reviewBackfile("apc18840407-20260630-01.zip", inbox("small").resolve("apc18840407-20260630-01.zip"));
         Result small = offline().run(backfile("inbox/small"));
 
         assertThat(small.status()).isEqualTo(RunStatus.IMPORTED);
@@ -531,8 +688,11 @@ class UsptoSyncJobIntegrationTest {
         assertThat(activations.current().orElseThrow().catalogVersion()).isEqualTo(first.catalogVersion());
 
         Result forced = offline().run(new Options(null, false, null, false, true, false, List.of(), null, null));
-        assertThat(forced.status()).isEqualTo(RunStatus.ACTIVATED);
+        assertThat(forced.status()).isEqualTo(RunStatus.IMPORTED);
         assertThat(forced.catalogVersion()).isEqualTo(small.catalogVersion());
+        assertThat(forced.needsAttention()).isTrue();
+        assertThat(forced.message()).contains("--force-activate cannot bypass source review");
+        assertThat(activations.current().orElseThrow().catalogVersion()).isEqualTo(first.catalogVersion());
         assertThat(forced.notes()).anyMatch(note -> note.contains("is reused"));
     }
 
@@ -553,9 +713,12 @@ class UsptoSyncJobIntegrationTest {
     void aRunAfterAFailureFetchesOnlyWhatIsMissing() throws IOException {
         loadBackfile();
         try (FakeOdpServer server = new FakeOdpServer()) {
-            server.offer("TRTDXFAP", "apc260105.zip", zip("apc260105.zip", xml(live("90000005", "20260105", "Flintwave"))))
-                    .offer("TRTDXFAP", "apc260106.zip", zip("apc260106.zip", xml(live("90000006", "20260106", "Corvanta"))))
-                    .behave("apc260106.zip", Behaviour.FAIL);
+            byte[] first = zip("apc260105.zip", xml(live("90000005", "20260105", "Flintwave")));
+            byte[] second = zip("apc260106.zip", xml(live("90000006", "20260106", "Corvanta")));
+            reviewDaily("apc260105.zip", first);
+            reviewDaily("apc260106.zip", second);
+            server.offer("TRTDXFAP", "apc260105.zip", first)
+                    .offer("TRTDXFAP", "apc260106.zip", second).behave("apc260106.zip", Behaviour.FAIL);
             UsptoSyncJob job = job(downloading(server));
 
             Result blocked = job.run(Options.defaults());
@@ -576,7 +739,7 @@ class UsptoSyncJobIntegrationTest {
             server.behave("apc260106.zip", Behaviour.RATE_LIMITED_ONCE);
             Result resumed = job.run(Options.defaults());
 
-            assertThat(resumed.status()).isEqualTo(RunStatus.ACTIVATED);
+            assertThat(resumed.status()).isEqualTo(RunStatus.IMPORTED);
             assertThat(server.downloads("apc260105.zip")).as("a stored file is never fetched again").isEqualTo(1);
             assertThat(server.downloads("apc260106.zip")).as("429 once, then the file").isEqualTo(5);
             assertThat(marks(resumed.catalogVersion())).contains("Corvanta", "Flintwave");
@@ -587,7 +750,7 @@ class UsptoSyncJobIntegrationTest {
     }
 
     @Test
-    void aMissingOrDamagedFileBlocksTheRunUntilItIsLeftOutOnPurpose() throws IOException {
+    void missingOrDamagedFilesStillBlockAfterAnOperatorIgnoresThem() throws IOException {
         Result first = loadBackfile();
         try (FakeOdpServer server = new FakeOdpServer()) {
             server.offer("TRTDXFAP", "apc260105.zip", new byte[] {1}).behave("apc260105.zip", Behaviour.MISSING)
@@ -605,10 +768,9 @@ class UsptoSyncJobIntegrationTest {
             Result ignored = job.run(new Options(null, false, null, false, false, false,
                     List.of("apc260105.zip", "apc260106.zip"), "broken at the source", null));
 
-            assertThat(ignored.status()).as("only the backfile is left, which made the served version")
-                    .isEqualTo(RunStatus.NO_CHANGE);
-            assertThat(ignored.catalogVersion()).isEqualTo(first.catalogVersion());
-            assertThat(ignored.notes()).anyMatch(note -> note.contains("left out on purpose"));
+            assertThat(ignored.status()).isEqualTo(RunStatus.BLOCKED);
+            assertThat(ignored.message()).contains("were ignored");
+            assertThat(activations.current().orElseThrow().catalogVersion()).isEqualTo(first.catalogVersion());
             assertThat(store.file(Kind.DAILY, "apc260105.zip").orElseThrow().status()).isEqualTo(FileStatus.IGNORED);
         }
     }
@@ -652,7 +814,7 @@ class UsptoSyncJobIntegrationTest {
 
             Result result = job(downloading(server)).run(backfile("inbox/backfile"));
 
-            assertThat(result.status()).isEqualTo(RunStatus.ACTIVATED);
+            assertThat(result.status()).isEqualTo(RunStatus.IMPORTED);
             assertThat(server.requests()).isEmpty();
         }
     }

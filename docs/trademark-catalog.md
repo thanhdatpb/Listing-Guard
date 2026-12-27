@@ -71,7 +71,7 @@ file. Its card says the data is a US government work (public domain). The `hf-co
 `trademark-import` loads like any other ([ADR-030](adr/ADR-030-hugging-face-uspto-parquet-source.md), which also holds the column
 names, the measurements and the open questions). The job needs no USPTO key, no database and no network.
 
-On a deployed server one command does all the steps below, and the preview of the stored listings:
+On a deployed server one command prepares a candidate and previews it against the stored listings. It leaves the current catalog serving, including with `--yes`:
 `bash scripts/vps/trademark-setup.sh catalog latest` ([deploy-vps section 9](deploy-vps.md), [ADR-140](adr/ADR-140-the-monthly-catalog-with-one-command.md)).
 
 1. **Check the terms.** Read the dataset card. The rebuild is a third party's and Listing Guard has not checked it; you are

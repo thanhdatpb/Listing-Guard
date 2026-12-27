@@ -30,8 +30,10 @@ import com.thanhdatpb.listingguard.api.trademark.sync.UsptoSyncStore.RunStatus;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -177,10 +179,15 @@ class UsptoSyncCapabilitiesIntegrationTest {
         assertThat(trademarkAvailable(before)).isFalse();
         assertThat(check("Handmade Zorvex hoodie").getResponse().getStatus()).as("no catalog yet").isEqualTo(503);
 
-        write(inbox("backfile"), "apc18840407-20251231-01.zip", zip("apc18840407-20251231-01.zip", xml(
+        var base = write(inbox("backfile"), "apc18840407-20251231-01.zip", zip("apc18840407-20251231-01.zip", xml(
                 live("90000001", "20251201", "Zorvex"), live("90000002", "20251202", "Brasktone"))));
+        var syncDir = catalogs.resolve("raw/uspto-sync");
+        var reviewedBase = List.of(UsptoSyncTestFiles.artifact(base));
+        UsptoSyncTestFiles.reviewCoverage(syncDir, LocalDate.parse("2025-12-31"), reviewedBase, Map.of());
         Result first = job().run(new Options("inbox/backfile", true, null, false, false, false, List.of(), null, null));
-        assertThat(first.status()).isEqualTo(RunStatus.ACTIVATED);
+        assertThat(first.status()).isEqualTo(RunStatus.IMPORTED);
+        assertThat(runtime.refreshActivation()).isFalse();
+        assertThat(admin("catalog", "activate", first.catalogVersion())).contains(first.catalogVersion());
 
         assertThat(runtime.refreshActivation()).isTrue();
         String raw = mvc.perform(get("/api/v1/capabilities").header(HEADER, KEY_1)).andReturn().getResponse()
@@ -200,10 +207,23 @@ class UsptoSyncCapabilitiesIntegrationTest {
         assertThat(zorvex.get("sourceIds").get(0).asText()).isEqualTo("uspto:90000001");
         assertThat(zorvex.get("sourceLinks").get(0).get("url").asText()).contains("90000001");
 
-        write(inbox("day1"), "apc260105.zip", zip("apc260105.zip", xml(
+        Files.delete(syncDir.resolve(UsptoSourceCoverage.FILE_NAME));
+        assertThat(job().run(Options.defaults()).status()).isEqualTo(RunStatus.BLOCKED);
+        assertThat(runtime.refreshActivation()).isFalse();
+        JsonNode unchanged = mapper.readTree(check("Handmade Zorvex hoodie").getResponse()
+                .getContentAsString(StandardCharsets.UTF_8));
+        assertThat(unchanged.get("catalogVersion").asText()).isEqualTo(first.catalogVersion());
+        assertThat(finding(unchanged, "Zorvex")).isNotNull();
+
+        var daily = write(inbox("day1"), "apc260105.zip", zip("apc260105.zip", xml(
                 cancelled("90000001", "20260105", "Zorvex"), live("90000005", "20260105", "Flintwave"))));
+        UsptoSyncTestFiles.reviewCoverage(syncDir, LocalDate.parse("2025-12-31"), reviewedBase,
+                Map.of(LocalDate.parse("2026-01-05"), UsptoSyncTestFiles.artifact(daily)));
         Result second = job().run(new Options("inbox/day1", false, null, false, false, false, List.of(), null, null));
-        assertThat(second.status()).isEqualTo(RunStatus.ACTIVATED);
+        assertThat(second.status()).isEqualTo(RunStatus.IMPORTED);
+        assertThat(runtime.refreshActivation()).isFalse();
+        assertThat(admin("catalog", "activate", second.catalogVersion())).contains(second.catalogVersion());
+        assertThat(runtime.verificationGeneration()).as("the database activation is ahead of the scanner").isEmpty();
         assertThat(runtime.refreshActivation()).isTrue();
         JsonNode newer = mapper.readTree(check("Handmade Zorvex hoodie").getResponse()
                 .getContentAsString(StandardCharsets.UTF_8));
