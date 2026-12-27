@@ -14,10 +14,12 @@ Chữ mà nhân viên dán vào chat được Claude (Anthropic) xử lý. Khôn
 - Listing Guard đang chạy theo [deploy-vps.md](deploy-vps.md), với Cloudflare Tunnel **chạy trong Docker Compose**
   (`docker-compose.prod.cloudflared.yml` nằm trong `COMPOSE_FILE`). MCP server không mở cổng nào ra máy chủ, nên chỉ tunnel
   trong Compose gọi được nó.
-- Script cập nhật mới nhất. Bản cũ của `~/lg-update.sh` không biết MCP server:
+- Server đã chạy bản có tính năng này (lệnh `key names-caller` ở bước a chỉ có từ bản đó), cùng script cập nhật mới. Đừng
+  `git pull` trước: script cần biết bản đang chạy để quay lui được.
 
   ```bash
-  cd ~/listing-guard && git pull && install -m 700 scripts/vps/lg-update.sh ~/lg-update.sh
+  cd ~/listing-guard && git fetch && git show origin/main:scripts/vps/lg-update.sh > ~/lg-update.sh && chmod 700 ~/lg-update.sh
+  ~/lg-update.sh main
   ```
 
 Các lệnh dưới đây chạy trong thư mục `~/listing-guard` trên server.
@@ -78,11 +80,12 @@ Làm đúng thứ tự: **khoá cửa trước (Access), mở đường sau (rou
 6. **Chạy server:**
 
    ```bash
-   ~/lg-update.sh main
+   docker compose --profile prod --profile mcp up -d --build mcp
+   ~/lg-update.sh smoke
    ```
 
-   Cuối bản tóm tắt phải thấy `mcp (cùng commit): sẵn sàng`, và smoke check có dòng `MCP /mcp (không đăng nhập) ĐẠT 401`.
-   Nếu MCP server hỏng thì cả lần cập nhật tự quay lui.
+   Smoke check phải có dòng `MCP /mcp (không đăng nhập) ĐẠT 401`. Từ lần cập nhật sau, `lg-update.sh` tự dựng lại MCP server
+   cùng bản mới; MCP server hỏng thì cả lần cập nhật tự quay lui.
 
 Kiểm từ máy của bạn: `curl -i -X POST https://mcp.<tên miền>/mcp` **không được** trả 200.
 
@@ -143,7 +146,7 @@ cùng việc dọn dữ liệu trademark.
 
 | Thấy gì | Làm gì |
 | --- | --- |
-| `mcp (cùng commit): LỖI` hoặc container khởi động lại liên tục | `docker compose --profile prod --profile mcp logs --tail=50 mcp`. Dòng `... is not set` là thiếu biến trong `.env`. |
+| Khi cập nhật thấy `mcp (cùng commit): LỖI`, hoặc container khởi động lại liên tục | `docker compose --profile prod --profile mcp logs --tail=50 mcp`. Dòng `... is not set` là thiếu biến trong `.env`. |
 | Đăng nhập xong vẫn bị từ chối (401) | `LISTING_GUARD_MCP_ACCESS_AUD` phải là AUD của application **MCP**, không phải của console; kiểm cả team domain. |
 | Lỗi 421 | `LISTING_GUARD_MCP_PUBLIC_HOST` khác tên miền của route. |
 | Công cụ báo `caller-not-allowed` | Chưa chạy `key names-caller <keyId> on` cho đúng key (đợi 30 giây sau khi bật). |
