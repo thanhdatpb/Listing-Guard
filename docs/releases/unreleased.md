@@ -1,5 +1,7 @@
 # Unreleased changes
 
+- The API trademark check, the paste page, the re-audit, the batch job and the rewrite check now give a listing the same Nice classes as an import does (noise reduction on), so one listing has one level everywhere. Such a check can answer lower than before, and its analysis version changes once. No migration, no change to `/api/v1` ([ADR-134, amendment](../adr/ADR-134-the-classes-of-a-product-and-words-the-catalog-shows.md)).
+
 - Trademark ruleset `trademark-risk-2026-12m` is served when noise reduction is on: a clean listing of real length is no longer held by its washing instructions, by a comma in the title or by the name of the blank shirt. A title of everyday words ("inside out") no longer holds a sentence; a general word such as "season" counts only near the name; a name is not read across punctuation; makers of blanks, carriers, payment services, social networks and phones a case fits are read as such beside the words that say so; 217 little-known shops left the list. No migration; `riskAdjustments.reason` can be `across_punctuation` or `supply_name` (additive). To go back, set the noise reduction ruleset to `trademark-risk-2026-12l` ([ADR-144](../adr/ADR-144-names-in-prose.md)).
 
 - "Chất lượng kiểm" shows for each cause its share of the checked listings and where it stands most often, and says when one mark is likely a sentence the listings share. `scripts/vps/measure-listings.sh` counts by place (title or tags, description or bullet points, printed text). No migration, no change to `/api/v1` (ADR-144).

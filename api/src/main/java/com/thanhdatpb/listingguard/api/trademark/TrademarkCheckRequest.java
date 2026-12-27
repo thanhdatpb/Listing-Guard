@@ -23,7 +23,8 @@ public record TrademarkCheckRequest(
                 + "declares (see the integration guide), written exactly as declared. When it is given, a catalog match whose mark has "
                 + "Nice classes, none of them one of the product type's classes, is reported one level lower and the finding says so "
                 + "in `riskAdjustments`; a mark with no Nice class is never lowered. A value the ruleset does not declare is "
-                + "refused with 400 `unknown-product-type`, never ignored. Leave it out to get the result without product classes. "
+                + "refused with 400 `unknown-product-type`, never ignored. Leave it out and no product is chosen: where the deployment reduces noise, the Nice classes then come from the "
+                + "listing itself (its Amazon product type, Etsy category or the product its title names). "
                 + "It is not the Amazon `product_type` of the listing, and it is part of what makes two requests identical for the cache.",
                 example = "apparel", nullable = true)
         @Size(max = 64) String productType) {

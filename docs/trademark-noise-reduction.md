@@ -184,6 +184,8 @@ Với 12i:
 
 12j và 12k thêm category của Etsy (sau bước 1) và tên sản phẩm trong title (sau bước 2), xem mục trên.
 
+Mọi đường kiểm tra dùng cùng một cách này: listing đã lưu, `POST /api/v1/trademark-checks`, trang dán, rà lại, batch và kiểm tra bản viết lại. Đường không thuộc project nào thì không có bước "Nhóm Nice mặc định".
+
 ## Danh sách từ
 
 SCOWL 2020.12.07 (giấy phép kiểu MIT; **người duy trì cần đọc file `.COPYRIGHT` trước khi nạp**), `english-words` và `american-words` mức 10 và 20, chỉ chữ a–z, **từ 5 chữ trở lên**:
