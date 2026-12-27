@@ -1,8 +1,164 @@
-# PR 02A — Bằng chứng runtime, nguồn USPTO và điều kiện vận hành
+# PR 02A và 02B — Bằng chứng runtime, nguồn USPTO và điều kiện vận hành
+
+## PR 02B — kết quả ngày 2026-12-27
+
+- CI của `main` sau PR #372: **PASS** ([run 52111123240](https://github.com/thanhdatpb/Listing-Guard/actions/runs/52111123240), hoàn tất 13:17:10 UTC).
+- Runtime production: **BLOCKED**. **Không mục runtime nào VERIFIED.**
+- Chưa xác nhận lỗi P0 nào.
+- Strict 28/28 và MCP Access 9/9 là **bằng chứng test trên fixture**, không phải bằng chứng vận hành.
+- `restore-test.sh` PASS **không** có nghĩa là restore production đã được xác minh.
+
+Lượt này chạy trên máy phát triển, không có đường vào VPS. Mục VERIFIED dưới đây là bằng chứng từ fixture, CI hoặc metadata công khai, cột Scope ghi rõ. Không deploy, restart, sửa database, đổi cấu hình, export, import hay activate.
+
+Áp dụng cho mọi dòng: commit được đọc và kiểm là `25137321b750773938036e02a9cbcfb190d86846` (`main`, sau #371 và #372). Đây **không** phải SHA đã deploy. Image digest: không có, vì chưa đọc được image nào của VPS. Các phép kiểm độc lập chỉ dùng quyền repo, GitHub và URL công khai.
+
+### Quyền truy cập
+
+| Đường | Trạng thái | Quan sát, UTC | Cần operator cấp |
+| --- | --- | --- | --- |
+| SSH/VPS | BLOCKED | Máy chạy audit không có SSH config và không được cho host nào. 13:01 | Phiên SSH được cấp quyền, hoặc operator tự chạy runbook |
+| Role DB chỉ đọc | BLOCKED | Không có `psql` và libpq service. 13:01 | Role SELECT và cách nối |
+| API tenant | BLOCKED | Không được cho base URL hay phiên đăng nhập | Operator tự gọi bằng phiên được cấp quyền |
+| ODP | BLOCKED | Không có biến môi trường cho key. 13:01. Gọi vô danh trả 401 (02A) | Chủ tài khoản đọc metadata và trả aggregate |
+| TSDR | BLOCKED | Không có biến môi trường cho key. 13:01 | Như trên |
+
+Chỉ kiểm file cấu hình SSH, libpq và tên biến môi trường. Không tìm credential ở nơi khác, không dò kết nối.
+
+### Operator cần làm
+
+Chạy [runbook](operator-read-only.md) theo thứ tự:
+
+1. Mục A trên host đang phục vụ: history của `lg-update.sh`, image, uptime, restart/OOM, RAM, đĩa, cờ và pin catalog.
+2. Mục C bước 1: data-versions (không cần key), capabilities, và SQL readiness bằng role chỉ đọc.
+3. Mục B, rồi mục C bước 2: aggregate database, bằng `exec -T postgres psql -U <role-chỉ-đọc>`.
+4. Mục D: backup, restic, lịch chạy.
+
+`trademark-readiness.sh --compose` nối bằng tài khoản chủ của ứng dụng, nên không nằm trong đường chỉ đọc này. Không gửi key, password hay private key vào chat. Chỉ gửi aggregate đã làm sạch theo mục E.
+
+### Hạng mục runtime
+
+| Hạng mục | Trạng thái | Quyền còn thiếu |
+| --- | --- | --- |
+| Deployed SHA, image digest, version, uptime, cấu hình hiệu lực | BLOCKED | SSH |
+| Catalog: active, serving, provenance, coverage, watermark, lịch sử, số dòng, register, sync | BLOCKED | Role DB và API tenant |
+| ODP có xác thực: backfile, daily, manifest, file thiếu, watermark | BLOCKED | Key ODP |
+| Strict policy hiệu lực và export aggregate | BLOCKED | Role DB |
+| CPU, RAM, RSS, swap, đĩa, DB, WAL, queue lag, OOM/restart | BLOCKED | SSH |
+| AI sidecar, Policy RAG, pgvector | RUNTIME UNVERIFIED | SSH và role DB |
+| MCP, Cloudflare Access, Claude Connector | RUNTIME UNVERIFIED | SSH và tài khoản thử. Chưa có lần đăng nhập thật nào được kiểm |
+| TSDR | BLOCKED | Key TSDR |
+| Backup offsite, bằng chứng restore | RUNTIME UNVERIFIED | SSH và quyền đọc restic |
+
+Không có mục FAILED.
+
+### Kiểm độc lập không cần VPS
+
+| Kết luận | Trạng thái | Scope | Bằng chứng, UTC |
+| --- | --- | --- | --- |
+| CI của `main` đạt cả năm job | VERIFIED | GitHub Actions trên commit này, không phải runtime | run `52111123240`, hoàn tất 13:17:10, đọc lại 15:49 |
+| Ba khối SQL của runbook, và SQL readiness ở hai chế độ `PINNED` và `FOLLOW_ACTIVATION`, chạy được trên schema đầy đủ (114 migration) bằng role chỉ có SELECT. Role đó bị từ chối khi `UPDATE` | VERIFIED | Fixture: PostgreSQL 16.16, pgvector 0.8.7, bảng rỗng. Không đo tải | `psql` trong container tạm, 15:54 |
+| Công cụ readiness đánh giá đúng pin và follow-activation trên dữ liệu tổng hợp | VERIFIED | Fixture của repo | `trademark-readiness-test.sh` trong job `build` của run trên |
+| Strict chặn publication trong các tình huống có test | VERIFIED | Fixture, bằng chứng test | `StrictTrademarkPublicationIntegrationTest` và `StrictTrademarkBusinessGateOffIntegrationTest`: 28 test, 0 lỗi, 0 bỏ qua. 12:59–13:01 |
+| Kiểm Access của MCP server từ chối và nhận đúng theo test | VERIFIED | Fixture, key và certs tạo trong test. Không phải Cloudflare thật | `McpAccessTest`: 9 test, 0 lỗi. 12:59–13:01 |
+| `restore.sh` và `restore-drill.sh` phục hồi được dump có GRANT cho role mà máy mới không có | VERIFIED | Fixture, chỉ tình huống này. Không phải restore production | `scripts/vps/restore-test.sh`: PASS. 13:01 |
+| Lineage ở revision đã ghim liệt kê 94 phần annual và 334 file daily liên tục | VERIFIED | Chỉ là nội dung bên thứ ba công bố | Mục dưới, 12:58, đọc lại 15:50 |
+| Độ đủ của nền so với release chính thức USPTO | BLOCKED | Thiếu key ODP | Chưa có |
+
+### Nền Hugging Face và daily ODP
+
+| Thuộc tính | Giá trị |
+| --- | --- |
+| Nguồn | Dataset [`illeatmyhat/uspto-trademarks`](https://huggingface.co/datasets/illeatmyhat/uspto-trademarks) của bên thứ ba, công khai |
+| Snapshot | revision `8ebca96fccb92622b2892676620a444ede336f57`, sửa lần cuối 2026-12-02 |
+| File đã đọc | [`profile/build_lineage.json` tại revision này](https://huggingface.co/datasets/illeatmyhat/uspto-trademarks/blob/8ebca96fccb92622b2892676620a444ede336f57/profile/build_lineage.json), và dataset card |
+| Ngày kiểm | 2026-12-27, 12:58 và 15:50 UTC |
+
+**Bên thứ ba công bố:**
+
+- Build `build-20261202-070932`, `annual_cutoff` 2025-12-31, `data_current_through` **2026-11-30** (watermark của nền theo người công bố).
+- 428 input: **94 phần annual** (`apc18840407-20251231-01.zip` tới `-94.zip`) và **334 file daily** (`apcYYMMDD.zip`) phủ mọi ngày lịch từ 2026-01-01 tới 2026-11-30.
+- Card ghi annual baseline cộng daily replay, bản mới nhất thắng (latest-wins).
+
+**Chưa được USPTO xác nhận.** Báo cáo này không tuyên bố nền đầy đủ: chưa đối chiếu được release annual chính thức có đúng 94 phần không, có file daily phát lại hay thu hồi không, việc parse có đúng không. Cần metadata có xác thực của ODP cho `TRTYRAP` và `TRTDXFAP`.
+
+Theo quy ước tên trong lineage, file daily kế tiếp sẽ là `apc261201.zip` (chưa xác nhận trên ODP). Tính tới 2026-12-27, watermark công bố cách hiện tại 27 ngày.
+
+Ghép với daily: **chưa có đường code nào**. `sync.hf-base` chỉ lưu file daily, không áp vào nền (mục 3). Daily cũng phải xử lý mark rời bộ lọc class/status. Hiện cách duy nhất làm mới nền này là `hf-convert` lại một build mới. Không tải, không import, không activate trong lượt này. Ví dụ trong `catalogs/manifest.yaml` còn ghi build tới 2026-10-31. Version production đang phục vụ chưa biết.
+
+### Strict export
+
+- `LEGACY` là mặc định. `REQUIRE_COMPLETE_CATALOG` bật theo từng project (`trademark.verification`). Chưa project nào bật thì production không áp strict. Trạng thái production: RUNTIME UNVERIFIED.
+- Chưa xác nhận bypass nào, không có finding P0.
+- **Phân loại: thiếu regression test, không phải bypass.** `WorkspaceExports.markPosted` ("đã đăng" trên Etsy) gọi `lockStrictExportRows` và `Verdict.mayGo()` trước khi đổi trạng thái. Test hiện có của đường này (`WorkspaceExportIntegrationTest`, và `AppImportExportIntegrationTest` qua `/app-api/export/posted`) không bật strict, còn test strict không gọi đường này.
+- **PR kiểm thử đề xuất**, độc lập, chỉ thêm test: project bật strict; audit thiếu hoặc cũ thì `BLOCKED`, kể cả khi có override; audit đầy đủ thì `POSTED`; kiểm cả service và `/app-api/export/posted`. Nếu một test cho thấy publication lọt qua, ghi P0 và sửa ở PR riêng.
+- Publication và takedown phân loại riêng: `export_scope = 'REMOVE'` là tệp gỡ bài. Dòng xóa nằm trong xuất theo bộ (`WHOLE`, `CHANGED`, `FINDINGS`) thì log không tách được. Log không lưu policy theo từng dòng, chỉ đối chiếu được theo thời điểm đổi setting.
+
+### Ngân sách tài nguyên
+
+Không có số đo nào: mức dùng thực, heap đang dùng, RSS, swap và OOM của production đều **UNKNOWN**. Số dưới đây là **trần cấu hình mặc định** trong [`docker-compose.prod.yml`](../../../docker-compose.prod.yml), `.env` của máy có thể đổi.
+
+| Dịch vụ thường trực | `mem_limit` mặc định | Nằm bên trong trần, không cộng thêm |
+| --- | ---: | --- |
+| postgres | 4.096 MiB | `shared_buffers` 2 GB; `work_mem` 16 MB cho mỗi thao tác sort hoặc hash; `max_connections` 50 |
+| api | 2.048 MiB | Heap tối đa 75% (1.536 MiB). Metaspace, thread và direct buffer nằm ở phần còn lại |
+| ai-sidecar (profile `ai`) | 3.072 MiB | Tiến trình Python và model, không có heap JVM |
+| mcp (profile `mcp`) | 384 MiB | Heap tối đa 60% (khoảng 230 MiB) |
+| **Tổng trần** | **9.600 MiB (9,375 GiB)** | |
+
+Cách đọc: trần container là giới hạn cgroup của cả container. Heap là phần JVM dành cho object, nằm trong trần đó. RSS là bộ nhớ thường trú của một tiến trình; không cộng RSS của các backend PostgreSQL vì `shared_buffers` sẽ bị đếm lặp. Mức dùng thực phải đo (`docker stats`, cgroup, mục A của runbook).
+
+Chưa nằm trong tổng: hệ điều hành, Docker, tunnel, và các job chạy theo lệnh. Trần mặc định của job: 1 GiB cho `admin`, `trademark-import`, `design-measure`, `logo-gallery`, `batch-check`, `health-report`, `backtest`, `policy-diff` và `tsdr-status`; 3 GiB cho `uspto-convert`, `uspto-sync` và `hf-convert`; `uspto-odp-check` **không đặt `mem_limit`**.
+
+[Đề xuất ngân sách](../../architecture/vps-resource-budget.md) ghi một VPS 8 GB thập phân có thể chỉ có khoảng 7.629 MiB. Nếu đúng, tổng trần cao hơn 1.971 MiB. Đó là cấu hình overcommit, chưa phải sự cố đã quan sát. [deploy-vps](../../deploy-vps.md) khuyên PostgreSQL 3g; đề xuất ngân sách dùng 2.048 MiB cho PostgreSQL và 1.920 MiB cho API.
+
+**Follow-up kiểm soát tài nguyên (PR riêng, sau khi có số đo):** operator trả `MemTotal`, `mem_limit` hiệu lực, `docker stats` và lịch sử OOM; chốt trần từng dịch vụ theo ngân sách; đặt `mem_limit` cho `uspto-odp-check`; mỗi lúc chỉ một job nặng trên host. Không đổi cấu hình trong PR này.
+
+### GO/NO-GO
+
+| Hạng mục | Quyết định |
+| --- | --- |
+| PR tài liệu 02B | GO theo review ngày 2026-12-27, khi CI của PR đạt |
+| Operator chạy runbook đã sửa bằng role chỉ đọc đã cấp | GO |
+| Kết luận strict đang bảo vệ publication ở production | NO-GO |
+| Kết luận catalog production sẵn sàng | NO-GO |
+| Activation tự động ghép HF và ODP | NO-GO |
+| AI, MCP, Claude với dữ liệu thật | NO-GO |
+| Kết luận backup phục hồi được | NO-GO |
+| Production readiness | NO-GO |
+
+### Bước kế tiếp
+
+1. Operator chạy runbook mục A tới D và trả aggregate.
+2. Chủ tài khoản ODP đọc metadata hai product: đối chiếu 94 phần annual và daily 2026 với manifest chính thức, liệt kê daily từ 2026-12-01.
+3. PR kiểm thử riêng cho `markPosted` khi project bật strict.
+4. PR kiểm soát tài nguyên sau khi có số đo.
+5. Khi biết version đang phục vụ: nếu cũ hơn build HF 2026-12-02 thì lên kế hoạch convert lại ở môi trường cô lập. Activation vẫn cần review riêng.
+
+### Sửa runbook trong lượt này
+
+- Compose production không publish port PostgreSQL. Dùng `exec -T postgres psql` với role chỉ đọc đã cấp, không mở port, không tạo role.
+- Ghi rõ `trademark-readiness.sh --compose` dùng tài khoản chủ của ứng dụng, nên không thay được role chỉ đọc.
+- Thêm cách chạy SQL readiness bằng role chỉ đọc cho cả `PINNED` và `FOLLOW_ACTIVATION`; mục A in thêm pin catalog.
+- Ghi rõ lần ghi database duy nhất: xác thực API key cập nhật `api_key.last_used_at`.
+- Thêm `export_scope` vào aggregate export để tách tệp gỡ bài, thời điểm đổi setting strict, và lệnh đọc history deploy.
+
+### Quality gate của PR tài liệu 02B
+
+| Phép kiểm | Kết quả, UTC ngày 2026-12-27 |
+| --- | --- |
+| `git diff --check` và trình kiểm liên kết Markdown của repo | Đạt: 280 tệp Markdown, 3 tệp SVG, không có liên kết hỏng. 15:57 |
+| `bash -n` cho 8 khối Bash của runbook | 0 lỗi cú pháp. 15:54 |
+| SQL trên PostgreSQL 16 cô lập bằng role chỉ có SELECT | 3 khối của runbook và SQL readiness (2 chế độ, thường và deep) đạt. 15:54 |
+| Tham chiếu nguồn | Tên class, phương thức, giá trị scope và trần RAM đối chiếu với mã tại `25137321` |
+| Rà secret trên các dòng thêm mới | Không thấy key, password, token, email, địa chỉ IP hay đường dẫn máy cá nhân. 15:57 |
+| `./mvnw -B verify` trên commit gốc, clone sạch, Windows | BUILD SUCCESS, 0 failure, 0 error, 34 skipped. Xong 16:26. Không test nào đọc hai tài liệu này |
+| `trademark-readiness-test.sh` trên Windows | Không chạy được: shim `psql` của test là script Bash. CI Linux đã chạy test này |
+
+## Phạm vi bàn giao của PR 02A
+
+Phần từ đây trở xuống là bằng chứng của PR 02A tại base `20f6f56a`, giữ nguyên.
 
 Audit chỉ đọc trên nhánh `docs/pr02-runtime-source-verification`. Base thực tế là `20f6f56a98ba2802765895a00ea97187d75962cf`, đồng thời là merge commit của PR #371. `git merge-base --is-ancestor` trả về 0 sau khi fetch `origin/main`. CI của PR #371 đạt. CI baseline trên chính merge commit đã hoàn tất với kết quả SUCCESS. [PR #371](https://github.com/thanhdatpb/Listing-Guard/pull/371) [CI sau merge](https://github.com/thanhdatpb/Listing-Guard/actions/runs/52092510270)
-
-## Phạm vi bàn giao
 
 **PR 02A** bàn giao báo cáo bằng chứng và runbook thu thập chỉ đọc, gồm kiểm tra nguồn công khai, rà soát mã và thử truy vấn trên fixture. **PR 02B** xác minh dữ liệu thực tế và vẫn **BLOCKED**. Không có mục nào được xếp **RUNTIME VERIFIED** trong PR này. Quyết định **GO** chỉ áp dụng cho review và sử dụng runbook đúng phạm vi. Production readiness vẫn **NO-GO**.
 

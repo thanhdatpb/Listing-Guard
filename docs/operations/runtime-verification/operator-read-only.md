@@ -8,6 +8,8 @@ Chạy trong phiên operator đã được cấp quyền. Các lệnh dưới đ
 set +x
 date -u +%FT%TZ
 git rev-parse HEAD
+# Lịch sử deploy của lg-update.sh: thời điểm, chế độ, ref, commit, tag, kết quả. Chạy bằng đúng user đã deploy.
+tail -n 5 "${LG_STATE_DIR:-$HOME/.lg-update}/history"
 dkr() { timeout 12s docker "$@"; }
 dc=(timeout 12s docker compose -f docker-compose.prod.yml --env-file .env --profile prod --profile ai --profile mcp)
 nproc
@@ -75,6 +77,9 @@ done
 value=$(printenv LISTING_GUARD_WORKSPACE_AUDIT_CONCURRENCY) || value=UNKNOWN
 case "$value" in ""|*[!0-9]*) value=UNKNOWN ;; esac
 printf "LISTING_GUARD_WORKSPACE_AUDIT_CONCURRENCY=%s\n" "$value"
+value=$(printenv LISTING_GUARD_TRADEMARK_CATALOG_VERSION) || value=
+case "$value" in "") value=EMPTY ;; *[!A-Za-z0-9._-]*) value=UNKNOWN ;; esac
+printf "LISTING_GUARD_TRADEMARK_CATALOG_VERSION=%s\n" "$value"
 '
 sidecar_id=$("${dc[@]}" ps -q ai-sidecar)
 if [[ -n $sidecar_id ]]; then
@@ -95,6 +100,10 @@ Với dịch vụ ngoài Compose như reverse proxy hoặc Cloudflare tunnel, op
 ## B. PostgreSQL và bằng chứng strict
 
 Dùng service libpq và role SELECT **đã cấp**. `PGSERVICE` do operator cung cấp từ trình quản lý kết nối. Chạy từng nhóm riêng nếu quyền hoặc version khác nhau. `lg_client` là UUID tenant đã được phép, chỉ dùng nội bộ trong kết nối. Không đưa UUID ra báo cáo. Các ví dụ dùng timeout và giao dịch read-only. Nếu thiếu schema, timeout hoặc quyền, ghi BLOCKED/UNKNOWN tương ứng và không tăng timeout trên production khi chưa có cửa sổ.
+
+Compose production không publish port PostgreSQL, nên `psql` trên host thường không tới được DB. Không mở port cho việc này. Thay vào đó, chạy `psql` bên trong container postgres bằng **role chỉ đọc operator đã cấp**: ở mỗi khối `psql` của mục B và C, thay `PGCONNECT_TIMEOUT=5 timeout <n>s psql` bằng `timeout <n>s docker compose -f docker-compose.prod.yml --env-file .env --profile prod exec -T postgres psql -U <role-chỉ-đọc> -d <database>`, giữ nguyên các `-v` và heredoc, bỏ hai dòng `PGSERVICE`. Với cấu hình mặc định của image, kết nối từ trong container không hỏi mật khẩu, nên quyền chỉ được giới hạn bởi role đặt ở `-U`: luôn ghi rõ `-U` và không dùng tài khoản của ứng dụng.
+
+Chưa có role SELECT thì không tạo role trong lượt này (đó là thay đổi database): ghi các nhóm SQL là BLOCKED. Chế độ `--compose` của [công cụ trademark readiness](../trademark-readiness/05-vps-verification-runbook.md) không thay được role chỉ đọc: nó nối bằng `POSTGRES_USER`, tài khoản chủ của ứng dụng, và chỉ được bảo vệ bởi giao dịch `READ ONLY`. Chỉ dùng chế độ đó khi operator cho phép rõ việc dùng tài khoản này.
 
 ```bash
 read -r -p 'Existing libpq read-only service name: ' PGSERVICE
@@ -127,7 +136,8 @@ WHERE client_id = :'client_id'::uuid
   AND (status IN ('QUEUED','RUNNING') OR created_at >= now() - interval '7 days')
 GROUP BY status ORDER BY status;
 
-SELECT count(*) AS projects_with_strict
+-- Strict đặt theo từng project, mặc định LEGACY. Lượt xuất trước thời điểm đổi setting không thể chấm theo strict.
+SELECT count(*) AS projects_with_strict, min(updated_at) AS earliest_strict_change, max(updated_at) AS latest_strict_change
 FROM public.workspace_project_setting
 WHERE client_id = :'client_id'::uuid AND setting_key = 'trademark.verification'
   AND setting_value = 'REQUIRE_COMPLETE_CATALOG';
@@ -162,23 +172,41 @@ LEFT JOIN LATERAL (
 WHERE l.deleted_at IS NULL
 GROUP BY 1, 2 ORDER BY 1, 2;
 
-SELECT format, count(*) AS exports, sum(listing_count) AS listings,
+SELECT format, coalesce(export_scope, 'NONE') AS export_scope, count(*) AS exports, sum(listing_count) AS listings,
        sum(blocked_count) AS blocked, sum(opened_count) AS opened,
        sum(untrademarked_count) AS untrademarked, sum(uncatalogued_count) AS uncatalogued,
        count(*) FILTER (WHERE untrademarked_count > 0 OR uncatalogued_count > 0) AS exports_with_unverified_counts
 FROM public.workspace_export_log
 WHERE client_id = :'client_id'::uuid AND exported_at >= now() - interval '30 days'
-GROUP BY format ORDER BY format;
+GROUP BY 1, 2 ORDER BY 1, 2;
 ROLLBACK;
 SQL
 unset lg_client lg_current_catalog
 ```
 
+`export_scope` bằng `REMOVE` là tệp gỡ bài (takedown). `WHOLE`, `CHANGED`, `FINDINGS` là xuất theo bộ và có thể chứa cả dòng xóa, log không tách được dòng đó. `NONE` là lượt xuất không ghi scope. Định dạng `ETSY_POSTED` là người bán đánh dấu đã đăng.
+
 Đếm reason, stored key và override là thống kê, không gọi lại `Verdict.mayGo`. NULL ở stored_catalog_mismatch nghĩa là chưa có catalog HTTP để đối chiếu. Chỉ dùng tham số catalog khi phép quan sát đúng scope của các account đang đếm. Override trùng content không mặc nhiên có quyền vượt strict. Ruleset cũ cần context/fingerprint hiệu lực từ đúng deployed SHA và evidence đã lưu hoặc test cô lập. Không so `rules_analysis` hoặc verification key với tên ruleset. Nếu chưa có đủ hai phía, đánh dấu RUNTIME UNVERIFIED. Correlate một mẫu được phép với audit revision, catalog/ruleset hiệu lực và policy lúc tạo export bằng bằng chứng đã lưu hoặc test trong môi trường cô lập cùng SHA. Trả số đếm theo nhóm và cửa sổ. Đối chiếu các cửa sổ theo timezone và che nhóm quá nhỏ theo quy định nội bộ. Lấy hai lần `wal_bytes` và `stats_reset` để tính chênh lệch trong một cửa sổ có sự kiện đã biết. Cumulative WAL không phải kích cỡ thư mục `pg_wal`. Đếm throughput theo lượt kết thúc và khoảng thời gian, không suy ra từ một snapshot.
 
 ## C. Catalog, provenance và source coverage
 
-1. Cùng phiên operator, lấy capabilities và data-versions theo [runbook hiện có](../trademark-readiness/05-vps-verification-runbook.md). Ưu tiên role libpq trực tiếp và `--app-state`, `--app-version`, `--app-ruleset-version` từ HTTP thật. Đo lại khi có activation mới. Chỉ chạy `--deep` trong cửa sổ có quyền và ít I/O.
+1. Cùng phiên operator, lấy data-versions và capabilities theo [runbook hiện có](../trademark-readiness/05-vps-verification-runbook.md). `GET /api/v1/data-versions` không cần key. `GET /api/v1/capabilities` cần API key đã có, và việc xác thực ghi `api_key.last_used_at` (mặc định tối đa một lần mỗi phút cho mỗi key): đây là lần ghi database duy nhất của runbook, ghi nó vào báo cáo. Ưu tiên role libpq trực tiếp và `--app-state`, `--app-version`, `--app-ruleset-version` từ HTTP thật. Đo lại khi có activation mới. Chỉ chạy `--deep` trong cửa sổ có quyền và ít I/O.
+
+   Chế độ phục vụ lấy từ cờ ở mục A. Có pin và `ACTIVATION_FOLLOW=false` là `PINNED`: phiên bản phục vụ là pin, activation mới nhất không nói lên điều đó. Pin `EMPTY` và follow `true` là `FOLLOW_ACTIVATION`: scanner có thể còn giữ bản trước activation mới nhất, nên đối chiếu với data-versions. Có cả hai là cấu hình xung đột (FAILED). Không có cả hai là chưa chọn catalog. Khi host không chạy được công cụ bằng role libpq, chạy đúng SQL của công cụ bằng role chỉ đọc:
+
+   ```bash
+   read -r -p 'Read-only role: ' lg_role
+   read -r -p 'Database name: ' lg_db
+   read -r -p 'Serving mode (PINNED|FOLLOW_ACTIVATION): ' lg_mode
+   read -r -p 'Catalog pin (empty for FOLLOW_ACTIVATION): ' lg_pin
+   timeout 40s docker compose -f docker-compose.prod.yml --env-file .env --profile prod exec -T postgres \
+     psql -X -qAtw -v ON_ERROR_STOP=1 -v mode="$lg_mode" -v version="$lg_pin" -v deep=off -U "$lg_role" -d "$lg_db" \
+     < scripts/vps/trademark-readiness.sql
+   unset lg_role lg_db lg_mode lg_pin
+   ```
+
+   Kết quả là một dòng JSON metadata, không kèm trạng thái đánh giá của công cụ. Xem lại `latest_activation_reason` trước khi gửi vì đó là chữ tự do. Khi chạy bằng công cụ, mã trả về 2 nghĩa là thiếu phép đo sâu hoặc phép đo runtime, không phải lỗi catalog.
+
 2. Dùng metadata sau để kiểm tra danh mục đã nhập, lịch activation/sync và số bản ghi theo phiên bản scanner. Không đưa URL/provenance nguyên văn, serial, danh sách owner hoặc SQL lỗi full text ra báo cáo. Operator phân loại official/HF/demo từ manifest thực, đưa loại nguồn đã xác minh và ngày bao phủ vào aggregate.
 
 ```bash
