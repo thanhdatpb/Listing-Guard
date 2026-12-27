@@ -40,10 +40,11 @@ function answers(words: Words) {
       figure('p95', say('admin.quality.p95'), say('admin.quality.seconds', '0.38'), say('admin.quality.time.note')),
       figure('wrong', say('admin.quality.wrong'), '40%', say('admin.quality.wrong.note', 8, 20))],
     tables: [{ id: 'quality-causes', caption: say('admin.quality.causes'), empty: say('admin.quality.causes.none'),
-      columns: [column('admin.quality.causes.cause'), column('admin.quality.causes.listings', true)],
-      rows: [[cell(say('admin.quality.cause.mark', mark), { href: cause }), cell('1240', { number: true })],
-        [cell(say('admin.quality.cause.watched', 'a watched mark with a very long name of several words'), { href: cause }), cell('300', { number: true })],
-        [cell(say('rules.name.famous_name'), { href: cause }), cell('7', { number: true })]] }] })],
+      columns: [column('admin.quality.causes.cause'), column('admin.quality.causes.listings', true), column('admin.quality.causes.share', true), column('admin.quality.causes.place')],
+      rows: [[cell(say('admin.quality.cause.mark', mark), { href: cause }), cell('1240', { number: true }), cell('62%', { number: true }), cell(say('admin.quality.place.body'))],
+        [cell(say('admin.quality.cause.watched', 'a watched mark with a very long name of several words'), { href: cause }), cell('300', { number: true }), cell('15%', { number: true }), cell(say('admin.quality.place.title'))],
+        [cell(say('rules.name.famous_name'), { href: cause }), cell('7', { number: true }), cell('0%', { number: true }), cell(say('admin.quality.place.printed'))]] }] }),
+  block('shared-0', say('admin.quality.shared', mark), { note: say('admin.quality.shared.note', '62%'), links: [link(say('admin.quality.shared.open'), cause)] })],
   [link(say('admin.quality.reasons'), '/app/projects/quality?view=reasons')]);
 
   const held = block('cause', say('admin.quality.cause.mark', mark), {
@@ -104,6 +105,7 @@ for (const locale of ['vi', 'en'] as const) {
       await expect(main.getByText(say('admin.quality.warning'), { exact: false })).toBeVisible();
       await expect(main.getByText('71%')).toBeVisible();
       await expect(main.getByRole('rowheader')).toHaveCount(3);
+      await expect(main.getByRole('link', { name: say('admin.quality.shared.open'), exact: true })).toHaveAttribute('href', cause);
       await sound(page, 'quality', width, locale);
 
       await main.getByRole('link', { name: say('admin.quality.cause.mark', mark), exact: true }).focus();

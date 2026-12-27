@@ -2,6 +2,8 @@
 
 - Trademark ruleset `trademark-risk-2026-12m` is served when noise reduction is on: a clean listing of real length is no longer held by its washing instructions, by a comma in the title or by the name of the blank shirt. A title of everyday words ("inside out") no longer holds a sentence; a general word such as "season" counts only near the name; a name is not read across punctuation; makers of blanks, carriers, payment services, social networks and phones a case fits are read as such beside the words that say so; 217 little-known shops left the list. No migration; `riskAdjustments.reason` can be `across_punctuation` or `supply_name` (additive). To go back, set the noise reduction ruleset to `trademark-risk-2026-12l` ([ADR-144](../adr/ADR-144-names-in-prose.md)).
 
+- "Chất lượng kiểm" shows for each cause its share of the checked listings and where it stands most often, and says when one mark is likely a sentence the listings share. `scripts/vps/measure-listings.sh` counts by place (title or tags, description or bullet points, printed text). No migration, no change to `/api/v1` (ADR-144).
+
 - One-shot jobs start again on a server with the workspace on and the demo off. Every job profile except `design-measure` and `catalog-preview` failed there on a missing `ConsoleProperties` (and next, with magic-link sign-in, on a mail server a job is not told), and `uspto-odp-check` never started at all. No migration, no API change.
 
 - [Keep the evidence shown on listing pages and shorten superseded check retention](../adr/ADR-143-lighter-checks.md) (ADR-143).

@@ -11,9 +11,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.ConnectionCallback;
@@ -65,6 +67,10 @@ class MeasureListingsSqlTest extends DashboardBase {
         return whole == 0 ? "" : " (" + Math.round(100.0 * part / whole) + "%)";
     }
 
+    private static long[] numbers(String line) {
+        return Pattern.compile("[0-9]+").matcher(line).results().mapToLong(result -> Long.parseLong(result.group())).toArray();
+    }
+
     @Test
     void itCountsWhatTheQualityPageCountsByMarketplaceAndNamesNothing() throws SQLException {
         Marked m = marked();
@@ -113,6 +119,19 @@ class MeasureListingsSqlTest extends DashboardBase {
                 .anyMatch(line -> line.matches(" {4}nhãn hiệu, \\S+ \\[WATCHLIST]: Cần sửa ngay \\d+, Nên xem \\d+"))
                 .contains("  Theo nhóm nguyên nhân (số listing):", "Listing đã kiểm đủ, theo ruleset và catalog của lượt kiểm:")
                 .anyMatch(line -> line.contains("trademark="));
+
+        // ADR-144: by marketplace, the places add up to the listings the trademark check holds at each level
+        for (String name : List.of("Etsy: ", "Amazon: ")) {
+            int start = lines.indexOf(lines.stream().filter(line -> line.startsWith(name)).findFirst().orElseThrow());
+            var block = lines.subList(start, lines.size());
+            long[] part = numbers(block.stream().filter(line -> line.startsWith("  Kiểm nhãn hiệu: ")).findFirst().orElseThrow().replaceAll("\\([0-9]+%\\)", ""));
+            for (int level = 0; level < 2; level++) {
+                String prefix = "  kiểm nhãn hiệu giữ ở \"" + (level == 0 ? "Cần sửa ngay" : "Nên xem") + "\": chỉ title/tags ";
+                String places = block.stream().filter(line -> line.startsWith(prefix)).findFirst().orElseThrow();
+                assertThat(Arrays.stream(numbers(places)).sum()).as(name + places).isEqualTo(part[level]);
+            }
+        }
+        assertThat(lines).anyMatch(line -> line.matches(" {2}kiểm nhãn hiệu giữ ở \"Cần sửa ngay\": chỉ title/tags [1-9].*"));
 
         // nothing of what a person wrote: no SKU, title, mark, shop, client or address
         List<String> secrets = new ArrayList<>(List.of(MARK, "Alpha Shop", "Amazon Alpha", w.seller().getEmail()));

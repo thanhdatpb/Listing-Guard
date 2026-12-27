@@ -134,6 +134,11 @@ class AdminQualityIntegrationTest extends DashboardBase {
         return rows;
     }
 
+    /** A cause and how many listings it holds, without its share and place. */
+    private static List<List<String>> counts(List<List<String>> causes) {
+        return causes.stream().map(row -> row.subList(0, 2)).toList();
+    }
+
     private static List<String> texts(JsonNode nodes, String field) {
         List<String> texts = new ArrayList<>();
         nodes.forEach(node -> texts.add(node.path(field).asText()));
@@ -203,7 +208,10 @@ class AdminQualityIntegrationTest extends DashboardBase {
         assertThat(quality.path("note").asText()).contains("More than half of the listings are \"Fix now\"");
         assertThat(quality.path("figures").get(3).path("value").asText()).endsWith(" s");
         assertThat(quality.path("figures").get(5).path("value").asText()).as("nobody answered a finding").isEqualTo("—");
-        assertThat(rows(quality)).contains(List.of(WATCHED_CAUSE, "3"), List.of(CATALOG_CAUSE, "2"));
+        assertThat(counts(rows(quality))).contains(List.of(WATCHED_CAUSE, "3"), List.of(CATALOG_CAUSE, "2"));
+        // ADR-144: the share of the checked listings and the place where the cause stands most often
+        assertThat(rows(quality)).contains(List.of(CATALOG_CAUSE, "2", Math.round(200.0 / judged) + "%", "Title or tags"));
+        assertThat(texts(block(data(w.owner(), QUALITY), "quality").path("tables"), "id")).hasSize(2);
         assertThat(texts(quality.path("links"), "href")).containsExactly("/app/projects/quality", "/app/projects/quality?view=reasons");
         long[] printed = new long[4];
         assertThat(script(w, printed)).as("the script prints the same totals").isEqualTo(totals(w));
@@ -245,6 +253,24 @@ class AdminQualityIntegrationTest extends DashboardBase {
     }
 
     @Test
+    void aMarkThatManyListingsShareIsSaidToBeASharedSentence() throws Exception {
+        Marked m = held();
+        World w = m.w();
+        for (int i = 0; i < 20; i++) {
+            etsyListing(w, w.seller(), w.alphaShop(), "ET-SHARED-" + i, CATALOG_MARK + " mug " + i, "A plain mug.", "mug");
+        }
+        audit();
+        nextRequest();
+
+        JsonNode page = data(w.owner(), QUALITY);
+        JsonNode shared = block(page, "shared-0");
+        assertThat(shared.path("title").asText()).contains(CATALOG_MARK);
+        assertThat(shared.path("note").asText()).contains("%", "ignored marks");
+        assertThat(shared.path("links").path(0).path("href").asText()).startsWith("/app/projects/quality?cause=");
+        assertThat(texts(page.path("blocks"), "id")).as("a watched mark cannot be ignored").containsExactly("quality", "shared-0");
+    }
+
+    @Test
     void aLeadSeesTheirProjectsOnlyAndNobodyElseSeesThePage() throws Exception {
         Marked m = held();
         World w = m.w();
@@ -253,7 +279,7 @@ class AdminQualityIntegrationTest extends DashboardBase {
 
         JsonNode mine = data(w.lead(), QUALITY);
         assertThat(mine.path("projects")).as("one project needs no choice").isEmpty();
-        assertThat(rows(block(mine, "quality"))).contains(List.of(CATALOG_CAUSE, "2"));
+        assertThat(counts(rows(block(mine, "quality")))).contains(List.of(CATALOG_CAUSE, "2"));
 
         JsonNode other = block(data(betaLead, QUALITY), "quality");
         assertThat(other.path("note").asText()).isEqualTo("No listing has been checked yet.");
@@ -280,7 +306,8 @@ class AdminQualityIntegrationTest extends DashboardBase {
         nextRequest();
 
         JsonNode page = data(w.lead(), QUALITY);
-        assertThat(rows(block(page, "quality")).get(0)).containsExactly("Mark \"Vexodril\" in the brand field", "1");
+        assertThat(counts(rows(block(page, "quality"))).get(0)).containsExactly("Mark \"Vexodril\" in the brand field", "1");
+        assertThat(rows(block(page, "quality")).get(0).get(3)).isEqualTo("Brand");
         JsonNode cause = data(w.lead(), causeOf(page, "Mark \"Vexodril\" in the brand field"));
         assertThat(block(cause, "allow").path("note").asText()).startsWith("It stands in the brand field.");
     }

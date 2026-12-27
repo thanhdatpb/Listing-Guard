@@ -60,6 +60,9 @@ public class AdminQuality {
     private static final int HELD = 50;
     private static final int REASONS = 100;
     private static final int LONGEST_KEY = 300;
+    /** ADR-144: a mark that holds this share of at least this many checked listings is often a sentence they share. */
+    private static final int SHARED_PERCENT = 20;
+    private static final int SHARED_FROM = 20;
 
     private final ObjectProvider<QualityStore> stores;
     private final ObjectProvider<RuleProfileService> profiles;
@@ -98,7 +101,7 @@ public class AdminQuality {
         }
         List<Membership> mine = mine(viewer);
         QualityStore.Scope scope = scope(viewer, mine, null);
-        return Optional.of(figures(store, scope, null, mine).links(List.of(new Tab(messages.get("admin.quality.open"), PAGE, false),
+        return Optional.of(figures(store, scope, null, mine, new ArrayList<>()).links(List.of(new Tab(messages.get("admin.quality.open"), PAGE, false),
                 new Tab(messages.get("admin.quality.reasons"), PAGE + "?view=reasons", false))));
     }
 
@@ -140,7 +143,9 @@ public class AdminQuality {
             blocks = List.of(reasons(store, scope));
             links.add(new Tab(messages.get("admin.quality.back"), address(chosen, null), false));
         } else {
-            blocks = List.of(figures(store, scope, chosen, mine));
+            List<Block> shared = new ArrayList<>();
+            blocks = new ArrayList<>(List.of(figures(store, scope, chosen, mine, shared)));
+            blocks.addAll(shared);
             links.add(new Tab(messages.get("admin.quality.reasons"), address(chosen, "view=reasons"), false));
         }
         List<Choice> choices = new ArrayList<>();
@@ -269,7 +274,8 @@ public class AdminQuality {
 
     // ------------------------------------------------------------------ the figures and the causes
 
-    private Block figures(QualityStore store, QualityStore.Scope scope, Membership chosen, List<Membership> mine) {
+    /** @param shared filled with a block for each mark that holds so many listings that they likely share the sentence (ADR-144) */
+    private Block figures(QualityStore store, QualityStore.Scope scope, Membership chosen, List<Membership> mine, List<Block> shared) {
         QualityStore.Totals totals = store.totals(scope);
         long judged = totals.judged();
         boolean overHalf = totals.fix() * 2 > judged;
@@ -296,7 +302,19 @@ public class AdminQuality {
         figures.add(time("p95", messages.get("admin.quality.p95"), totals.p95()));
         figures.add(new Figure("wrong", messages.get("admin.quality.wrong"), totals.answered() == 0 ? "—" : percent(totals.wrong(), totals.answered()), null, null,
                 messages.get("admin.quality.wrong.note", totals.wrong(), totals.answered())));
-        return block.figures(figures).tables(List.of(parts(parts, chosen, mine), causes(store.causes(scope, CAUSES), chosen)));
+        List<QualityStore.Cause> causes = store.causes(scope, CAUSES);
+        if (judged >= SHARED_FROM) {
+            causes.stream().filter(cause -> cause.allowable() && !cause.watched() && cause.mark() != null && !cause.mark().isBlank()
+                    && cause.checked() * 100 >= judged * SHARED_PERCENT).forEach(cause -> shared.add(shared(cause, judged, chosen, shared.size())));
+        }
+        return block.figures(figures).tables(List.of(parts(parts, chosen, mine), causes(causes, judged, chosen)));
+    }
+
+    /** ADR-144: the listings of the cause and, on the same page, the form that adds the mark to the ignored marks of a project. */
+    private Block shared(QualityStore.Cause cause, long judged, Membership chosen, int at) {
+        return Block.of("shared-" + at, messages.get("admin.quality.shared", cause.mark()),
+                        messages.get("admin.quality.shared.note", percent(cause.checked(), judged)))
+                .links(List.of(new Tab(messages.get("admin.quality.shared.open"), address(chosen, causeQuery(cause.key())), false)));
     }
 
     /** Which part puts more than half at "Cần sửa ngay" (ADR-137): each alone, both, or only the two together. */
@@ -370,14 +388,24 @@ public class AdminQuality {
         return new Figure(code, label, value, null, null, messages.get(millis == null ? "admin.quality.time.none" : "admin.quality.time.note"));
     }
 
-    private Table causes(List<QualityStore.Cause> causes, Membership chosen) {
+    private Table causes(List<QualityStore.Cause> causes, long judged, Membership chosen) {
         List<List<Cell>> rows = causes.stream().map(cause -> List.of(
-                Cell.link(label(cause.mark(), cause.ruleId(), cause.watched(), cause.brandName()),
-                        address(chosen, "cause=" + URLEncoder.encode(cause.key(), StandardCharsets.UTF_8))),
-                Cell.number(String.valueOf(cause.listings())))).toList();
+                Cell.link(label(cause.mark(), cause.ruleId(), cause.watched(), cause.brandName()), address(chosen, causeQuery(cause.key()))),
+                Cell.number(String.valueOf(cause.listings())), Cell.number(percent(cause.checked(), judged)), Cell.text(place(cause.place())))).toList();
         return new Table("quality-causes", messages.get("admin.quality.causes"),
-                List.of(new Column(messages.get("admin.quality.causes.cause"), false), new Column(messages.get("admin.quality.causes.listings"), true)), rows,
+                List.of(new Column(messages.get("admin.quality.causes.cause"), false), new Column(messages.get("admin.quality.causes.listings"), true),
+                        new Column(messages.get("admin.quality.causes.share"), true), new Column(messages.get("admin.quality.causes.place"), false)), rows,
                 messages.get("admin.quality.causes.none"));
+    }
+
+    private String place(QualityStore.Place place) {
+        return messages.get(switch (place) {
+            case TITLE_TAGS -> "admin.quality.place.title";
+            case BODY -> "admin.quality.place.body";
+            case PRINTED -> "admin.quality.place.printed";
+            case BRAND -> "admin.quality.place.brand";
+            case OTHER -> "admin.quality.place.other";
+        });
     }
 
     private String label(String mark, String ruleId, boolean watched, boolean brandName) {

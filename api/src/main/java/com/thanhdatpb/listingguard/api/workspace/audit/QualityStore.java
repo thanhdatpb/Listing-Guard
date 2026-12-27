@@ -44,8 +44,45 @@ public class QualityStore {
      *
      * @param watched every finding of it comes from the watchlist
      * @param brandName one of them is a mark in the brand field that a project may allow: often the shop's own brand (ADR-131), so it is listed first
+     * @param allowable one of them is of the catalog or of the lists of well-known names, which the list of ignored marks of a project silences
+     * @param checked how many of the listings have a whole answer, the ones {@link Totals#judged} counts (ADR-144)
+     * @param place where the cause stands in the most listings (ADR-144)
      */
-    public record Cause(String key, String mark, String pack, String ruleId, boolean watched, boolean brandName, long listings) {
+    public record Cause(String key, String mark, String pack, String ruleId, boolean watched, boolean brandName, long listings, boolean allowable,
+                        long checked, Place place) {
+    }
+
+    /** Where in a listing a finding stands, as "Chất lượng kiểm" names it (ADR-144); in the order that decides between two that are equally frequent. */
+    public enum Place {
+        TITLE_TAGS("f.field = 'title' OR f.field = 'tags' OR f.field LIKE 'tags[%'"),
+        BODY("f.field = 'description' OR f.field = 'bullet_points' OR f.field LIKE 'bullet_points[%'"),
+        PRINTED("f.field IN ('design_text', 'image_ocr')"),
+        BRAND("f.field = 'brand'"),
+        OTHER("");
+
+        private final String condition;
+
+        Place(String condition) {
+            this.condition = condition;
+        }
+
+        private static String column() {
+            StringBuilder cases = new StringBuilder("CASE");
+            for (Place place : values()) {
+                if (place != OTHER) {
+                    cases.append(" WHEN ").append(place.condition).append(" THEN ").append(place.ordinal());
+                }
+            }
+            return cases.append(" ELSE ").append(OTHER.ordinal()).append(" END").toString();
+        }
+
+        private static String counts() {
+            StringBuilder counts = new StringBuilder();
+            for (Place place : values()) {
+                counts.append(", count(DISTINCT listing_id) FILTER (WHERE place = ").append(place.ordinal()).append(") AS place_").append(place.ordinal());
+            }
+            return counts.toString();
+        }
     }
 
     /** A listing held back by one cause. {@code wrong}: somebody answered "Báo nhầm" to what holds it, in the check that is stored now. */
@@ -157,12 +194,22 @@ public class QualityStore {
     /** A finding of the brand field that the list of ignored marks of a project silences. */
     private static final String BRAND_NAME = "bool_or(field = 'brand' AND (source = 'CATALOG' OR rule_id = 'famous_name'))";
 
+    /** A listing with a whole answer, as {@link #TOTALS} counts one. */
+    private static final String CHECKED = """
+             EXISTS (SELECT 1 FROM workspace_listing_audit au WHERE au.listing_id = l.id AND au.client_id = l.client_id
+                    AND au.trademark_reason IS NOT NULL AND au.trademark_reason NOT IN ('UNAVAILABLE', 'INCOMPLETE')
+                    AND au.content_hash IS NOT DISTINCT FROM l.content_hash AND au.readings_hash IS NOT DISTINCT FROM l.readings_hash)""";
+
     private static final String CAUSES = """
             SELECT cause, min(mark) AS mark, min(pack) AS pack, min(rule_id) AS rule_id, bool_and(source = 'WATCHLIST') AS watched,
                 """ + BRAND_NAME + """
-             AS brand_name, count(DISTINCT listing_id) AS listings
+             AS brand_name, count(DISTINCT listing_id) AS listings, bool_or(source = 'CATALOG' OR rule_id = 'famous_name') AS allowable,
+                count(DISTINCT listing_id) FILTER (WHERE checked) AS checked""" + Place.counts() + """
+
             FROM (SELECT f.listing_id, f.mark, f.pack, f.rule_id, f.source, f.field,
-                    CASE WHEN btrim(coalesce(f.mark, '')) <> '' THEN 'm:' || lower(btrim(f.mark)) ELSE 'r:' || f.pack || ':' || f.rule_id END AS cause
+                    CASE WHEN btrim(coalesce(f.mark, '')) <> '' THEN 'm:' || lower(btrim(f.mark)) ELSE 'r:' || f.pack || ':' || f.rule_id END AS cause,
+                    """ + Place.column() + " AS place," + CHECKED + """
+             AS checked
                 FROM workspace_listing_finding f
             """ + LISTINGS + """
             ) held
@@ -171,7 +218,18 @@ public class QualityStore {
     /** The causes that hold back the most listings: a shop's own brand may be among them, so those of the brand field first. */
     public List<Cause> causes(Scope scope, int limit) {
         return jdbc.query(CAUSES, (rs, n) -> new Cause(rs.getString("cause"), rs.getString("mark"), rs.getString("pack"), rs.getString("rule_id"),
-                rs.getBoolean("watched"), rs.getBoolean("brand_name"), rs.getLong("listings")), scope.clientId(), scope.everything(), scope.ids(), limit);
+                rs.getBoolean("watched"), rs.getBoolean("brand_name"), rs.getLong("listings"), rs.getBoolean("allowable"), rs.getLong("checked"),
+                mostOften(rs)), scope.clientId(), scope.everything(), scope.ids(), limit);
+    }
+
+    private static Place mostOften(ResultSet rs) throws SQLException {
+        Place most = Place.TITLE_TAGS;
+        for (Place place : Place.values()) {
+            if (rs.getLong("place_" + place.ordinal()) > rs.getLong("place_" + most.ordinal())) {
+                most = place;
+            }
+        }
+        return most;
     }
 
     /** The findings of one cause: a mark, or the pack and the rule of one without a mark. */
