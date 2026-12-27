@@ -46,7 +46,7 @@ import org.springframework.test.web.servlet.request.AbstractMockHttpServletReque
 
 /**
  * ADR-138 on every surface that checks words: the keyword check, the design check, the check before an import, the preview of a bulk change and the audit of a
- * listing treat a famous name as "Cần sửa ngay", also when the catalog does not have it. The ruleset is trademark-risk-2026-12l with noise reduction on.
+ * listing treat a famous name as "Cần sửa ngay", also when the catalog does not have it. The ruleset is trademark-risk-2026-12m with noise reduction on.
  */
 @TestPropertySource(properties = {"listing-guard.app.nav.enabled=true", "listing-guard.app.web.enabled=true", "listing-guard.console.mode=workspace",
         "listing-guard.console.default-locale=vi", "listing-guard.app.quick-check.enabled=true", "listing-guard.phrase-screening.enabled=true",
@@ -62,7 +62,7 @@ class JoinedNamesSurfacesIntegrationTest extends QueueBase {
     @DynamicPropertySource
     static void settings(DynamicPropertyRegistry registry) throws IOException {
         registry.add("listing-guard.workspace.assets.directory", () -> FOLDER);
-        String shipped = new ClassPathResource("rulesets/trademark-risk-2026-12l.yaml").getContentAsString(StandardCharsets.UTF_8);
+        String shipped = new ClassPathResource("rulesets/trademark-risk-2026-12m.yaml").getContentAsString(StandardCharsets.UTF_8);
         Path file = Files.createTempFile("famous-ruleset", ".yaml");
         Files.writeString(file, shipped.replace(TrademarkRulesetLoader.parse(shipped).noise().listSha256(), NoiseReduction.sha256Of(NOISE_WORDS)));
         registry.add("listing-guard.trademark.noise-reduction.ruleset", () -> file.toUri().toString());

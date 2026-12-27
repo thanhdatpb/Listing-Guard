@@ -21,13 +21,26 @@ Ruleset `trademark-risk-2026-12m` is 12l plus the following. Rulesets before it 
   tags, the search terms and printed text keep the earlier rule.
 - **Punctuation.** A name of two or more words that crosses a comma, semicolon, bar, slash, bullet, spaced dash, sentence end or line end is "Nên xem" at
   most (reason `across_punctuation`), unless the name itself is written with one ("AC/DC"). A similar match, a misspelled or a joined reading never
-  crosses one. A full stop after one letter or a usual abbreviation ("St.") ends no sentence. Watched marks are never lowered.
-- **Misspellings.** A misspelled reading of words that are all ordinary ("red white" for Ed White) is dropped. Two neighbouring letters swapped
+  crosses one. On printed text a line end is how the words are stacked ("DUB" over "NATION") and breaks nothing. A full stop after one letter or a usual abbreviation ("St.") ends no sentence. Watched marks are never lowered.
+- **Misspellings.** A misspelled reading of words that are all ordinary ("red white" for Ed White) is dropped, unless it differs only by a plural `s`
+  ("Game of Throne"). Two neighbouring letters swapped
   ("Micheal Jordan") are now read back; 12l did not find that name.
 - **Shops.** `famous-entities.v5` is v4 without 217 of the 359 shops v4 added that a shopper in the US would not know as a chain ("At The Beach",
   "My Dentist", "Design Research").
 
 The lists are written by the maintainer's agent from general knowledge and are unverified. A finding stays a screening warning, not a legal conclusion.
+- **Supply names.** `supply-names.v1.json` has makers of blank goods and their fabric names, carriers and payment services, places to buy from or follow,
+  and devices. A name is read this way only within five words of a word of its group (a maker also before a style number). In a description or a bullet
+  point the finding is information (reason `supply_name`, the note says which words were read); in a title or a tag a maker is "Nên xem" at most; a device
+  after "compatible with", "fits" or "case for" is "Nên xem" at most in descriptions and bullet points. Printed text, the brand, the shop name, the search
+  terms and watched marks are unchanged, and nothing is raised.
+- **Words of the trade.** `pod-goods-words.v2` adds 37 words that sellers write and the catalog also holds as marks ("stocking stuffer", "bachelorette",
+  "y2k", "pickleball").
+
+The lists are written by the maintainer's agent from general knowledge and are unverified. A finding stays a screening warning, not a legal conclusion.
+
+2026-12m is the served ruleset when trademark noise reduction is on. To go back, set
+`LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12l.yaml` and recreate the API.
 
 ## Measured
 
@@ -36,26 +49,32 @@ Gate sets written before any rule changed (`adr144-*`, `generate-adr144-clean.py
 
 | Set | 12l | 12m |
 |---|---|---|
-| 200 clean listings of real length | 70 / 113 / 17 | 62 / 55 / 83 |
-| the same with the blank named | 127 / 65 / 8 | 122 / 35 / 43 |
-| 150 names in such a title, Cần sửa ngay | 132 | 137 |
-| the same in a bullet point, in the tags, Ổn | 14, 12 | 10, 8 |
+| 200 clean listings of real length | 70 / 113 / 17 | 10 / 34 / 156 |
+| the same with the blank named | 127 / 65 / 8 | 10 / 34 / 156 |
+| 150 names in such a title, Cần sửa ngay | 132 | 136 |
+| the same in a bullet point, in the tags, Ổn | 14, 12 | 11, 8 |
+| 300 usual Etsy tags, each alone | 8 / 30 / 262 | 2 / 15 / 283 |
 | joined and hashtag (ADR-141), Cần sửa ngay | 135 | 136 |
-| lines and songs (ADR-142), Ổn | 7 | 7 |
+| lines and songs (ADR-142) | 48 / 45 / 7 | 46 / 47 / 7 |
 | 60 clean titles (ADR-142), Cần sửa ngay | 5 | 7 |
 | open sets, clean | 13 / 115 / 173 | 13 / 113 / 175 |
 | open sets, risky | 294 / 33 / 12 | 293 / 33 / 13 |
 | must-catch | 176 / 15 / 0 | 176 / 15 / 0 |
 | held out 2027-01, risky; clean | 76 / 19 / 5; 5 / 33 / 62 | 76 / 19 / 5; 5 / 33 / 62 |
 
-Of the 200 famous names of ADR-138, against 12l only The Godfather, Inside Out and Family Guy are lower, and against 12k also Home Alone and Die Hard: all
-`everyday`, "Nên xem" instead of "Cần sửa ngay". One listing with nothing cached, p95: 364 ms on the open sets, 244 ms on the long listings.
+One limit of the gate is missed: at most 8 of the 200 clean listings at "Cần sửa ngay" were asked for, and 10 are. They are held by phrases in their
+titles that the catalog or the lists hold, such as "Country Roads" and "The Best Is Yet to Come". The gate allows a miss of three rows.
 
-The clean listings of real length are still held by carriers, payment services, social networks, blank makers and words of the trade: the second part.
+Of the 200 famous names of ADR-138, against 12l only The Godfather, Inside Out and Family Guy are lower, and against 12k also Home Alone and Die Hard: all
+`everyday`, "Nên xem" instead of "Cần sửa ngay". One listing with nothing cached, p95: 357 ms on the open sets, 176 ms on the long listings.
 
 ## Open questions
 
-- A printed design often stacks a name on two lines, and a line end now caps such a name at "Nên xem". Proposal: when the whole printed text is the name,
-  read a line end as a space. Kept strict here because the line end was asked for.
 - The readings are one reader's judgement. Proposal: the maintainer reads the 408 `everyday` names; a change is `title-readings.v2` in a new ruleset.
 - An `everyday` name in a tag says nothing, also when a seller puts it there for the film. Proposal: keep, and watch the count of causes on the server.
+- On printed text a line end breaks nothing, also between two phrases of a design ("Pumpkin Spice" over "Girls Weekend" is still Spice Girls).
+  Proposal: keep until real designs show the case.
+- "A maker of blanks is Nên xem in a title" is read as at most: a maker of ordinary words ("Comfort Colors") that the words already made information
+  stays information. Proposal: keep, since raising it would add noise.
+- Devices are phones, tablets, watches, readers and consoles. Cups such as Stanley are not in the group. Proposal: add them when a seller reports one.
+- A carrier or a marketplace in a title or a tag is unchanged, as is every supply name in the Amazon search terms. Proposal: decide from the server counts.

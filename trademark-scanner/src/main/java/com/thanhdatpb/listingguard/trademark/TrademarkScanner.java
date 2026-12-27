@@ -13,6 +13,7 @@ import com.thanhdatpb.listingguard.trademark.rules.AcrossPunctuation;
 import com.thanhdatpb.listingguard.trademark.rules.CatalogCalibration;
 import com.thanhdatpb.listingguard.trademark.rules.Precedence;
 import com.thanhdatpb.listingguard.trademark.rules.ScanContext;
+import com.thanhdatpb.listingguard.trademark.rules.SupplyNames;
 import com.thanhdatpb.listingguard.trademark.rules.TrademarkRule;
 import com.thanhdatpb.listingguard.trademark.rules.TrademarkRules;
 import com.thanhdatpb.listingguard.trademark.rules.WatchlistMatcher;
@@ -71,6 +72,8 @@ public final class TrademarkScanner {
     private final boolean catalogWordsMissing;
     /** The same count at the limit of the list of ADR-138, with the words of every list; null without the list or without a count. */
     private final Set<String> manyMarks;
+    /** The names of ADR-144 that say what the goods are, how they travel and where the shop is; null when the ruleset names no list of them. */
+    private final SupplyNames supplyNames;
 
     public TrademarkScanner(TrademarkRuleset ruleset, TrademarkCatalog catalog) {
         this(ruleset, catalog, TrademarkRules.create(ruleset), RiskSignalLookup.EMPTY, false);
@@ -106,6 +109,9 @@ public final class TrademarkScanner {
                     + "Count them with `admin catalog word-counts` and restart", catalog.version());
         }
         this.catalogWords = counted.map(this::unlisted).orElse(Set.of());
+        var famous = ruleset.famousName();
+        this.supplyNames = famous == null || famous.places() == null || famous.places().supply() == null
+                ? null : SupplyNames.load(famous.places().supply(), normalizer);
     }
 
     /** How many marks of several words make a word an everyday one for the list of ADR-138; 0 when the ruleset names none. */
@@ -317,6 +323,9 @@ public final class TrademarkScanner {
             var famous = ruleset.famousName();
             if (famous != null && famous.places() != null) {
                 candidates = AcrossPunctuation.apply(context, candidates, famous.places().acrossNote());
+            }
+            if (supplyNames != null) {
+                candidates = supplyNames.apply(context, candidates);
             }
             if (!watchlist.isEmpty()) {
                 try {

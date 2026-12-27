@@ -49,7 +49,7 @@ import java.util.TreeSet;
  */
 public final class ServedRulesetEval {
 
-    static final String DEFAULT_RULESET = "rulesets/trademark-risk-2026-12l.yaml";
+    static final String DEFAULT_RULESET = "rulesets/trademark-risk-2026-12m.yaml";
     /** The 200 famous names must not fall below what these said (ADR-144), apart from everyday titles, which the report lists. */
     private static final List<String> NAMES_COMPARED = List.of("rulesets/trademark-risk-2026-12k.yaml", "rulesets/trademark-risk-2026-12l.yaml");
     /** The ruleset served before: the report counts the rows the lists alone say less about than it did. */

@@ -38,7 +38,14 @@ public record FamousNameSettings(Map<FamousNames.Group, Text> groups, int ownerC
      * @param proseCueWords how many words from a name in a description or a bullet point a general cue may stand
      * @param acrossNote    why words read across punctuation are "Nên xem" at most, with {@code {mark}}
      */
-    public record Places(String titleReadings, int proseCueWords, String acrossNote) {
+    public record Places(String titleReadings, int proseCueWords, String acrossNote, Supply supply) {
+    }
+
+    /**
+     * The names of makers of blanks, carriers, payments, marketplaces and devices, {@code supply-names.vN.json}, and why such a name is lower; each note has
+     * {@code {mark}} and {@code {word}}, the words beside the name that say how it was read. Null when the ruleset names no such list.
+     */
+    public record Supply(String list, String makerNote, String makerTitleNote, String carrierNote, String placeNote, String fitsNote) {
     }
 
     public record Variants(int joined, int split, int typo, Set<String> excluded, int titleClasses, Set<Integer> podClasses) {
@@ -133,6 +140,8 @@ public record FamousNameSettings(Map<FamousNames.Group, Text> groups, int ownerC
     static final Pattern PEOPLE = Pattern.compile("famous-people\\.v[0-9]+\\.jsonl\\.gz");
     /** The versions of the list of ADR-144, named together with the list of ADR-138 and the keys {@code prose_cue_words} and {@code across_punctuation_note}. */
     static final Pattern TITLE_READINGS = Pattern.compile("title-readings\\.v[0-9]+\\.json");
+
+    static final Pattern SUPPLY_NAMES = Pattern.compile("supply-names\\.v[0-9]+\\.json");
 
     public FamousNameSettings {
         groups = Map.copyOf(new EnumMap<>(groups));

@@ -102,6 +102,13 @@ final class NameVariants {
         letters[i + 1] = first;
     }
 
+    /** "Game of Throne" is the name without an s, not ordinary words read as another name, as "red white" for "Ed White" would be (ADR-144). */
+    private static boolean singularOrPlural(List<String> typed, String name) {
+        String[] words = name.split(" ");
+        return typed.size() == words.length && java.util.stream.IntStream.range(0, words.length).allMatch(i -> typed.get(i).equals(words[i])
+                || typed.get(i).equals(words[i] + "s") || words[i].equals(typed.get(i) + "s"));
+    }
+
     private static boolean ordinary(String word) {
         return word.length() <= 2 || word.chars().allMatch(Character::isDigit) || CommonWordFilter.shipped().isScowlWord(word);
     }
@@ -133,7 +140,8 @@ final class NameVariants {
                             name = swapped(compact);
                         }
                         if (name != null && (end > start + 1 && name.split(" ").length != end - start
-                                || layout.strictForms() && tokens.subList(start, end).stream().allMatch(NameVariants::ordinary))) {
+                                || layout.strictForms() && !singularOrPlural(tokens.subList(start, end), name)
+                                && tokens.subList(start, end).stream().allMatch(NameVariants::ordinary))) {
                             name = null;
                         }
                     }

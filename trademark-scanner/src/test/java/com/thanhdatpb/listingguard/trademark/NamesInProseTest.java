@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.thanhdatpb.listingguard.trademark.config.RuleIds;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRulesetLoader;
+import com.thanhdatpb.listingguard.trademark.watchlist.Watchlist;
 import java.util.List;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
@@ -63,6 +64,13 @@ class NamesInProseTest {
         assertThat(held("Tylor Swift Shirt", "")).anyMatch(finding -> finding.evidence().matchedMark().equals("Taylor Swift"));
         assertThat(held("Micheal Jordan Shirt", "")).anyMatch(finding -> finding.evidence().matchedMark().equals("Michael Jordan"));
         assertThat(held("Red White and Blue Shirt", "")).noneMatch(finding -> finding.evidence().matchedMark().equals("Ed White"));
+    }
+
+    @Test
+    void aLineEndOfAPrintIsNotPunctuation() {
+        var print = SCANNER.scanPrinted(new TrademarkCheckInput("BARBIE\nDREAMHOUSE", List.of(), List.of(), "", "", null, "", null), Watchlist.EMPTY);
+        assertThat(print.findings()).noneMatch(finding -> finding.evidence().riskAdjustments().stream()
+                .anyMatch(adjustment -> adjustment.reason() == AdjustmentReason.ACROSS_PUNCTUATION));
     }
 
     @Test

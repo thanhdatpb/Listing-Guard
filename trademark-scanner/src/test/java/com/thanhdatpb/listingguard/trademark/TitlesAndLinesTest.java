@@ -12,10 +12,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** ADR-142: a famous name is "Cần sửa ngay" in the title, the tags and a printed text of ruleset 2026-12l, whatever its words and class. */
+/** ADR-142: a famous name is "Cần sửa ngay" in the title, the tags and a printed text of ruleset 2026-12m, whatever its words and class. */
 class TitlesAndLinesTest {
 
-    private static final TrademarkRuleset RULESET = TrademarkRulesetLoader.loadClasspath("rulesets/trademark-risk-2026-12l.yaml");
+    private static final TrademarkRuleset RULESET = TrademarkRulesetLoader.loadClasspath("rulesets/trademark-risk-2026-12m.yaml");
     private static final TrademarkScanner SCANNER = TrademarkScanner.withoutCatalog(RULESET);
 
     private static List<TrademarkFinding> named(TrademarkResult result) {
@@ -39,14 +39,17 @@ class TitlesAndLinesTest {
     void everydayFigures(String words) {
         assertThat(highest(title(words + " shirt"))).as(words).isEqualTo(RiskLevel.MEDIUM);
         assertThat(highest(printed(words))).isEqualTo(RiskLevel.MEDIUM);
-        assertThat(highest(printed(words + " garden"))).isEqualTo(RiskLevel.LOW);
+        // ADR-144: everyday words beside another word are no finding of their own
+        assertThat(highest(printed(words + " garden"))).isNull();
     }
 
+    /** ADR-142: the classes of a catalog mark decided an everyday title until 2026-12m, which reads it from a list instead (ADR-144). */
     @Test
     void classesAreDistinctAndLimitedToPod() {
+        var before = TrademarkRulesetLoader.loadClasspath("rulesets/trademark-risk-2026-12l.yaml");
         for (var classes : List.of(List.of(25), List.of(25, 35), List.of(25, 21), List.of(25, 21, 16))) {
-            var mark = ScannerFixtures.mark(RULESET, "Easter Bunny", classes, "sn-1");
-            var scanner = ScannerFixtures.scannerOf(RULESET, mark);
+            var mark = ScannerFixtures.mark(before, "Easter Bunny", classes, "sn-1");
+            var scanner = ScannerFixtures.scannerOf(before, mark);
             var result = scanner.scan(TrademarkCheckInput.ofTitle("Easter Bunny shirt"));
             assertThat(result.riskLevel()).as(classes.toString()).isEqualTo(classes.contains(21) ? RiskLevel.HIGH : RiskLevel.MEDIUM);
         }

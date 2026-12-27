@@ -13,7 +13,9 @@
 # character and shop of ordinary words whether people say the words without thinking of the work, in place of the dictionary and two-class tests;
 # version 5 of the Wikidata list, without shops a US shopper would not know; `prose_cue_words`, so that in the description and the bullet points a general
 # cue counts only near the name; and `across_punctuation_note`: a name read across punctuation is "Nên xem" at most and nothing misspelled crosses it.
-# Every other key is copied unchanged.
+# Also the list supply-names.v1 with `supply_notes`: the maker of a blank shirt, a carrier, a payment, a marketplace or a device a thing fits, beside a word
+# that says so, is lower in descriptions, bullet points and (a maker) in titles and tags; and in `ordinary_words` the list pod-goods-words.v2, v1 with the
+# words of the trade that the catalog also holds as marks. Every other key is copied unchanged.
 #
 # trademark-risk-2026-12k is trademark-risk-2026-12j plus (ADR-138) in the rule `famous_name`: the list fame.v1 with its keys
 # (`famous_fields`, `everyday_min_marks`, `kind_labels`, `catalog_note`, `sense_note`) and its group `everyday_name`; version 3 of the
@@ -612,7 +614,7 @@ ordinary_words:
     function-words.v1: 6fbce5ef97c00cd4e62b2eba85e10f023d08f0b0d1d3950ea7f5f274ff07b7e0
     contractions.v1: bf627d28a8cf6e8836ab5a3f3d633a2b58e9a1111d42cf01cc8a78e308d74f9f
     units.v1: b540e72914f253a2d7d945d839c970b4e8661fe5a1f72805368c6cd81a0cc1c0
-    pod-goods-words.v1: ecf73d5519e5da3179f0107bb76ca43d94b5d419d8d8562aa5eb1850d3331b56
+    pod-goods-words.v2: 309aa6f32546189012645bb06b2a3574f8e90eb664f1be0fc526c8bdb55df3ba
     given-names-ssa.v1: 179f1397b6ae2492cb16370d336a0885c5eae879551acc4596a1a70b648337cc
     capitalised-words-scowl-v1: a1e0d9d664c54258bb1ecf29be6478f5667f804e737f672f2414624929bf1b29
     # ADR-131: words of the names of the US states.
@@ -622,7 +624,7 @@ ordinary_words:
     - function-words.v1
     - contractions.v1
     - units.v1
-    - pod-goods-words.v1
+    - pod-goods-words.v2
   brand_list: famous-marks.v1
   brand_list_sha256: 8ef5d48260aaff6c6599dde160f708fca6f5861cdc2d1abdf8407ed83b87ae48
   max_short_letters: 2
@@ -701,6 +703,7 @@ rules:
       historic-names.v1.jsonl.gz: 16f41a16bdf2eb0015b3e1880264bc62c63a23394b309e8dbc29712422e26217
       plain-uses.v1.json: a5811929f3563c6f69dde5e7f394e17418a70a9814799f1d9ac7148c6ff6683b
       title-readings.v1.json: debebf0af445380a0fabcd3112ade8c7716f9f848b111c83d6659a0d5e65156a
+      supply-names.v1.json: 6932d1ba2315c9ffb14e7cb4c24448d572c2cee879117b5cb5a0af91bef92a6b
     # Of a character and a team too, the franchise, the owner, the league, the sport or the full name of the team counts wherever it stands in
     # the listing or design: in another field, in the typed text, on another picture. Without this key only the texts scanned together count.
     cues_from_all_texts: true
@@ -716,6 +719,13 @@ rules:
     # counts only this many words from the name.
     prose_cue_words: 10
     across_punctuation_note: "'{mark}' chỉ ghép được khi đọc qua dấu câu hoặc xuống dòng, nên ở mức \"Nên xem\": hãy xem đây có phải là tên đó không. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+    # ADR-144: why a name of supply-names is lower. {mark} is the name, {word} the words beside it that say how it was read.
+    supply_notes:
+      blank_maker: "'{mark}' đọc là tên hãng áo phôi hoặc tên vải, vì đứng cạnh '{word}', nên chỉ để ghi nhận. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+      blank_maker_title: "'{mark}' đọc là tên hãng áo phôi hoặc tên vải, vì đứng cạnh '{word}', nên ở mức \"Nên xem\": trong tiêu đề và tag, người mua có thể hiểu đó là thương hiệu của món hàng. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+      carrier_payment: "'{mark}' đọc là hãng vận chuyển hoặc cách thanh toán, vì đứng cạnh '{word}', nên chỉ để ghi nhận. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+      selling_place: "'{mark}' đọc là nơi bán hoặc nơi theo dõi shop, vì đứng cạnh '{word}', nên chỉ để ghi nhận. Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
+      fits: "'{mark}' đứng sau '{word}': ở đây nó nói món hàng dùng được với máy nào, nên ở mức \"Nên xem\". Đây chỉ là cảnh báo tham khảo, không phải kết luận pháp lý."
     famous_fields: [title, tags]
     # ADR-138: a one-word name is an everyday word when it stands in this many marks of several words of the served catalog, or is an
     # everyday word of fame.v1; then it is famous only with a word of its field.

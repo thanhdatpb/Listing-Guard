@@ -1,0 +1,48 @@
+{
+  "version": "supply-names.v1",
+  "date": "2026-12-26",
+  "note": "Names a listing says to tell what the goods are, how a parcel travels, where to follow the shop and what a thing fits (ADR-144). Written for Listing Guard from general knowledge; unverified, and a name here says nothing about a registration. A name is read this way only with one of the words of its group within within_words words of it.",
+  "within_words": 5,
+  "blank_maker": {
+    "names": [
+      "Gildan", "Hanes", "Bella+Canvas", "Bella Canvas", "Bella and Canvas", "Comfort Colors", "Comfort Color", "Next Level", "Next Level Apparel", "Champion", "Jerzees",
+      "Anvil", "Independent Trading", "Independent Trading Co", "Independent Trading Company", "Lane Seven", "Rabbit Skins", "Port & Company", "Port and Company",
+      "Port Authority", "Sport-Tek", "American Apparel", "Fruit of the Loom", "Tultex", "Alternative Apparel", "Allmade", "Cotton Heritage", "Bayside", "Liberty Bags",
+      "Yupoong", "Flexfit", "Richardson", "Otto Cap", "LAT Apparel", "Royal Apparel", "Threadfast", "Econscious", "Carhartt", "Delta Apparel", "Q-Tees", "Big Accessories", "BAGedge", "ORCA",
+      "Airlume", "Softstyle", "DryBlend", "Heavy Blend", "Ultra Cotton", "ComfortSoft", "ComfortWash", "EcoSmart", "NuBlend", "Beefy-T"
+    ],
+    "beside": [
+      "shirt", "shirts", "tee", "tees", "tshirt", "tshirts", "sweatshirt", "sweatshirts", "hoodie", "hoodies", "crewneck", "crewnecks", "sweater", "pullover", "tank",
+      "tanks", "tanktop", "onesie", "bodysuit", "blank", "blanks", "apparel", "garment", "garments", "unisex", "fleece", "jersey", "cotton", "fabric", "youth",
+      "toddler", "infant", "hat", "hats", "cap", "caps", "beanie", "tote", "bag", "bags", "apron", "socks", "sleeve", "longsleeve", "print", "printed", "prints", "style", "mug", "mugs", "ceramic", "tumbler", "tumblers", "canvas"
+    ]
+  },
+  "carrier_payment": {
+    "names": [
+      "USPS", "UPS", "FedEx", "Fed Ex", "DHL", "OnTrac", "Canada Post", "Royal Mail", "PayPal", "Pay Pal", "Visa", "Mastercard", "Master Card", "American Express",
+      "Klarna", "Afterpay", "Venmo"
+    ],
+    "beside": [
+      "ship", "ships", "shipping", "shipped", "shipment", "shipments", "delivery", "deliver", "delivers", "delivered", "tracking", "tracked", "mail", "mailed",
+      "mailing", "postage", "carrier", "parcel", "package", "packages", "via", "order", "orders", "pay", "pays", "paying", "paid", "payment", "payments", "checkout",
+      "accept", "accepts", "accepted", "card", "cards", "credit", "debit"
+    ]
+  },
+  "selling_place": {
+    "names": ["Etsy", "Amazon", "Instagram", "Facebook", "TikTok", "Tik Tok", "Pinterest", "YouTube", "eBay"],
+    "beside": [
+      "shop", "store", "follow", "following", "followers", "visit", "message", "messages", "dm", "page", "seller", "account", "profile", "listing", "listings",
+      "review", "reviews", "order", "orders", "find us", "tag us", "check out", "buy", "bought", "available"
+    ]
+  },
+  "fits": {
+    "names": [
+      "iPhone", "iPad", "AirPods", "MagSafe", "Apple", "Apple Watch", "MacBook", "Samsung", "Galaxy", "Samsung Galaxy", "Google Pixel", "Pixel", "Kindle",
+      "Nintendo Switch"
+    ],
+    "before": [
+      "compatible", "compatible with", "fits", "fit", "works with", "work with", "made for", "designed for", "case for", "cover for", "holder for", "stand for",
+      "charger for", "band for"
+    ]
+  }
+}

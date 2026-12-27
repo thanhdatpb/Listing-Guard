@@ -25,6 +25,8 @@ public record Layout(Set<Integer> prose, List<BitSet> breaks, int cueWords, bool
     private static final Set<String> PROSE_FIELDS = Set.of("description", "bullet_points");
     /** A comma, semicolon, bar, slash, bullet or line end; a dash with spaces around it. */
     private static final Pattern SEPARATOR = Pattern.compile("[,;|/•·\\r\\n]|\\s[-–—]+\\s");
+    /** The same without the line end: on a print it is how the words are stacked, as "DUB" over "NATION", not where a phrase ends. */
+    private static final Pattern PRINTED_SEPARATOR = Pattern.compile("[,;|/•·]|\\s[-–—]+\\s");
     private static final Pattern SENTENCE_END = Pattern.compile("[.!?]+\\s");
     /** A full stop after these, or after one letter, does not end a sentence: "St. Louis", "J. K. Rowling". */
     private static final Set<String> ABBREVIATIONS = Set.of("dr", "mr", "mrs", "ms", "st", "mt", "jr", "sr", "vs", "ft", "lt", "sgt", "capt", "col", "gen",
@@ -40,13 +42,13 @@ public record Layout(Set<Integer> prose, List<BitSet> breaks, int cueWords, bool
             if (!printed && PROSE_FIELDS.contains(bracket < 0 ? field.name() : field.name().substring(0, bracket))) {
                 prose.add(i);
             }
-            breaks.add(breaks(field.text(), field.tokens()));
+            breaks.add(breaks(field.text(), field.tokens(), printed));
         }
         return new Layout(prose, breaks, cueWords, true);
     }
 
     /** The places of the tokens of one text where a phrase ends. */
-    public static BitSet breaks(String text, List<Token> tokens) {
+    public static BitSet breaks(String text, List<Token> tokens, boolean printed) {
         BitSet breaks = new BitSet();
         for (int i = 1; i < tokens.size(); i++) {
             Token before = tokens.get(i - 1);
@@ -57,7 +59,7 @@ public record Layout(Set<Integer> prose, List<BitSet> breaks, int cueWords, bool
             }
             String gap = text.substring(from, to);
             boolean initial = before.end() - before.start() == 1 || ABBREVIATIONS.contains(before.text());
-            if (SEPARATOR.matcher(gap).find() || !initial && SENTENCE_END.matcher(gap).find()) {
+            if ((printed ? PRINTED_SEPARATOR : SEPARATOR).matcher(gap).find() || !initial && SENTENCE_END.matcher(gap).find()) {
                 breaks.set(i);
             }
         }

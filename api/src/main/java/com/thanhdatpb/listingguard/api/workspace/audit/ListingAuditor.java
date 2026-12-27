@@ -1008,7 +1008,8 @@ public class ListingAuditor {
     public static boolean loweredToInformation(String reason) {
         return AdjustmentReason.COMMON_WORD.code().equals(reason) || AdjustmentReason.OUTSIDE_PRODUCT_CLASSES.code().equals(reason)
                 || AdjustmentReason.ORDINARY_WORD.code().equals(reason) || AdjustmentReason.ORDINARY_PHRASE.code().equals(reason)
-                || AdjustmentReason.OTHER_SENSE.code().equals(reason) || AdjustmentReason.HISTORIC_NAME.code().equals(reason);
+                || AdjustmentReason.OTHER_SENSE.code().equals(reason) || AdjustmentReason.HISTORIC_NAME.code().equals(reason)
+                || AdjustmentReason.SUPPLY_NAME.code().equals(reason);
     }
 
     /** What an audit keeps of what it found: the information findings capped (ADR-130), then the worst first and at most {@code max-findings}. */
