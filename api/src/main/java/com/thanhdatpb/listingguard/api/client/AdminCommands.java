@@ -5,6 +5,7 @@ import com.thanhdatpb.listingguard.api.console.ConsoleAccountImporter;
 import com.thanhdatpb.listingguard.api.console.ConsoleAccountRoles;
 import com.thanhdatpb.listingguard.api.console.ConsoleRole;
 import com.thanhdatpb.listingguard.api.console.editor.PodProfileAdminCommands;
+import com.thanhdatpb.listingguard.api.listingreview.ReviewLog;
 import com.thanhdatpb.listingguard.api.plan.PlanCode;
 import com.thanhdatpb.listingguard.api.trademark.CatalogAdminCommands;
 import java.io.PrintStream;
@@ -20,7 +21,9 @@ import org.springframework.boot.ApplicationArguments;
  * client create &lt;name&gt;           client list
  * client activate &lt;name&gt;         client deactivate &lt;name&gt;
  * key create &lt;client&gt; [--label=&lt;text&gt;]     key list &lt;client&gt;     key revoke &lt;keyId&gt;
+ * key names-caller &lt;keyId&gt; &lt;on|off&gt;   (ADR-145: the key may say which person is calling)
  * plan set &lt;client&gt; &lt;plan&gt;      (ADR-013: FREE, SELLER or PRO)
+ * review stats [--weeks=&lt;n&gt;]   (ADR-145: people, checks and the share of each level, for each week)
  * catalog list     catalog activate &lt;version&gt;     catalog rollback [--to=&lt;version&gt;]   (ADR-009, PR A2d)
  * account list &lt;client&gt;     account role &lt;email&gt; &lt;ADMIN|MEMBER&gt;   (ADR-031)
  * account import &lt;file.csv&gt; [--dry-run] [--create-clients]   (ADR-053, accounts of a pilot from one file)
@@ -39,8 +42,10 @@ public final class AdminCommands {
               key create <client> [--label=<text>]
               key list <client>
               key revoke <keyId>
+              key names-caller <keyId> <on|off>
               plan set <client> <plan>   (plan: FREE, SELLER or PRO)
               account list <client>
+              review stats [--weeks=<n>]
               account role <email> <role>   (role: ADMIN, MEMBER, OWNER or TRADEMARK_REVIEWER)
               account import <file.csv> [--dry-run] [--create-clients]   (columns email, role, client, display_name; ADR-053)
             """ + CatalogAdminCommands.USAGE + PodProfileAdminCommands.USAGE;
@@ -50,6 +55,13 @@ public final class AdminCommands {
     private final ConsoleAccountRoles accounts;
     private final ConsoleAccountImporter importer;
     private final PrintStream out;
+    private ReviewLog reviews;
+
+    /** Adds {@code review stats} (ADR-145). */
+    public AdminCommands withReviews(ReviewLog reviews) {
+        this.reviews = reviews;
+        return this;
+    }
 
     /** Without the {@code catalog} commands. */
     public AdminCommands(ClientProvisioning provisioning, PrintStream out) {
@@ -113,6 +125,16 @@ public final class AdminCommands {
                 ApiKey key = provisioning.revokeKey(argument(args, 2, "a key id"));
                 out.println("Key " + key.getKeyId() + " is revoked; it stops working within the cache time.");
             }
+            case "key names-caller" -> {
+                String value = argument(args, 3, "on or off");
+                if (!value.equals("on") && !value.equals("off")) {
+                    throw usage("Say on or off.");
+                }
+                ApiKey key = provisioning.setNamesCaller(argument(args, 2, "a key id"), value.equals("on"));
+                out.println("Key " + key.getKeyId() + (key.isNamesCaller() ? " may" : " may not")
+                        + " name its caller; it takes effect within the cache time.");
+            }
+            case "review stats" -> reviewStats(arguments);
             case "plan set" -> setPlan(argument(args, 2, "a client name"), argument(args, 3, "a plan"));
             case "catalog list", "catalog activate", "catalog rollback", "catalog common-words", "catalog word-counts" -> {
                 if (catalog == null) {
@@ -136,6 +158,31 @@ public final class AdminCommands {
             case "account import" -> importAccounts(argument(args, 2, "a file"), arguments);
             default -> throw usage("Unknown command '" + group + " " + command + "'.");
         }
+    }
+
+    private void reviewStats(ApplicationArguments arguments) {
+        if (reviews == null) {
+            throw usage("The review commands are not available here.");
+        }
+        List<String> asked = arguments.getOptionValues("weeks");
+        int weeks;
+        try {
+            weeks = asked == null || asked.isEmpty() ? 8 : Integer.parseInt(asked.get(0));
+        } catch (NumberFormatException e) {
+            weeks = 0;
+        }
+        if (weeks < 1 || weeks > 53) {
+            throw usage("--weeks is a number from 1 to 53.");
+        }
+        List<ReviewLog.Week> found = reviews.weekly(weeks);
+        if (found.isEmpty()) {
+            out.println("No reviews.");
+            return;
+        }
+        out.println(String.format("%-12s %7s %7s %14s %9s %5s", "WEEK OF", "PEOPLE", "CHECKS", "CAN SUA NGAY", "NEN XEM", "ON"));
+        found.forEach(week -> out.println(String.format("%-12s %7d %7d %13d%% %8d%% %4d%%", week.monday(), week.people(), week.checks(),
+                Math.round(100.0 * week.now() / week.checks()), Math.round(100.0 * week.watch() / week.checks()),
+                Math.round(100.0 * week.ok() / week.checks()))));
     }
 
     private void createKey(String clientName, ApplicationArguments arguments) {
@@ -269,10 +316,11 @@ public final class AdminCommands {
             out.println("Client '" + clientName + "' has no keys.");
             return;
         }
-        out.println(String.format("%-10s %-8s %-30s %-30s %-30s %s", "KEY ID", "ACTIVE", "CREATED", "LAST USED", "REVOKED", "LABEL"));
-        keys.forEach(key -> out.println(String.format("%-10s %-8s %-30s %-30s %-30s %s", key.getKeyId(), key.isActive(),
+        out.println(String.format("%-10s %-8s %-30s %-30s %-30s %-13s %s", "KEY ID", "ACTIVE", "CREATED", "LAST USED", "REVOKED", "NAMES CALLER",
+                "LABEL"));
+        keys.forEach(key -> out.println(String.format("%-10s %-8s %-30s %-30s %-30s %-13s %s", key.getKeyId(), key.isActive(),
                 key.getCreatedAt(), key.getLastUsedAt() == null ? "-" : key.getLastUsedAt(),
-                key.getRevokedAt() == null ? "-" : key.getRevokedAt(), key.getLabel() == null ? "" : key.getLabel())));
+                key.getRevokedAt() == null ? "-" : key.getRevokedAt(), key.isNamesCaller(), key.getLabel() == null ? "" : key.getLabel())));
     }
 
     private static String argument(List<String> args, int index, String what) {

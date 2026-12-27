@@ -57,6 +57,8 @@ public class TrademarkRetentionCleanup {
 
     /** Deletes expired checks batch by batch until none is left or another instance holds the lock. */
     public Outcome runOnce() {
+        // the log of the listing reviews is kept 90 days (ADR-145); its causes go with it
+        jdbc.update("DELETE FROM listing_review WHERE created_at <= now() - interval '90 days'");
         int batchSize = properties.cleanupBatchSize();
         int total = 0;
         while (true) {

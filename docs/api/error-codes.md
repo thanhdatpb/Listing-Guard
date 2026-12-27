@@ -30,6 +30,8 @@ Some problems carry extra members: `known` (the declared values to use), `errors
 | 400 | `unknown-image-profile` | The image profile is not declared by the ruleset (`known` lists the declared ones). | Use a declared profile; never guess one. | Profile ảnh không có; dùng profile đã khai báo. |
 | 400 | `unknown-print-profile` | The print profile is not declared by the ruleset (`known` lists the declared ones). | Use a declared profile; never guess one. | Profile in không có; dùng profile đã khai báo. |
 | 400 | `unknown-product-type` | The `product_type` is not declared by the trademark ruleset (`known` lists the declared keys). | Use a declared product type; never guess one. | Loại sản phẩm không có; dùng loại đã khai báo. |
+| 400 | `caller-not-allowed` | The request sent `X-Listing-Guard-Caller` with a key that may not name its caller. | Remove the header, or ask the operator to run `key names-caller <keyId> on`. | Khóa này không được nêu người gọi. |
+| 400 | `invalid-caller` | `X-Listing-Guard-Caller` is not one e-mail address. | Send one address, or no header. | Địa chỉ người gọi không hợp lệ. |
 | 401 | `unauthorized` | The `X-API-Key` header is missing or not a valid key; on `/app-api` it means not signed in to the console. | Fix the key (or sign in first); do not retry with the same key. | Chưa xác thực; kiểm tra key hoặc đăng nhập. |
 | 403 | `csrf` | The CSRF token of an `/app-api` mutating request is missing or does not match the session. | Reload the page and send the fresh token. | Thiếu token CSRF; tải lại trang rồi gửi lại. |
 | 403 | `forbidden` | This account may not do that, or has no access to the console. | Use an account that has access; do not retry. | Không có quyền; dùng tài khoản có quyền. |

@@ -1,5 +1,7 @@
 # Feature status, history and roadmap
 
+- [A short review of one listing for a chat](../adr/ADR-145-review-a-listing-from-a-chat.md) (ADR-145), `feature/review-for-chat`: `POST /api/v1/listing-reviews`, `POST /api/v1/phrase-screenings/short`, keys that may name their caller, the 90-day review log (V120) and `review stats`.
+
 - [One level on every surface](../adr/ADR-134-the-classes-of-a-product-and-words-the-catalog-shows.md) (ADR-134, amendment of 2026-12-27), `fix/quick-check-product-classes`: a check of a listing from a request derives the Nice classes as a stored listing does.
 
 - [Read a name by where its words stand: 2026-12m, served when noise reduction is on](../adr/ADR-144-names-in-prose.md) (ADR-144), `fix/names-in-prose` and `feature/supply-names`; `feature/causes-by-place` adds the place and share of each cause to "Chất lượng kiểm" and to `scripts/vps/measure-listings.sh`.

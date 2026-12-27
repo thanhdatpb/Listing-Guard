@@ -262,6 +262,24 @@ public class ClientProvisioning {
         return revoked.key();
     }
 
+    /**
+     * Whether requests with this key may name the person calling (ADR-145). Off for every key until an operator turns it on.
+     *
+     * @throws IllegalArgumentException if there is no such active key
+     */
+    public ApiKey setNamesCaller(String keyId, boolean namesCaller) {
+        record Changed(ApiKey key, String clientName) {
+        }
+        Changed changed = transactions.execute(status -> {
+            ApiKey key = keys.findByKeyId(keyId).filter(ApiKey::isActive)
+                    .orElseThrow(() -> new IllegalArgumentException("No active key with id '" + keyId + "'."));
+            key.setNamesCaller(namesCaller);
+            return new Changed(keys.save(key), key.getClient().getName());
+        });
+        audit("key.names-caller", changed.clientName(), keyId, "names-caller=" + namesCaller);
+        return changed.key();
+    }
+
     public List<Client> clients() {
         return clients.findAllByOrderByNameAsc();
     }

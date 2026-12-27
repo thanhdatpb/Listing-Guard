@@ -50,8 +50,12 @@ public final class RateLimiter {
 
     /** With an explicit clock (nanoseconds), for tests that must not wait in real time. */
     public RateLimiter(RateLimitProperties properties, LongSupplier clock) {
-        this.burst = properties.burst();
-        this.refillPerSecond = properties.requestsPerMinute() / 60.0;
+        this(properties.requestsPerMinute(), properties.burst(), clock);
+    }
+
+    public RateLimiter(int requestsPerMinute, int burst, LongSupplier clock) {
+        this.burst = burst;
+        this.refillPerSecond = requestsPerMinute / 60.0;
         this.clock = clock;
     }
 

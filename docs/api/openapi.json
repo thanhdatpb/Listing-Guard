@@ -193,6 +193,45 @@
         },
         "type" : "object"
       },
+      "Cause" : {
+        "properties" : {
+          "feedback" : {
+            "$ref" : "#/components/schemas/FeedbackAddress",
+            "description" : "What to send to POST /api/v1/feedback to report a false alarm about this cause."
+          },
+          "field" : {
+            "example" : "tags[1]",
+            "type" : "string"
+          },
+          "fix" : {
+            "type" : "string"
+          },
+          "level" : {
+            "enum" : [ "NOW", "WATCH", "OK" ],
+            "type" : "string"
+          },
+          "levelLabel" : {
+            "type" : "string"
+          },
+          "mark" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "type" : "string"
+          },
+          "serialNumber" : {
+            "type" : "string"
+          },
+          "why" : {
+            "type" : "string"
+          },
+          "words" : {
+            "description" : "The words as written, cut to 80 characters; empty for something missing.",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "CharacterFindingView" : {
         "properties" : {
           "end" : {
@@ -625,6 +664,22 @@
         },
         "type" : "object"
       },
+      "FeedbackAddress" : {
+        "properties" : {
+          "checkId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "findingIndex" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pack" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "FeedbackRequest" : {
         "properties" : {
           "checkId" : {
@@ -927,6 +982,28 @@
         },
         "type" : "object"
       },
+      "Idea" : {
+        "properties" : {
+          "completeness" : {
+            "enum" : [ "COMPLETE", "INCOMPLETE" ],
+            "type" : "string"
+          },
+          "level" : {
+            "enum" : [ "NOW", "WATCH", "OK" ],
+            "type" : "string"
+          },
+          "levelLabel" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "ImageCheckResult" : {
         "properties" : {
           "analysisVersion" : {
@@ -1205,6 +1282,127 @@
           "variationChecks" : {
             "$ref" : "#/components/schemas/VariationCheckResult",
             "type" : "null"
+          }
+        },
+        "type" : "object"
+      },
+      "ListingReviewRequest" : {
+        "properties" : {
+          "brand" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "bullet_points" : {
+            "description" : "Amazon bullet points: a list, or one text with a line for each.",
+            "items" : {
+              "maxLength" : 5000,
+              "minLength" : 0,
+              "type" : "string"
+            },
+            "maxItems" : 30,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "description" : {
+            "maxLength" : 20000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "marketplace" : {
+            "description" : "ETSY or AMAZON, case-insensitive.",
+            "example" : "ETSY",
+            "maxLength" : 16,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "printed_text" : {
+            "description" : "The words printed on the product.",
+            "maxLength" : 5000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "product" : {
+            "description" : "What the product is, in plain words such as \"áo thun\" or \"mug\".",
+            "example" : "áo thun",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "search_terms" : {
+            "maxLength" : 5000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "tags" : {
+            "description" : "Etsy tags: a list, or one text with commas or line breaks between the tags.",
+            "items" : {
+              "maxLength" : 2000,
+              "minLength" : 0,
+              "type" : "string"
+            },
+            "maxItems" : 100,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "title" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "marketplace", "title" ],
+        "type" : "object"
+      },
+      "ListingReviewResponse" : {
+        "properties" : {
+          "catalogDate" : {
+            "description" : "The day of the trademark data compared with; null without a catalog.",
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "causes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Cause"
+            },
+            "type" : "array"
+          },
+          "completeness" : {
+            "description" : "INCOMPLETE when a check could not run in full; the level is then never OK.",
+            "enum" : [ "COMPLETE", "INCOMPLETE" ],
+            "type" : "string"
+          },
+          "disclaimer" : {
+            "type" : "string"
+          },
+          "level" : {
+            "enum" : [ "NOW", "WATCH", "OK" ],
+            "type" : "string"
+          },
+          "levelLabel" : {
+            "example" : "Nên xem",
+            "type" : "string"
+          },
+          "listingRulesVersion" : {
+            "type" : "string"
+          },
+          "notChecked" : {
+            "items" : {
+              "$ref" : "#/components/schemas/NotChecked"
+            },
+            "type" : "array"
+          },
+          "omittedCauses" : {
+            "description" : "How many further causes there are than the ones listed.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reviewId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "trademarkRulesVersion" : {
+            "type" : [ "string", "null" ]
           }
         },
         "type" : "object"
@@ -1656,6 +1854,17 @@
             "description" : "Width in pixels after the orientation was applied.",
             "format" : "int32",
             "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "NotChecked" : {
+        "properties" : {
+          "part" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -2763,6 +2972,45 @@
           "severity" : {
             "example" : "ERROR",
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ShortScreening" : {
+        "properties" : {
+          "clearCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "completeness" : {
+            "enum" : [ "COMPLETE", "INCOMPLETE" ],
+            "type" : "string"
+          },
+          "disclaimer" : {
+            "type" : "string"
+          },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "level" : {
+            "enum" : [ "NOW", "WATCH", "OK" ],
+            "type" : "string"
+          },
+          "levelLabel" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "omitted" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "phrases" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Idea"
+            },
+            "type" : "array"
           }
         },
         "type" : "object"
@@ -6357,6 +6605,52 @@
         "tags" : [ "Listing edits" ]
       }
     },
+    "/api/v1/listing-reviews" : {
+      "post" : {
+        "description" : "Runs the listing rules, the trademark check and, for `printed_text`, the printed-text check, and answers one level (`NOW` \"Cần sửa ngay\", `WATCH` \"Nên xem\", `OK` \"Ổn\") with at most five causes. A field that is not given is listed under `notChecked`. An answer whose `completeness` is `INCOMPLETE` is never `OK`. The sentences are Vietnamese, or English with `Accept-Language: en`. The listing rules and trademark checks are stored and counted as `/checks` and `/trademark-checks` count them. A reference warning, not legal advice.\n\nA key that may name its caller (an operator's setting) may send `X-Listing-Guard-Caller` with the e-mail address of the person; from any other key the header is refused with 400 `caller-not-allowed`.",
+        "operationId" : "reviewListing",
+        "parameters" : [ {
+          "description" : "The e-mail address of the person asking; only for a key with the right to name its caller.",
+          "in" : "header",
+          "name" : "X-Listing-Guard-Caller"
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ListingReviewRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListingReviewResponse"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          }
+        },
+        "summary" : "Review one listing and answer short",
+        "tags" : [ "Listing reviews" ]
+      }
+    },
     "/api/v1/marks/lookup" : {
       "get" : {
         "description" : "Returns offline distinctiveness statistics, Wikidata CC0 famous-entity matches, capped and paged\nlive USPTO serials, owners, Nice classes, disclaimer flag, and USPTO TSDR look-up links.\nRequires X-API-Key, applies rate limiting and client-scoped quota units, and never stores or logs\nthe submitted mark text.",
@@ -7912,6 +8206,47 @@
         },
         "summary" : "Screen keywords and print text for trademark references",
         "tags" : [ "Phrase screening" ]
+      }
+    },
+    "/api/v1/phrase-screenings/short" : {
+      "post" : {
+        "description" : "The request of `POST /api/v1/phrase-screenings`, counted the same way. Answers the phrases that are not clear, the worst first and at most 50 of them, each with its level and one sentence why, and the count of the clear ones. A phrase that could not be checked in full is never counted as clear. When screening is off the answer is 200 with `enabled` false. May carry `X-Listing-Guard-Caller` as a review does.",
+        "operationId" : "screenPhrasesShort",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PhraseScreeningRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ShortScreening"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "Deprecation" : {
+                "$ref" : "#/components/headers/Deprecation"
+              },
+              "Sunset" : {
+                "$ref" : "#/components/headers/Sunset"
+              },
+              "X-Listing-Guard-Version" : {
+                "$ref" : "#/components/headers/X-Listing-Guard-Version"
+              }
+            }
+          }
+        },
+        "summary" : "Screen ideas and list only the ones that are not clear",
+        "tags" : [ "Listing reviews" ]
       }
     },
     "/api/v1/policy-checks" : {

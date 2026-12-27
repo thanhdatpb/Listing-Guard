@@ -37,6 +37,10 @@ public class ApiKey {
     @Column(nullable = false)
     private boolean active = true;
 
+    /** Whether a request with this key may say who is calling, in {@code X-Listing-Guard-Caller} (ADR-145). */
+    @Column(name = "names_caller", nullable = false)
+    private boolean namesCaller;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
@@ -78,6 +82,14 @@ public class ApiKey {
 
     public boolean isActive() {
         return active;
+    }
+
+    public boolean isNamesCaller() {
+        return namesCaller;
+    }
+
+    public void setNamesCaller(boolean namesCaller) {
+        this.namesCaller = namesCaller;
     }
 
     public Instant getCreatedAt() {

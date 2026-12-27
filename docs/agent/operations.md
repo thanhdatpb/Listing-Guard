@@ -20,6 +20,13 @@ The API and the rule checks need no model and no key. With `api`, ingest and eva
 questions) to the Google Gemini API. Ollama is optional:
 `EMBEDDING_PROVIDER=ollama`, `docker compose --profile ollama up -d ollama`, `docker compose --profile ollama run --rm ollama-pull`.
 
+Keys that may name their caller, and the weekly count of reviews (ADR-145; admin job, profile `tools`):
+
+```bash
+docker compose run --rm admin key names-caller <keyId> on|off   # off by default; only such a key may send X-Listing-Guard-Caller
+docker compose run --rm admin review stats [--weeks=8]          # per week (UTC): people, checks, share of each level; no text is stored
+```
+
 Batch check (see `docs/batch-check.md`; the client must exist and be active, trademark results need `TRADEMARK_CATALOG_VERSION`):
 
 ```bash

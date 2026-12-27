@@ -169,7 +169,8 @@ not valid the server generates one. The id comes back in the `X-Request-Id` resp
 
 Each client gets 60 requests per minute with a burst of 20 (configurable per deployment), shared by all of its
 keys. The limit is counted in memory per instance. Over the limit you get `429` (`rate-limited`) with
-`Retry-After: <seconds>`; wait that long and retry. `GET /health` is not limited.
+`Retry-After: <seconds>`; wait that long and retry. `GET /health` is not limited. A key that may name its caller (ADR-145) is limited
+to 300 a minute of its own, and each caller it names to 30 a minute.
 
 ## Plans and monthly quota
 
@@ -1510,6 +1511,23 @@ previous run of the same scope did not have). `servedCatalog` is the catalog ver
 `scopesToReaudit` how many (client, marketplace, account label) scopes were last audited with another catalog, so a new run is due; it is
 null when no catalog is served and counts over all time, not the period. Counts only: no SKU and no text of a listing.
 
+## Listing reviews
+
+`POST /api/v1/listing-reviews` answers short about one listing (ADR-145), for a chat or another surface with little room:
+
+```bash
+curl -H 'X-API-Key: <key>' -H 'Content-Type: application/json' http://localhost:8080/api/v1/listing-reviews \
+  -d '{"marketplace":"ETSY","title":"Zorvex shirt","tags":"gift, cotton","product":"áo thun","printed_text":"Zorvex forever"}'
+```
+
+The answer has `level` (`NOW`, `WATCH`, `OK`) with `levelLabel`, `completeness`, `notChecked`, at most 5 `causes` and `omittedCauses`, the
+catalog date, the ruleset versions and the `disclaimer`. `INCOMPLETE` is never `OK`. Each cause has a `feedback` object that, with a `verdict`,
+is the body of `POST /api/v1/feedback`. Sentences are Vietnamese; `Accept-Language: en` gives English. `POST /api/v1/phrase-screenings/short`
+takes the body of phrase screening and lists only the phrases that are not clear, with `clearCount`; `enabled` is false when screening is off.
+
+A key with the right to name its caller may send `X-Listing-Guard-Caller: person@company.example`. Any other key that sends it gets
+`400 caller-not-allowed`.
+
 ## Finding feedback
 
 Tell Listing Guard whether a finding was right (ADR-034, [feedback.md](feedback.md)). Nothing about the result or the rules changes; the
@@ -1550,6 +1568,8 @@ Cloudflare Access see "Calling through Cloudflare Access".
 | 400 | `too-many-images` | `POST /api/v1/image-checks`: more images than the deployment allows in one request (20 by default). `maxImages` and `submitted` say how many. | Send fewer images per request. |
 | 400 | `invalid-report-period` | `GET /api/v1/reports/summary`: `from` or `to` is missing, is not a date written `YYYY-MM-DD`, or `from` is after `to`. | Fix the dates. |
 | 400 | `report-period-too-long` | `GET /api/v1/reports/summary`: the period covers more days than the deployment allows (92 by default, both ends counted). `maxDays` and `requestedDays` say how many. | Ask for a shorter period, or several. |
+| 400 | `caller-not-allowed` | `X-Listing-Guard-Caller` was sent with a key that may not name its caller. | Leave the header out, or ask the operator for the right. |
+| 400 | `invalid-caller` | `X-Listing-Guard-Caller` is not one e-mail address. | Send one address, or no header. |
 | 401 | `unauthorized` | Missing or invalid `X-API-Key`. | Check the key. Do not retry in a loop. |
 | 403 | `plan-not-allowed` | Only where plans are on (see "Plans and monthly quota"). Your client's plan does not include the pack of the endpoint; `plan` and `pack` say which. | Do not retry. Ask the operator for a plan that includes the pack. |
 | 404 | `check-not-found` | No check with that id for your client. A check of another client gives this same answer. | The id is wrong, or it is not yours. |

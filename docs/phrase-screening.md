@@ -47,6 +47,12 @@ Các offset là UTF-16 trong `text` đã chuẩn hoá NFC và bỏ khoảng tr�
 - Java SDK có `screenPhrases` và `screenPhrasesAsync`. MCP có `screen_phrases`. Với lô lớn, nên ưu tiên gọi API trực tiếp
   hoặc cấu hình timeout và giới hạn response bytes của Java SDK cho phù hợp.
 
+## Dạng rút gọn cho trò chuyện
+
+`POST /api/v1/phrase-screenings/short` nhận đúng body trên và tính lượt như trên, nhưng chỉ liệt kê cụm chưa sạch (nặng trước, tối đa 50),
+mỗi cụm một câu lý do, và `clearCount`. Cụm chưa kiểm đủ không bao giờ được tính là sạch. Khi tính năng tắt, trả 200 với `enabled: false`
+và không có mức ([ADR-145](adr/ADR-145-review-a-listing-from-a-chat.md)).
+
 Xem [OpenAPI](api/openapi.json) và [ADR-055](adr/ADR-055-phrase-screening-for-keywords-and-print-text.md) cho contract và cách triển khai.
 
 Để chạy smoke test với Chromium trên một deployment kiểm thử đã có catalog hoặc watchlist, dùng `LG_BASE_URL` và

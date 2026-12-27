@@ -8,7 +8,9 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -28,6 +30,10 @@ public final class ApiKeyFilter extends OncePerRequestFilter {
     public static final String CLIENT_ATTRIBUTE = "com.thanhdatpb.listingguard.api.security.ApiKeyFilter.client";
     public static final String CLIENT_MDC_KEY = "client";
     public static final String KEY_ID_MDC_KEY = "keyId";
+    /** Who is calling, as a key with the right to name its caller says it (ADR-145): an e-mail address, lower case. */
+    public static final String CALLER_HEADER = "X-Listing-Guard-Caller";
+    public static final String CALLER_ATTRIBUTE = "com.thanhdatpb.listingguard.api.security.ApiKeyFilter.caller";
+    private static final Pattern CALLER = Pattern.compile("[^@\\s\\p{Cntrl}]{1,64}@[^@\\s\\p{Cntrl}]{1,189}\\.[^@\\s\\p{Cntrl}]{2,}");
 
     private static final Logger log = LoggerFactory.getLogger(ApiKeyFilter.class);
 
@@ -90,6 +96,22 @@ public final class ApiKeyFilter extends OncePerRequestFilter {
         if (client.isEmpty()) {
             reject(request, response, "The " + HEADER + " header does not contain a valid API key.");
             return;
+        }
+        String caller = request.getHeader(CALLER_HEADER);
+        if (caller != null) {
+            // refused, never ignored: a key that cannot name a caller must not seem to have done so
+            if (!client.get().namesCaller()) {
+                ProblemResponses.write(request, response, mapper, HttpStatus.BAD_REQUEST, "caller-not-allowed",
+                        "This API key may not send " + CALLER_HEADER + ".");
+                return;
+            }
+            caller = caller.strip().toLowerCase(Locale.ROOT);
+            if (caller.length() > 254 || !CALLER.matcher(caller).matches()) {
+                ProblemResponses.write(request, response, mapper, HttpStatus.BAD_REQUEST, "invalid-caller",
+                        CALLER_HEADER + " must be one e-mail address.");
+                return;
+            }
+            request.setAttribute(CALLER_ATTRIBUTE, caller);
         }
         request.setAttribute(CLIENT_ATTRIBUTE, client.get());
         MDC.put(CLIENT_MDC_KEY, client.get().name());

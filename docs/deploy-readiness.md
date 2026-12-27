@@ -118,7 +118,7 @@ Run with `docker compose -f docker-compose.prod.yml --profile prod --profile <pr
 
 | Job (service / profile) | At a default deploy | Controlled by | Depends on | Value |
 |---|---|---|---|---|
-| `admin` / `admin` | on demand | none | the database | real: `client create\|list`, `key create\|revoke`, `plan set`, `catalog list\|activate\|rollback` |
+| `admin` / `admin` | on demand | none | the database | real: `client create\|list`, `key create\|revoke\|names-caller`, `plan set`, `catalog list\|activate\|rollback`, `review stats` |
 | `health-report` / `tools` | **weekly, Monday 03:00 UTC, in the sample crontab** | `TRADEMARK_CATALOG_VERSION` (to name the catalog) | the database; `health-report/out` writable by uid 10001 | real (run in this review) |
 | `batch-check` / `tools` | on demand | `LISTING_GUARD_PLANS_ENABLED`, `LISTING_GUARD_FIXES_ENABLED` (same as the API) | a CSV and a mapping you supply | real |
 | `trademark-import` / `tools` | on demand | `catalogs/manifest.yaml` | files you supply and whose terms you checked | mechanics real; **no data ships** |

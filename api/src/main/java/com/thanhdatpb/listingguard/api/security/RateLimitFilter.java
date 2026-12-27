@@ -19,10 +19,22 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public final class RateLimitFilter extends OncePerRequestFilter {
 
     private final RateLimiter limiter;
+    private final RateLimiter namedKeys;
+    private final RateLimiter callers;
     private final ObjectMapper mapper;
 
     public RateLimitFilter(RateLimiter limiter, ObjectMapper mapper) {
+        this(limiter, limiter, limiter, mapper);
+    }
+
+    /**
+     * @param namedKeys the limit of a key that names its callers, in place of its client's (ADR-145): many people share that key
+     * @param callers   the limit of one person behind such a key, beside the key's
+     */
+    public RateLimitFilter(RateLimiter limiter, RateLimiter namedKeys, RateLimiter callers, ObjectMapper mapper) {
         this.limiter = limiter;
+        this.namedKeys = namedKeys;
+        this.callers = callers;
         this.mapper = mapper;
     }
 
@@ -31,12 +43,18 @@ public final class RateLimitFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         Object client = request.getAttribute(ApiKeyFilter.CLIENT_ATTRIBUTE);
         if (client instanceof AuthenticatedClient authenticated) {
-            long waitNanos = limiter.acquire(authenticated.id().toString());
+            String caller = (String) request.getAttribute(ApiKeyFilter.CALLER_ATTRIBUTE);
+            // the person first: a person over their own limit takes nothing from the key the others share
+            long waitNanos = caller == null ? 0 : callers.acquire(authenticated.id() + "/" + caller);
+            if (waitNanos == 0) {
+                waitNanos = authenticated.namesCaller() ? namedKeys.acquire(authenticated.id() + "/" + authenticated.keyId())
+                        : limiter.acquire(authenticated.id().toString());
+            }
             if (waitNanos > 0) {
                 long seconds = Math.max(1, TimeUnit.NANOSECONDS.toSeconds(waitNanos) + 1);
                 response.setHeader("Retry-After", String.valueOf(seconds));
                 ProblemResponses.write(request, response, mapper, HttpStatus.TOO_MANY_REQUESTS, "rate-limited",
-                        "Too many requests for this client. Retry after " + seconds + " second(s).");
+                        "Too many requests for this " + (caller == null ? "client" : "caller") + ". Retry after " + seconds + " second(s).");
                 return;
             }
         }

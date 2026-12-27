@@ -76,7 +76,8 @@ public final class DatabaseClientAuthenticator implements ClientAuthenticator {
     private AuthenticatedClient load(String hash) {
         return keys.findByKeyHashWithClient(hash)
                 .filter(key -> key.isActive() && key.getClient().isActive())
-                .map(key -> new AuthenticatedClient(key.getClient().getId(), key.getClient().getName(), key.getKeyId()))
+                .map(key -> new AuthenticatedClient(key.getClient().getId(), key.getClient().getName(), key.getKeyId(),
+                        key.isNamesCaller()))
                 .orElse(null);
     }
 

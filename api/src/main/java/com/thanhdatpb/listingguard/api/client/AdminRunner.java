@@ -2,6 +2,7 @@ package com.thanhdatpb.listingguard.api.client;
 
 import com.thanhdatpb.listingguard.api.console.ConsoleAccountImporter;
 import com.thanhdatpb.listingguard.api.console.ConsoleAccountRoles;
+import com.thanhdatpb.listingguard.api.listingreview.ReviewLog;
 import com.thanhdatpb.listingguard.api.trademark.CatalogAdminCommands;
 import com.thanhdatpb.listingguard.api.demo.DemoWorkspaceCommands;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,9 @@ public class AdminRunner implements ApplicationRunner {
         this.provisioning = provisioning;
         this.catalog = catalog;
     }
+
+    @Autowired
+    private ReviewLog reviews;
 
     @Autowired(required = false)
     private DemoWorkspaceCommands demo;
@@ -68,6 +72,6 @@ public class AdminRunner implements ApplicationRunner {
             workspace.execute(args);
             return;
         }
-        new AdminCommands(provisioning, catalog, accounts, importer, System.out).execute(args);
+        new AdminCommands(provisioning, catalog, accounts, importer, System.out).withReviews(reviews).execute(args);
     }
 }
