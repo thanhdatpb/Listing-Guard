@@ -663,7 +663,7 @@ spring:
       transactional-lock: false
   messages:
     # The console's texts (ADR-028): messages*.properties for the pages, rules*.properties for the explanation of each rule id.
-    basename: messages,rules
+    basename: messages,rules,reviews
     # A key missing from a Vietnamese file falls to the English base, never to the language of the server's JVM.
     fallback-to-system-locale: false
   mvc:

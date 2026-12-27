@@ -58,7 +58,7 @@ import org.springframework.security.web.header.writers.frameoptions.XFrameOption
  */
 @Configuration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-@EnableConfigurationProperties({SecurityProperties.class, ApiProperties.class, RateLimitProperties.class, ConsoleProperties.class})
+@EnableConfigurationProperties({SecurityProperties.class, ApiProperties.class, RateLimitProperties.class, NamedKeyLimitProperties.class, ConsoleProperties.class})
 public class ApiSecurityConfig {
 
     private static final HeaderWriter DENY = new XFrameOptionsHeaderWriter(XFrameOptionsMode.DENY);
@@ -128,6 +128,7 @@ public class ApiSecurityConfig {
         Map<String, Long> jsonLimits = new LinkedHashMap<>();
         if (phrases.enabled()) {
             jsonLimits.put("/api/v1/phrase-screenings", PhraseScreeningProperties.MAX_BODY_BYTES);
+            jsonLimits.put("/api/v1/phrase-screenings/short", PhraseScreeningProperties.MAX_BODY_BYTES);
         }
         if (console.enabled()) {
             // the quick check sends the rows of the table the browser read, as the bulk check of the old console did
@@ -149,8 +150,10 @@ public class ApiSecurityConfig {
 
     @Bean
     public FilterRegistrationBean<RateLimitFilter> rateLimitFilter(RateLimiter limiter, RateLimitProperties properties,
-                                                                  ObjectMapper mapper) {
-        FilterRegistrationBean<RateLimitFilter> registration = register(new RateLimitFilter(limiter, mapper), Ordered.HIGHEST_PRECEDENCE + 30);
+                                                                  NamedKeyLimitProperties named, ObjectMapper mapper) {
+        FilterRegistrationBean<RateLimitFilter> registration = register(new RateLimitFilter(limiter,
+                new RateLimiter(named.requestsPerMinute(), named.burst(), System::nanoTime),
+                new RateLimiter(named.callerRequestsPerMinute(), named.callerBurst(), System::nanoTime), mapper), Ordered.HIGHEST_PRECEDENCE + 30);
         registration.setEnabled(properties.enabled());
         return registration;
     }

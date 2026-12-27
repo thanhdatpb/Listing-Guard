@@ -44,7 +44,6 @@ import com.thanhdatpb.listingguard.trademark.PhraseScreening.Verdict;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.regex.Pattern;
@@ -112,6 +111,7 @@ public class KeywordCheckScreen {
     private final ConsoleMessages messages;
     private final Environment environment;
     private final JdbcTemplate jdbc;
+    private final com.thanhdatpb.listingguard.api.trademark.MarkOwners markOwners;
     private final PhraseCheckHistory history;
     private final ObjectProvider<PhraseUsage> usage;
     private final TrademarkSentences sentences;
@@ -120,7 +120,9 @@ public class KeywordCheckScreen {
 
     public KeywordCheckScreen(PhraseScreeningService service, PhraseScreeningProperties properties, TrademarkRulesets rulesets, PhraseConsoleResults results,
                               FindingFeedbackService feedback, TrademarkCatalogRuntime runtime, ConsoleMessages messages, Environment environment,
-                              JdbcTemplate jdbc, PhraseCheckHistory history, ObjectProvider<PhraseUsage> usage, TrademarkSentences sentences) {
+                              JdbcTemplate jdbc, PhraseCheckHistory history, ObjectProvider<PhraseUsage> usage, TrademarkSentences sentences,
+                              com.thanhdatpb.listingguard.api.trademark.MarkOwners markOwners) {
+        this.markOwners = markOwners;
         this.sentences = sentences;
         this.history = history;
         this.usage = usage;
@@ -431,12 +433,7 @@ public class KeywordCheckScreen {
                     return new Entry(rs.getString("display"), rs.getString("classes"), rs.getString("status"), match.find() ? match.group(1) : null);
                 }, version, normalized.toArray(String[]::new));
         String[] serials = entries.stream().map(Entry::serial).filter(Objects::nonNull).distinct().toArray(String[]::new);
-        Map<String, String> owners = new HashMap<>();
-        if (serials.length > 0) {
-            jdbc.query("SELECT o.serial_no, string_agg(o.raw_owner_name, '; ' ORDER BY o.raw_owner_name) AS names FROM tm_owner o WHERE o.bundle_id = "
-                    + "(SELECT id FROM tm_data_bundle WHERE catalog_version = ? ORDER BY imported_at DESC LIMIT 1) AND o.serial_no = ANY (?) GROUP BY o.serial_no",
-                    (org.springframework.jdbc.core.RowCallbackHandler) rs -> owners.put(rs.getString("serial_no"), rs.getString("names")), version, serials);
-        }
+        Map<String, String> owners = markOwners.of(version, java.util.Arrays.asList(serials));
         return entries.stream().map(entry -> new Mark(entry.display(), entry.serial(), entry.serial() == null ? null : owners.get(entry.serial()), entry.classes(),
                 "REGISTERED".equals(entry.status()) || "PENDING".equals(entry.status()),
                 messages.get(locale, "app.check.status." + entry.status().toLowerCase(Locale.ROOT)), entry.serial() == null ? null

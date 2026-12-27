@@ -56,6 +56,9 @@ public class FeedbackFindings {
                             rs.getString("rule_id"), sourceOfTrademark(rs.getBoolean("catalog")), rs.getString("risk"),
                             rs.getString("ruleset_version"), rs.getString("catalog_version"), rs.getString("product_type")),
                     clientId, target.checkId(), target.position());
+            if (rows.isEmpty()) {
+                rows = reviewCause(clientId, target);
+            }
         } else {
             rows = jdbc.query("""
                     SELECT c.marketplace_code, c.analysis_version, f.rule_id, f.severity, r.version AS ruleset_version
@@ -68,6 +71,18 @@ public class FeedbackFindings {
                     clientId, target.checkId(), target.position());
         }
         return rows.stream().filter(java.util.Objects::nonNull).findFirst();
+    }
+
+    /** A cause of a listing review that no stored check holds, the printed text (ADR-145): {@code checkId} is the review's id. */
+    private List<Resolved> reviewCause(UUID clientId, FeedbackTarget target) {
+        return jdbc.query("""
+                SELECT c.marketplace_code, f.analysis_version, f.rule_id, f.risk, f.catalog_match, f.ruleset_version, f.catalog_version
+                FROM listing_review c JOIN listing_review_cause f ON f.review_id = c.id
+                WHERE c.client_id = ? AND c.id = ? AND f.position = ?""",
+                (rs, i) -> new Resolved(rs.getString("marketplace_code"), rs.getString("analysis_version"), rs.getString("rule_id"),
+                        sourceOfTrademark(rs.getBoolean("catalog_match") && !"famous_name".equals(rs.getString("rule_id"))), rs.getString("risk"),
+                        rs.getString("ruleset_version"), rs.getString("catalog_version"), null),
+                clientId, target.checkId(), target.position());
     }
 
     /**
