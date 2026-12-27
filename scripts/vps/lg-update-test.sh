@@ -24,18 +24,21 @@ case $1 in
   manifest|pull) exit 1 ;;
   images|build) exit 0 ;;
   image) exit 0 ;;
-  inspect) cat "$FAKE/sidecar"; exit 0 ;;
+  inspect) if [[ $* == *mcp-id* ]]; then echo healthy; else cat "$FAKE/sidecar"; fi; exit 0 ;;
 esac
 shift
 while [[ $1 == --profile ]]; do shift 2; done
 command=$1; shift
 case $command in
   exec) if [[ $* == *pg_dump* ]]; then echo dump; else cat > /dev/null; echo 1; fi ;;
-  build) [[ ! -f $FAKE/build-bad ]] ;;
+  config) [[ $* != *--services* || -f $FAKE/no-mcp-service ]] || echo mcp ;;
+  build)
+    if [[ $* == mcp ]]; then [[ ! -f $FAKE/mcp-bad || $(sed -n 's/^LISTING_GUARD_VERSION=//p' "$LG_REPO/.env") == 1.0.0 ]]
+    else [[ ! -f $FAKE/build-bad ]]; fi ;;
   up)
     if [[ $* == *ai-sidecar* ]]; then cat "$FAKE/next-sidecar" > "$FAKE/sidecar"; exit 0; fi
     if [[ -f $FAKE/api-bad && $(sed -n 's/^LISTING_GUARD_VERSION=//p' "$LG_REPO/.env") != 1.0.0 ]]; then echo 503; else echo 200; fi > "$FAKE/health" ;;
-  ps) [[ $* != *ai-sidecar* ]] || echo sidecar-id ;;
+  ps) if [[ $* == *ai-sidecar* ]]; then echo sidecar-id; elif [[ $* == *mcp* ]]; then echo mcp-id; fi ;;
 esac
 EOF
 cat > "$TMP/bin/curl" <<'EOF'
@@ -103,6 +106,30 @@ done
 reset "$SIDECAR"; touch "$FAKE/api-bad"; run main
 [[ $rc != 0 && $(version) == 1.0.0 && $(git -C "$LG_REPO" rev-parse HEAD) == "$OLD" ]] || fail "API lỗi mà không quay lui (mã $rc)"
 ! grep -q ai-sidecar "$FAKE/calls" || fail 'sidecar bị động tới khi API lỗi'
+
+! grep -q secret- "$TMP/out" "$LG_STATE_DIR"/* || fail 'đã in một giá trị của .env'
+
+# ---- MCP server: tắt thì không có lời gọi nào; bật thì dựng ở commit mới trước smoke check ----
+reset ''; run main
+! grep -q -- '--profile mcp' "$FAKE/calls" || fail 'MCP server tắt mà vẫn được gọi'
+
+MCP='LISTING_GUARD_MCP_PUBLIC_HOST=mcp.example.test'
+reset "$MCP"; run main
+[[ $rc == 0 && $(version) == "$TAG" ]] || fail "cập nhật khi MCP server bật (mã $rc)"
+built=$(line "$TAG | compose --profile prod --profile mcp build mcp"); started=$(line "$TAG | compose --profile prod --profile mcp up -d --no-deps mcp")
+[[ -n $built && -n $started ]] || fail 'MCP server không được dựng và chạy với tag của bản mới'
+smoke=$(line smoke); (( built < started && started < smoke )) || fail 'smoke check chạy trước MCP server'
+says 'mcp (cùng commit): sẵn sàng'
+
+# ---- MCP server hỏng: cả bản quay lui, và MCP server về cùng bản trước ----
+reset "$MCP"; touch "$FAKE/mcp-bad"; run main
+[[ $rc != 0 && $(version) == 1.0.0 && $(git -C "$LG_REPO" rev-parse HEAD) == "$OLD" ]] || fail "MCP server hỏng mà không quay lui (mã $rc)"
+[[ -n $(line "1.0.0 | compose --profile prod --profile mcp up -d --no-deps mcp") ]] || fail 'MCP server không được đưa về bản trước'
+
+# ---- commit chưa có service mcp: bỏ qua, không hỏng ----
+reset "$MCP"; touch "$FAKE/no-mcp-service"; run main
+[[ $rc == 0 && $(version) == "$TAG" ]] || fail "commit không có MCP server làm hỏng cập nhật (mã $rc)"
+! grep -q 'build mcp' "$FAKE/calls" || fail 'dựng một service không có'
 
 ! grep -q secret- "$TMP/out" "$LG_STATE_DIR"/* || fail 'đã in một giá trị của .env'
 echo 'lg-update-test: PASS'

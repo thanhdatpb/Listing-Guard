@@ -1,6 +1,7 @@
 package com.thanhdatpb.listingguard.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -419,6 +420,21 @@ class ClientEndpointsTest {
             assertThat(response.body()).isEqualTo(problem);
             assertThat(response.requestId()).isEqualTo("req-123");
             assertThat(response.isSuccess()).isFalse();
+        }
+    }
+
+    @Test
+    void aCallerIsSentAsItsHeaderOnlyWhenNamed() throws Exception {
+        try (ApiStub stub = new ApiStub()) {
+            ListingGuardClient client = stub.client();
+
+            client.send(RawRequest.post(Operation.LISTING_REVIEWS, "{}").withCaller("staff@example.test").withRequestId("r-1"));
+            client.send(RawRequest.usage());
+
+            assertThat(stub.requests()).extracting(r -> r.header("X-Listing-Guard-Caller")).containsExactly("staff@example.test", null);
+        }
+        for (String bad : new String[] {null, "", "a b@example.test", "x@example.test\r\nX-API-Key: y", "a@b.test,c@d.test"}) {
+            assertThatThrownBy(() -> RawRequest.usage().withCaller(bad)).as(String.valueOf(bad)).isInstanceOf(IllegalArgumentException.class);
         }
     }
 

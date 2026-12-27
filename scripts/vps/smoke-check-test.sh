@@ -226,4 +226,31 @@ sed 's/LISTING_GUARD_APP_WEB_ENABLED=true/LISTING_GUARD_APP_WEB_ENABLED=false/' 
 run_route_case / root-console 0 '302.* /console/' "$TMP/app-off.env"
 check "app probe skipped with APP_WEB off" grep -q '^/app/ .*bỏ qua.*APP_WEB tắt' "$TMP/root-console-app-off.env.out"
 
+# 5. The MCP server (ADR-145): asked only when the .env names its public host, and it must answer 401 without a sign-in.
+check "mcp step skipped when it is off" grep -q '^MCP /mcp.*bỏ qua' "$TMP/with-key.out"
+printf 'services:\n  mcp:\n' > "$TMP/repo/docker-compose.prod.yml"
+cat > "$TMP/bin/docker" <<'EOF'
+#!/usr/bin/env bash
+# Fake docker: the container of the MCP server answers what the test says, the database is at V84.
+case "$*" in
+  *"exec -T mcp"*) printf '%s' "${FAKE_MCP_CODE:-401}" ;;
+  *"exec -T postgres"*) echo 84 ;;
+  *) exit 1 ;;
+esac
+EOF
+chmod +x "$TMP/bin/docker"
+{ cat "$TMP/with-key.env"; echo 'LISTING_GUARD_MCP_PUBLIC_HOST=mcp.example.test'; } > "$TMP/mcp.env"
+kill "$SERVER_PID" 2>/dev/null || true
+FAKE_PORT=$PORT python3 "$TMP/fake-api.py" > "$TMP/fake-api-mcp.log" 2>&1 &
+SERVER_PID=$!
+for _ in $(seq 1 50); do curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && break; sleep 0.2; done
+run_smoke "$TMP/mcp.env" mcp-refused
+check "exit 0 when /mcp refuses" test "$(cat "$TMP/mcp-refused.code")" = 0
+check "mcp step passes on 401" grep -q '^MCP /mcp.*ĐẠT.*401' "$TMP/mcp-refused.out"
+export FAKE_MCP_CODE=200
+run_smoke "$TMP/mcp.env" mcp-open
+unset FAKE_MCP_CODE
+check "exit 1 when /mcp lets a stranger in" test "$(cat "$TMP/mcp-open.code")" = 1
+check "mcp step fails on 200" grep -q '^MCP /mcp.*HỎNG.*200' "$TMP/mcp-open.out"
+
 echo "smoke-check-test: all checks passed"

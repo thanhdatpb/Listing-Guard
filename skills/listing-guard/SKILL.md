@@ -44,8 +44,12 @@ API's results and never substitutes its own pass/fail decision.
 Call only applicable checks, but do not omit a requested check because another pack returned no findings. These tools are
 `check_listing`, `check_trademark`, `check_variations`, `screen_personalization`, `get_limits`, `get_usage`,
 `get_capabilities`, `get_watchlist`, `screen_phrases`, `check_listing_edit`, `mark_lookup`, `mark_screen`,
-and `get_data_versions`; their names and parameters are defined by the MCP server's
-`ToolCatalog`.
+`get_data_versions`, `review_listing`, `screen_ideas` and `report_false_alarm`; their names and parameters are defined by the
+MCP server's `ToolCatalog`.
+
+For a short answer, `review_listing` gives one level with at most five causes and what was not checked, and `screen_ideas`
+lists only the ideas that are not clear. Call `report_false_alarm` only when the seller says one cause is wrong: it records
+that verdict and changes nothing else.
 
 For seller-owned keywords or short print text, call `screen_phrases` with `phrases` (objects with `text` and optional
 `searchVolume`), optional `marketplace` and optional `product_type`. Check capabilities first. Show `completeness` and the

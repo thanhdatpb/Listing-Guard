@@ -101,10 +101,14 @@ class ToolRunnerTest {
                 + (extra.isEmpty() ? "" : "," + extra) + "}";
     }
 
-    void thereAreExactlyNineToolsWithTheFixedNames() {
-        assertThat(catalog.tools()).extracting(ToolSpec::name).containsExactly(
+    @Test
+    void theToolsHaveTheFixedNamesAndTheRemoteModeServesFiveOfThem() {
+        assertThat(catalog.tools()).extracting(ToolSpec::name).containsExactlyInAnyOrder(
                 "check_listing", "check_trademark", "check_variations", "check_listing_edit", "screen_personalization", "get_limits",
-                "get_usage", "get_capabilities", "screen_phrases", "get_watchlist");
+                "get_usage", "get_capabilities", "screen_phrases", "get_watchlist", "mark_lookup", "mark_screen", "get_data_versions",
+                "review_listing", "screen_ideas", "report_false_alarm");
+        assertThat(catalog.remoteTools()).extracting(ToolSpec::name).containsExactly(
+                "review_listing", "screen_ideas", "mark_lookup", "get_limits", "report_false_alarm");
     }
 
     @Test
@@ -120,15 +124,15 @@ class ToolRunnerTest {
             List<String> required = (List<String>) schema.getOrDefault("required", List.of());
             assertThat(properties.keySet()).as(tool.name()).containsAll(required);
             for (Object property : properties.values()) {
-                assertThat(((Map<String, Object>) property).get("type")).isIn("string", "object", "array");
+                assertThat(((Map<String, Object>) property).get("type")).isIn("string", "object", "array", "integer");
             }
         }
     }
 
     @Test
-    void readersAndPhraseScreeningAreReadOnlyAndNoToolIsNamedLikeAWrite() {
+    void onlyReadersAreReadOnlyAndNoToolIsNamedLikeAWrite() {
         assertThat(catalog.tools().stream().filter(ToolSpec::readOnly).map(ToolSpec::name))
-                .containsExactlyInAnyOrder("get_limits", "get_usage", "get_capabilities", "screen_phrases", "get_watchlist",
+                .containsExactlyInAnyOrder("get_limits", "get_usage", "get_capabilities", "get_watchlist",
                         "mark_lookup", "mark_screen", "get_data_versions");
         for (ToolSpec tool : catalog.tools()) {
             assertThat(tool.name()).doesNotContainIgnoringCase("apply").doesNotContainIgnoringCase("publish")
@@ -165,7 +169,12 @@ class ToolRunnerTest {
                 Arguments.of("get_capabilities", map(), "GET", "/api/v1/capabilities"),
                 Arguments.of("screen_phrases", map("phrases", List.of(map("text", "fabric", "searchVolume", 14))),
                         "POST", "/api/v1/phrase-screenings"),
-                Arguments.of("get_watchlist", map(), "GET", "/api/v1/trademark-watchlist"));
+                Arguments.of("get_watchlist", map(), "GET", "/api/v1/trademark-watchlist"),
+                Arguments.of("review_listing",
+                        map("marketplace", "ETSY", "title", "Soft jersey", "tags", List.of("a"), "printed_text", "Hi"),
+                        "POST", "/api/v1/listing-reviews"),
+                Arguments.of("screen_ideas", map("phrases", List.of(map("text", "fabric"))),
+                        "POST", "/api/v1/phrase-screenings/short"));
     }
 
     @ParameterizedTest(name = "{0} calls {2} {3}")
@@ -706,6 +715,9 @@ class ToolRunnerTest {
             case "check_listing_edit" -> map("marketplace", "ETSY", "before", map("title", "Old"), "after", map("title", "New"));
             case "screen_personalization" -> map("marketplace", "ETSY", "values", List.of(map("text", "A")));
             case "get_limits" -> map("marketplace", "ETSY");
+            case "review_listing" -> map("marketplace", "ETSY", "title", "x");
+            case "screen_ideas" -> map("phrases", List.of(map("text", "x")));
+            case "report_false_alarm" -> map("pack", "trademark-risk", "checkId", "made-up", "findingIndex", 0);
             default -> map();
         };
     }

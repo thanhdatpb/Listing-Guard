@@ -11,6 +11,12 @@ public enum Operation {
     CHECKS("POST", "/api/v1/checks"),
     /** {@code POST /api/v1/trademark-checks}. */
     PHRASE_SCREENINGS("POST", "/api/v1/phrase-screenings"),
+    /** {@code POST /api/v1/phrase-screenings/short} (ADR-145). No typed method: {@link ListingGuardClient#send(RawRequest)} only. */
+    PHRASE_SCREENINGS_SHORT("POST", "/api/v1/phrase-screenings/short", false),
+    /** {@code POST /api/v1/listing-reviews} (ADR-145). No typed method: {@link ListingGuardClient#send(RawRequest)} only. */
+    LISTING_REVIEWS("POST", "/api/v1/listing-reviews", false),
+    /** {@code POST /api/v1/feedback} (ADR-034): a verdict about a finding. No typed method: {@link ListingGuardClient#send(RawRequest)} only. */
+    FEEDBACK("POST", "/api/v1/feedback", false),
     TRADEMARK_CHECKS("POST", "/api/v1/trademark-checks"),
     /** {@code GET /api/v1/marks/lookup}. */
     MARK_LOOKUP("GET", "/api/v1/marks/lookup"),
@@ -41,10 +47,21 @@ public enum Operation {
 
     private final String method;
     private final String path;
+    private final boolean typed;
 
     Operation(String method, String path) {
+        this(method, path, true);
+    }
+
+    Operation(String method, String path, boolean typed) {
         this.method = method;
         this.path = path;
+        this.typed = typed;
+    }
+
+    /** True when the SDK has a method with its own request and answer types for the call; false for a raw call only. */
+    public boolean isTyped() {
+        return typed;
     }
 
     /** {@code GET}, {@code POST} or, for {@link #TRADEMARK_WATCHLIST_REPLACE} only, {@code PUT}. */

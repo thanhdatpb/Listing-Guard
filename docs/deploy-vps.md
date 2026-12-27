@@ -130,7 +130,9 @@ Giao diện 2026-12; nhãn có thể đổi. Chi tiết và lý do của từng 
      `LISTING_GUARD_CONSOLE_AUTH_MODE=BOTH`, đó còn là trang nhận link qua email.
 5. **Bypass cho health:** app thứ hai, path `health`, policy **Bypass**, Include **Everyone**, để uptime monitor gọi `/health`.
 6. **Không tạo Access app cho `/api/v1/*`** và không phủ Access lên cả hostname: MCP server và backend chỉ gửi `X-API-Key`
-   (ADR-019). API tự trả 401 khi thiếu key.
+   (ADR-019). API tự trả 401 khi thiếu key. Muốn nhân viên dùng Listing Guard trong Claude thì xem
+   [claude-connector.md](claude-connector.md): một tên `mcp.<tên miền>` riêng, có Access app riêng phủ cả tên đó, chỉ dẫn tới
+   MCP server.
 
 ### 6a. Bật đăng nhập email + mật khẩu (BOTH)
 

@@ -19,6 +19,7 @@ import java.util.regex.Pattern;
  * @param httpBindAddress    where the Streamable HTTP transport listens (loopback or private network only)
  * @param httpPort           the port of the Streamable HTTP transport (0 asks the system for a free one; tests only)
  * @param insecureHttpAllowed {@code http} to a host that is not loopback is accepted (a trusted private network)
+ * @param access             the sign-in of the remote mode (ADR-145), or {@code null} for none (the default)
  */
 public record McpServerConfig(
         String apiKey,
@@ -27,7 +28,25 @@ public record McpServerConfig(
         TransportKind transport,
         InetAddress httpBindAddress,
         int httpPort,
-        boolean insecureHttpAllowed) {
+        boolean insecureHttpAllowed,
+        Access access) {
+
+    /**
+     * What the Cloudflare Access assertion of a request is verified against.
+     *
+     * @param issuer     the team's address, the {@code iss} of a good assertion
+     * @param audience   the audience tag of this server's own Access application
+     * @param certsUrl   where the team publishes its signing keys
+     * @param publicHost the host name the server is reached at, the only one added to the Host and Origin checks
+     */
+    public record Access(String issuer, String audience, URI certsUrl, String publicHost) {
+    }
+
+    /** No sign-in: stdio, or HTTP on a loopback or private address as before. */
+    public McpServerConfig(String apiKey, URI baseUri, Duration timeout, TransportKind transport, InetAddress httpBindAddress,
+            int httpPort, boolean insecureHttpAllowed) {
+        this(apiKey, baseUri, timeout, transport, httpBindAddress, httpPort, insecureHttpAllowed, null);
+    }
 
     public static final String API_KEY = "LISTING_GUARD_MCP_API_KEY";
     public static final String BASE_URL = "LISTING_GUARD_MCP_BASE_URL";
@@ -36,10 +55,17 @@ public record McpServerConfig(
     public static final String TRANSPORT = "LISTING_GUARD_MCP_TRANSPORT";
     public static final String HTTP_HOST = "LISTING_GUARD_MCP_HTTP_HOST";
     public static final String HTTP_PORT = "LISTING_GUARD_MCP_HTTP_PORT";
+    public static final String AUTH = "LISTING_GUARD_MCP_AUTH";
+    public static final String ACCESS_TEAM_DOMAIN = "LISTING_GUARD_MCP_ACCESS_TEAM_DOMAIN";
+    public static final String ACCESS_AUD = "LISTING_GUARD_MCP_ACCESS_AUD";
+    public static final String ACCESS_CERTS_URL = "LISTING_GUARD_MCP_ACCESS_CERTS_URL";
+    public static final String PUBLIC_HOST = "LISTING_GUARD_MCP_PUBLIC_HOST";
 
     static final int DEFAULT_TIMEOUT_SECONDS = 20;
     static final String DEFAULT_HTTP_HOST = "127.0.0.1";
     static final int DEFAULT_HTTP_PORT = 8765;
+
+    private static final Pattern HOST_NAME = Pattern.compile("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$");
 
     /** Visible ASCII only: the key goes into a header value, and a space or a control character must never get there. */
     private static final Pattern KEY_CHARACTERS = Pattern.compile("^[\\x21-\\x7E]+$");
@@ -70,13 +96,14 @@ public record McpServerConfig(
         int timeoutSeconds = integer(env, TIMEOUT_SECONDS, DEFAULT_TIMEOUT_SECONDS, 1, 300);
         TransportKind transport = parseTransport(env.get(TRANSPORT));
 
+        Access access = parseAccess(env, transport);
         InetAddress bind = InetAddress.getLoopbackAddress();
         int port = DEFAULT_HTTP_PORT;
         if (transport == TransportKind.HTTP) {
-            bind = parseBindAddress(valueOrDefault(env, HTTP_HOST, DEFAULT_HTTP_HOST));
+            bind = parseBindAddress(valueOrDefault(env, HTTP_HOST, DEFAULT_HTTP_HOST), access != null);
             port = integer(env, HTTP_PORT, DEFAULT_HTTP_PORT, 1, 65535);
         }
-        return new McpServerConfig(key, baseUri, Duration.ofSeconds(timeoutSeconds), transport, bind, port, insecure);
+        return new McpServerConfig(key, baseUri, Duration.ofSeconds(timeoutSeconds), transport, bind, port, insecure, access);
     }
 
     /** True when the HTTP transport listens on a loopback address. */
@@ -92,6 +119,7 @@ public record McpServerConfig(
                 + ", httpBindAddress=" + httpBindAddress.getHostAddress()
                 + ", httpPort=" + httpPort
                 + ", insecureHttpAllowed=" + insecureHttpAllowed
+                + ", auth=" + (access == null ? "none" : "cloudflare-access")
                 + ", apiKey=<hidden>]";
     }
 
@@ -140,7 +168,46 @@ public record McpServerConfig(
         };
     }
 
-    private static InetAddress parseBindAddress(String raw) {
+    /** {@code null} for {@code none}, the default; every setting of {@code cloudflare-access} is required. */
+    private static Access parseAccess(Map<String, String> env, TransportKind transport) {
+        String auth = valueOrDefault(env, AUTH, "none").strip().toLowerCase(Locale.ROOT);
+        if (auth.equals("none")) {
+            return null;
+        }
+        if (!auth.equals("cloudflare-access")) {
+            throw new ConfigException(AUTH + " must be 'none' or 'cloudflare-access'.");
+        }
+        if (transport != TransportKind.HTTP) {
+            throw new ConfigException(AUTH + "=cloudflare-access needs " + TRANSPORT + "=http.");
+        }
+        String team = required(env, ACCESS_TEAM_DOMAIN).strip().replaceAll("/+$", "");
+        String issuer = team.contains("://") ? team : "https://" + team;
+        String audience = required(env, ACCESS_AUD).strip();
+        String publicHost = required(env, PUBLIC_HOST).strip().toLowerCase(Locale.ROOT);
+        if (!HOST_NAME.matcher(publicHost).matches()) {
+            throw new ConfigException(PUBLIC_HOST + " must be a host name such as mcp.company.example: no https://, port or path.");
+        }
+        URI certs = keysAddress(valueOrDefault(env, ACCESS_CERTS_URL, issuer + "/cdn-cgi/access/certs"));
+        return new Access(issuer, audience, certs, publicHost);
+    }
+
+    /** The signing keys decide who gets in, so they are read over https (or from this machine, in tests). */
+    private static URI keysAddress(String raw) {
+        URI uri;
+        try {
+            uri = new URI(raw.strip());
+        } catch (URISyntaxException e) {
+            throw new ConfigException(ACCESS_TEAM_DOMAIN + " or " + ACCESS_CERTS_URL + " is not a valid URL.");
+        }
+        boolean https = "https".equalsIgnoreCase(uri.getScheme());
+        boolean local = "http".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null && HostAddresses.isLoopbackHost(uri.getHost());
+        if (uri.getHost() == null || !https && !local) {
+            throw new ConfigException(ACCESS_TEAM_DOMAIN + " and " + ACCESS_CERTS_URL + " must be https addresses.");
+        }
+        return uri;
+    }
+
+    private static InetAddress parseBindAddress(String raw, boolean signIn) {
         String host = raw.strip();
         InetAddress address;
         if ("localhost".equalsIgnoreCase(host)) {
@@ -149,10 +216,10 @@ public record McpServerConfig(
             address = HostAddresses.literal(host).orElseThrow(() -> new ConfigException(HTTP_HOST
                     + " must be an IP address (or localhost); a host name is not looked up."));
         }
-        if (!HostAddresses.isPrivateOrLoopback(address)) {
+        if (!HostAddresses.isPrivateOrLoopback(address) && !(signIn && address.isAnyLocalAddress())) {
             throw new ConfigException(HTTP_HOST + " must be a loopback or private-network address. A wildcard or "
-                    + "public address is refused: the HTTP transport has no authentication and must not be exposed "
-                    + "to the internet.");
+                    + "public address is refused: without a sign-in the HTTP transport must not be exposed "
+                    + "to the internet. Only " + AUTH + "=cloudflare-access may listen on every address.");
         }
         return address;
     }

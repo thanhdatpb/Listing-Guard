@@ -12,7 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Wires the configuration, the API client, the seven tools and the chosen transport together (ADR-017). Nothing is bound
+ * Wires the configuration, the API client, the tools and the chosen transport together (ADR-017). Nothing is bound
  * or opened until the settings have been checked: a missing or wrong setting stops here, with a message that names the
  * setting and prints no value.
  */
@@ -72,7 +72,10 @@ final class Launcher {
 
         if (config.transport() == TransportKind.HTTP) {
             HttpServletStreamableServerTransportProvider transport = HttpHost.newTransport(config);
-            McpSyncServer server = ListingGuardMcpServer.forStreamableHttp(transport, catalog, runner);
+            boolean remote = config.access() != null;
+            McpSyncServer server = ListingGuardMcpServer.forStreamableHttp(transport,
+                    remote ? catalog.remoteTools() : catalog.tools(),
+                    remote ? ListingGuardMcpServer.REMOTE_INSTRUCTIONS : ListingGuardMcpServer.INSTRUCTIONS, runner);
             HttpHost host;
             try {
                 host = HttpHost.start(config, transport);
@@ -82,8 +85,12 @@ final class Launcher {
             }
             log.info("Listing Guard MCP server started: transport=streamable-http, listening on {}:{}{}, api={}",
                     config.httpBindAddress().getHostAddress(), host.port(), HttpHost.ENDPOINT, config.baseUri());
-            log.warn("The HTTP transport has no authentication: whoever can reach this port acts as the client of "
-                    + "the API key and spends its quota. Never expose it to the internet.");
+            if (remote) {
+                log.info("Sign-in: cloudflare-access; public host {}", config.access().publicHost());
+            } else {
+                log.warn("The HTTP transport has no authentication: whoever can reach this port acts as the client of "
+                        + "the API key and spends its quota. Never expose it to the internet.");
+            }
             return RunningServer.http(server, host);
         }
 
