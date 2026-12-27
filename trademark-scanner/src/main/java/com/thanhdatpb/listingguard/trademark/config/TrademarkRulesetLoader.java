@@ -261,6 +261,11 @@ public final class TrademarkRulesetLoader {
         // ADR-139: named with that list, with the keys of its notes
         String historicList = versionOf(FamousNameSettings.HISTORIC, named);
         String plainList = versionOf(FamousNameSettings.PLAIN, named);
+        // ADR-144: optional, named with that list and with its keys
+        String titleReadings = versionOf(FamousNameSettings.TITLE_READINGS, named);
+        if (titleReadings != null && fameList == null) {
+            throw new TrademarkRulesetException(section.path() + ".lists: " + titleReadings + " is read only with a list " + FamousNameSettings.FAME);
+        }
         if (characters == null || entities == null || !named.equals(Set.copyOf(FamousNameSettings.LISTS))
                 || (fameList == null) != (historicList == null) || (fameList == null) != (plainList == null)) {
             throw new TrademarkRulesetException(section.path() + ".lists must name " + FamousNameSettings.LISTS + " and one list " + FamousNameSettings.CHARACTERS
@@ -318,10 +323,12 @@ public final class TrademarkRulesetLoader {
         FamousNameSettings.Variants variants = joined == 0 ? null : new FamousNameSettings.Variants(joined,
                 section.integer("split_min_letters", 3, 20), section.integer("variant_min_letters", 6, 50), words.words(),
                 section.integer("title_min_classes", 1, 3), Set.copyOf(section.integers("pod_classes", 1, 45)));
+        FamousNameSettings.Places places = titleReadings == null ? null : new FamousNameSettings.Places(titleReadings,
+                section.integer("prose_cue_words", 1, 50), template(section, "across_punctuation_note", Set.of("mark")));
         section.finish();
         List<String> namedLists = java.util.stream.Stream.of(colleges, organisations, people).filter(java.util.Objects::nonNull).toList();
         return new FamousNameSettings(texts, cueWords, minLetters, ordinary, cueOnly, characters, phrases, allTexts, instead, guards, namedLists, fullNameFields,
-                entities, fame, variants);
+                entities, fame, variants, places);
     }
 
     /** ADR-138: the keys that come with the list {@code fame.vN.json}, all of them required with it. */

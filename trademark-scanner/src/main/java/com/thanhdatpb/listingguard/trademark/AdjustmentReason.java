@@ -38,6 +38,9 @@ public enum AdjustmentReason {
     /** The words are part of the full name of a person who died before 1930, of a place, or of a person whose estate still enforces the name (ADR-139). */
     HISTORIC_NAME("historic_name"),
 
+    /** The words make the name only when punctuation between them is not read (ADR-144), as in "Tee, Cool Aunt": "Nên xem" at most. */
+    ACROSS_PUNCTUATION("across_punctuation"),
+
     CATALOG_WEAK_EXACT("catalog_weak_exact"),
     CATALOG_ORDINARY_EXACT("catalog_ordinary_exact"),
 

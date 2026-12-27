@@ -170,8 +170,9 @@ final class NamedEntries {
      *
      * @param texts  the tokens of each text of the listing or design
      * @param beside the tokens of other texts of the same listing or design, asked for only when a name needs a cue the texts do not hold
+     * @param layout in prose a cue counts only near the name (ADR-144)
      */
-    void find(List<List<String>> texts, Supplier<List<List<String>>> beside, int text, int start, List<Found> found) {
+    void find(List<List<String>> texts, Supplier<List<List<String>>> beside, int text, int start, Layout layout, List<Found> found) {
         List<String> tokens = texts.get(text);
         for (Entry entry : byFirst.getOrDefault(tokens.get(start), List.of())) {
             int end = start + entry.tokens().size();
@@ -179,8 +180,8 @@ final class NamedEntries {
                     || end < tokens.size() && entry.notBefore().contains(tokens.get(end))) {
                 continue;
             }
-            FamousNames.Group group = entry.cueGroup() != null && stands(entry.cues(), texts, beside, text, start, end) ? entry.cueGroup()
-                    : entry.weakCueGroup() != null && stands(entry.weakCues(), texts, beside, text, start, end) ? entry.weakCueGroup() : entry.alone();
+            FamousNames.Group group = entry.cueGroup() != null && stands(entry.cues(), texts, beside, text, start, end, layout) ? entry.cueGroup()
+                    : entry.weakCueGroup() != null && stands(entry.weakCues(), texts, beside, text, start, end, layout) ? entry.weakCueGroup() : entry.alone();
             if (group != null) {
                 found.add(new Found(group, start, end, entry.name(), entry.detail()));
             }
@@ -188,7 +189,13 @@ final class NamedEntries {
     }
 
     /** Whether one of the cues stands in any text of the listing or design, outside the name itself. */
-    private static boolean stands(Set<List<String>> cues, List<List<String>> texts, Supplier<List<List<String>>> beside, int text, int start, int end) {
+    private static boolean stands(Set<List<String>> cues, List<List<String>> texts, Supplier<List<List<String>>> beside, int text, int start, int end,
+                                  Layout layout) {
+        if (layout.inProse(text)) {
+            List<String> near = layout.near(texts.get(text), start, end);
+            int from = layout.from(start);
+            return cues.stream().anyMatch(cue -> holds(near, cue, start - from, end - from));
+        }
         for (int i = 0; i < texts.size(); i++) {
             for (List<String> cue : cues) {
                 if (holds(texts.get(i), cue, i == text ? start : -1, i == text ? end : -1)) {

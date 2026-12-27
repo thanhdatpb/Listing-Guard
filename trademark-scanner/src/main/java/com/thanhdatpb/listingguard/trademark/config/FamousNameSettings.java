@@ -27,10 +27,19 @@ import java.util.regex.Pattern;
  * @param fullNameFields the fields of a listing where the full name of a person is {@code FULL_NAME} and not {@code PERSON}; printed text always is
  * @param entities      the Wikidata list of well-known names
  * @param fame          what the list of ADR-138 decides, null when the ruleset names none
+ * @param places        how the place of the words is read (ADR-144), null when the ruleset names no list of title readings
  */
 public record FamousNameSettings(Map<FamousNames.Group, Text> groups, int ownerCueWords, int minLetters, Set<String> ordinary, Set<String> cueOnly, String characters,
                                  String phrases, boolean allTexts, String instead, Map<String, Guard> guards, List<String> namedLists, Set<String> fullNameFields,
-                                 String entities, Fame fame, Variants variants) {
+                                 String entities, Fame fame, Variants variants, Places places) {
+
+    /**
+     * @param titleReadings the titles of ordinary words, each read as everyday words or as the work, {@code title-readings.vN.json}
+     * @param proseCueWords how many words from a name in a description or a bullet point a general cue may stand
+     * @param acrossNote    why words read across punctuation are "Nên xem" at most, with {@code {mark}}
+     */
+    public record Places(String titleReadings, int proseCueWords, String acrossNote) {
+    }
 
     public record Variants(int joined, int split, int typo, Set<String> excluded, int titleClasses, Set<Integer> podClasses) {
     }
@@ -122,6 +131,8 @@ public record FamousNameSettings(Map<FamousNames.Group, Text> groups, int ownerC
     static final Pattern COLLEGES = Pattern.compile("college-teams\\.v[0-9]+\\.json");
     static final Pattern ORGANISATIONS = Pattern.compile("organisations\\.v[0-9]+\\.json");
     static final Pattern PEOPLE = Pattern.compile("famous-people\\.v[0-9]+\\.jsonl\\.gz");
+    /** The versions of the list of ADR-144, named together with the list of ADR-138 and the keys {@code prose_cue_words} and {@code across_punctuation_note}. */
+    static final Pattern TITLE_READINGS = Pattern.compile("title-readings\\.v[0-9]+\\.json");
 
     public FamousNameSettings {
         groups = Map.copyOf(new EnumMap<>(groups));

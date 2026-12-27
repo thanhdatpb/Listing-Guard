@@ -1,6 +1,7 @@
 package com.thanhdatpb.listingguard.trademark.scoring;
 
 import com.thanhdatpb.listingguard.trademark.config.FamousNameSettings.Variants;
+import com.thanhdatpb.listingguard.trademark.match.CommonWordFilter;
 import com.thanhdatpb.listingguard.trademark.scoring.FamousNames.Match;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -77,7 +78,36 @@ final class NameVariants {
         return null;
     }
 
-    void find(List<List<String>> texts, Function<List<List<String>>, List<Match>> exact, List<Match> found) {
+    /** The name this is with two neighbouring letters swapped back, as "Micheal" for "Michael" (ADR-144). */
+    private String swapped(String word) {
+        if (word.length() < limits.typo() || limits.excluded().contains(word)) {
+            return null;
+        }
+        char[] letters = word.toCharArray();
+        for (int i = 0; i + 1 < letters.length; i++) {
+            swap(letters, i);
+            String back = String.valueOf(letters);
+            swap(letters, i);
+            String name = spellings.get(back);
+            if (name != null && !back.equals(word) && !limits.excluded().contains(back)) {
+                return name;
+            }
+        }
+        return null;
+    }
+
+    private static void swap(char[] letters, int i) {
+        char first = letters[i];
+        letters[i] = letters[i + 1];
+        letters[i + 1] = first;
+    }
+
+    private static boolean ordinary(String word) {
+        return word.length() <= 2 || word.chars().allMatch(Character::isDigit) || CommonWordFilter.shipped().isScowlWord(word);
+    }
+
+    /** @param layout where punctuation stands (ADR-144): no name is joined or misread across it */
+    void find(List<List<String>> texts, Function<List<List<String>>, List<Match>> exact, Layout layout, List<Match> found) {
         for (int text = 0; text < texts.size(); text++) {
             List<String> tokens = texts.get(text);
             for (int start = 0; start < tokens.size(); start++) {
@@ -89,7 +119,7 @@ final class NameVariants {
                 for (int end = start + 1; end <= tokens.size() && end <= start + 8; end++) {
                     String last = tokens.get(end - 1);
                     compact += last;
-                    if (compact.length() > longest + 1) {
+                    if (compact.length() > longest + 1 || layout.crosses(text, start, end)) {
                         break;
                     }
                     String name = spellings.get(compact);
@@ -99,7 +129,11 @@ final class NameVariants {
                     }
                     if (name == null && (end == start + 1 || compact.length() >= limits.joined())) {
                         name = similar(compact);
-                        if (name != null && end > start + 1 && name.split(" ").length != end - start) {
+                        if (name == null && layout.strictForms()) {
+                            name = swapped(compact);
+                        }
+                        if (name != null && (end > start + 1 && name.split(" ").length != end - start
+                                || layout.strictForms() && tokens.subList(start, end).stream().allMatch(NameVariants::ordinary))) {
                             name = null;
                         }
                     }

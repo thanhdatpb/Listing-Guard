@@ -1,0 +1,151 @@
+# ADR-144: 150 famous names written for Listing Guard from general knowledge, before any rule or list of ADR-144 changed. One name a line.
+Mickey Mouse
+Minnie Mouse
+Winnie the Pooh
+Donald Duck
+Snoopy
+Charlie Brown
+Hello Kitty
+Pikachu
+Pokemon
+SpongeBob
+Peppa Pig
+Bluey
+Paw Patrol
+Elsa and Anna
+Baby Yoda
+Grogu
+Darth Vader
+Spider-Man
+Batman
+Superman
+Wonder Woman
+Iron Man
+Captain America
+Deadpool
+Harry Potter
+Hogwarts
+Gandalf
+Super Mario
+Luigi
+Zelda
+Sonic the Hedgehog
+Minecraft
+Roblox
+Fortnite
+Among Us
+Call of Duty
+Animal Crossing
+Kirby
+Cookie Monster
+Elmo
+Sesame Street
+Garfield
+Scooby Doo
+Tom and Jerry
+Bugs Bunny
+Looney Tunes
+Shrek
+Minions
+Toy Story
+Buzz Lightyear
+Finding Nemo
+The Lion King
+Beauty and the Beast
+The Little Mermaid
+Moana
+Encanto
+Ninja Turtles
+Rocket Raccoon
+Power Rangers
+Barbie
+Nike
+Adidas
+Gucci
+Louis Vuitton
+Chanel
+Jeep
+Harley Davidson
+Coca Cola
+Pepsi
+Starbucks
+McDonalds
+Disney
+Marvel
+LEGO
+Hot Wheels
+Carhartt
+Patagonia
+The North Face
+Under Armour
+Converse
+Crocs
+Prada
+Rolex
+Lululemon
+Victorias Secret
+Dallas Cowboys
+Kansas City Chiefs
+Green Bay Packers
+New York Yankees
+Boston Red Sox
+Los Angeles Lakers
+Chicago Bulls
+Golden State Warriors
+Pittsburgh Steelers
+Philadelphia Eagles
+Taylor Swift
+Beyonce
+Harry Styles
+Billie Eilish
+Olivia Rodrigo
+Bad Bunny
+Morgan Wallen
+Zach Bryan
+The Beatles
+Rolling Stones
+Metallica
+Pink Floyd
+Grateful Dead
+BTS
+Blackpink
+Ariana Grande
+Luke Combs
+Dolly Parton
+Stranger Things
+Game of Thrones
+Breaking Bad
+The Office
+Friends
+Gilmore Girls
+Greys Anatomy
+Yellowstone
+The Mandalorian
+Star Wars
+Star Trek
+Jurassic Park
+Ghostbusters
+Back to the Future
+Home Alone
+Nightmare Before Christmas
+Hocus Pocus
+The Grinch
+Top Gun
+Twilight
+The Hunger Games
+Wicked
+Inside Out
+Big Brother
+Lilo and Stitch
+Yankees
+Peanuts
+Hogwarts Express
+Jurassic World
+Squid Game
+The Simpsons
+Rick and Morty
+Care Bears
+Strawberry Shortcake
+My Little Pony
+Mario Kart
+Tinker Bell
