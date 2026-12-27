@@ -109,3 +109,40 @@ What each part does, from runs of 12j with that part taken out (totals only):
    open question 1). Proposal: keep the level; show such causes first in "Chất lượng kiểm" and let a lead allow them for a project.
 7. The gate is not met. Proposal: keep 12i served. The maintainer measures 12j on their own 120 listings (`LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET=classpath:rulesets/trademark-risk-2026-12j.yaml`) and
    decides; the names of the next change are meant to bring back the risky rows that product classes lower.
+
+## Amendment (2026-12-27): the same classes on every surface
+
+§1 named the classes of a listing, but the code derived them only for a stored listing. `POST /api/v1/trademark-checks`, the paste
+page, the re-audit, the listing edit check, the batch job and the check of a rewrite read a listing from a request and passed no
+classes, so one listing could get a higher level there than after an import, and the numbers of ADR-144 were measured with the
+classes.
+
+Those checks now derive the classes as a stored listing does: product type of the template table, Etsy category, then the one product
+the title names, with an empty project default because they belong to no project. A `product_type` (or a product the person chose)
+still wins and is applied as before. Only a ruleset that reduces noise changes; every other ruleset answers as before. The classes are
+part of the analysis version, so an answer stored without them is not reused; a check that is new for this reason is counted against
+the quota once.
+
+To go back, roll back the release: there is no switch and no migration.
+
+Measured through `POST /api/v1/trademark-checks` with `trademark-risk-2026-12m` and the October 2026 catalog (1,040,779 marks), on the
+ADR-144 sets (levels "Cần sửa ngay" / "Nên xem" / "Ổn"; a name is read at the place where it was put):
+
+| Set | Rows | API before | API after | Import path |
+|---|---:|---:|---:|---:|
+| clean listings of real length | 200 | 16 / 78 / 106 | 10 / 34 / 156 | 10 / 34 / 156 |
+| a name in the title | 150 | 139 / 9 / 2 | 136 / 11 / 3 | 136 / 11 / 3 |
+| a name in a bullet point | 150 | 76 / 63 / 11 | 62 / 77 / 11 | 62 / 77 / 11 |
+| a name in the tags | 150 | 140 / 2 / 8 | 138 / 4 / 8 | 138 / 4 / 8 |
+
+The API now answers every one of the 650 rows as the import path does, so no name is "Ổn" through the API where an import says "Cần
+sửa ngay". 20 name placements are lower than the API said before: they are what an import already said. One of them ("Bad Bunny" in
+a title) went from "Nên xem" to "Ổn".
+
+### Open questions
+
+1. The Etsy listings export that the re-audit reads has no category column, so the re-audit of such a file uses only the title and
+   can stay higher than the import of the same listing. Proposal: keep; the higher level is the safer one.
+2. A check outside the workspace has no project, so a project's default classes do not apply there. Proposal: keep.
+3. A name that the classes of the product lower is lower on every surface now ("Bad Bunny" in one title is "Ổn", an import
+   said so before). Proposal: keep one level everywhere and judge such names in the next change of the name lists.

@@ -1,5 +1,7 @@
 # Feature status, history and roadmap
 
+- [One level on every surface](../adr/ADR-134-the-classes-of-a-product-and-words-the-catalog-shows.md) (ADR-134, amendment of 2026-12-27), `fix/quick-check-product-classes`: a check of a listing from a request derives the Nice classes as a stored listing does.
+
 - [Read a name by where its words stand: 2026-12m, served when noise reduction is on](../adr/ADR-144-names-in-prose.md) (ADR-144), `fix/names-in-prose` and `feature/supply-names`; `feature/causes-by-place` adds the place and share of each cause to "Chất lượng kiểm" and to `scripts/vps/measure-listings.sh`.
 
 - [Keep the evidence shown on listing pages and shorten superseded check retention](../adr/ADR-143-lighter-checks.md) (ADR-143).
