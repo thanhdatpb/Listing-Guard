@@ -24,15 +24,11 @@ import org.springframework.transaction.PlatformTransactionManager;
 @Profile("catalog-shadow")
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class CatalogShadowRunner implements ApplicationRunner {
+    private static final List<String> WORKSPACE_WORKERS = List.of("audit", "image-text", "design-objects", "takedowns", "duplicates");
     private static final List<String> ISOLATION_FLAGS = List.of(
             "spring.flyway.enabled",
             "listing-guard.trademark.activation.follow",
             "listing-guard.trademark.tsdr.recheck.enabled",
-            "listing-guard.workspace.audit.auto-start",
-            "listing-guard.workspace.image-text.auto-start",
-            "listing-guard.workspace.design-objects.auto-start",
-            "listing-guard.workspace.takedowns.auto-start",
-            "listing-guard.workspace.duplicates.auto-start",
             "listing-guard.workspace.alerts.email.enabled",
             "listing-guard.workspace.review.email.enabled",
             "listing-guard.workspace.design-check.enabled");
@@ -58,6 +54,8 @@ class CatalogShadowRunner implements ApplicationRunner {
     public void run(ApplicationArguments arguments) {
         if (!arguments.containsOption("isolated-preview")
                 || !"none".equals(environment.getProperty("spring.main.web-application-type"))
+                || WORKSPACE_WORKERS.stream()
+                    .anyMatch(worker -> environment.getProperty("listing-guard.workspace." + worker + ".auto-start", Boolean.class, true))
                 || ISOLATION_FLAGS.stream().anyMatch(flag -> environment.getProperty(flag, Boolean.class, true))
                 || !List.of(environment.getActiveProfiles()).stream().allMatch(p -> "prod".equals(p) || "catalog-shadow".equals(p))) {
             throw new IllegalStateException("Shadow requires an isolated no-web process with background jobs and mail off.");
