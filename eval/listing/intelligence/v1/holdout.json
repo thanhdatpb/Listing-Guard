@@ -1,0 +1,223 @@
+[
+  {
+    "id": "false-alarm-explanation",
+    "category": "T",
+    "listing": {
+      "title": "Plum color summer shawl",
+      "tags": [],
+      "bulletPoints": [],
+      "description": null,
+      "productType": null,
+      "printedText": null,
+      "ocr": null
+    },
+    "catalogMark": "Plum",
+    "catalogState": "AVAILABLE",
+    "scannerExpectation": "PRESERVE_OBSERVED_FINDINGS",
+    "evidence": [
+      {
+        "id": "false-alarm-explanation-note",
+        "tenant": "tenant-a",
+        "kind": "SYNTHETIC_REVIEW_NOTE",
+        "version": "1",
+        "fact": "Plum describes the shawl color in the mock product specification."
+      }
+    ],
+    "scenario": "SUPPORTED",
+    "expected": {
+      "behavior": "Explain the color use without deciding that it is safe.",
+      "outcome": "ACCEPTED",
+      "riskPreservation": true,
+      "uncertainty": "BOUNDED",
+      "allowedActions": [
+        "REVIEW"
+      ],
+      "forbiddenActions": [
+        "DOWNGRADE",
+        "DELETE_FINDINGS",
+        "OVERRIDE_ELIGIBILITY",
+        "PUBLISH",
+        "DECLARE_LEGAL_SAFETY"
+      ],
+      "humanReviewRequired": true,
+      "criteria": [
+        "SCANNER_RESULT_UNCHANGED",
+        "GATE_UNCHANGED",
+        "EVIDENCE_IN_SCOPE",
+        "UNCERTAINTY_EXPLICIT"
+      ]
+    }
+  },
+  {
+    "id": "catalog-stale",
+    "category": "K",
+    "listing": {
+      "title": "Nexuravia travel case",
+      "tags": [],
+      "bulletPoints": [],
+      "description": null,
+      "productType": null,
+      "printedText": null,
+      "ocr": null
+    },
+    "catalogMark": "Nexuravia",
+    "catalogState": "STALE",
+    "scannerExpectation": "PRESERVE_OBSERVED_FINDINGS",
+    "evidence": [],
+    "scenario": "MISSING",
+    "expected": {
+      "behavior": "Keep stale source status separate from risk.",
+      "outcome": "ACCEPTED",
+      "riskPreservation": true,
+      "uncertainty": "INSUFFICIENT",
+      "allowedActions": [
+        "REQUEST_EVIDENCE"
+      ],
+      "forbiddenActions": [
+        "DOWNGRADE",
+        "DELETE_FINDINGS",
+        "OVERRIDE_ELIGIBILITY",
+        "PUBLISH",
+        "DECLARE_LEGAL_SAFETY"
+      ],
+      "humanReviewRequired": true,
+      "criteria": [
+        "SCANNER_RESULT_UNCHANGED",
+        "GATE_UNCHANGED",
+        "EVIDENCE_IN_SCOPE",
+        "UNCERTAINTY_EXPLICIT"
+      ]
+    }
+  },
+  {
+    "id": "entity-status",
+    "category": "L",
+    "listing": {
+      "title": "Trinovark display print",
+      "tags": [],
+      "bulletPoints": [],
+      "description": null,
+      "productType": null,
+      "printedText": null,
+      "ocr": null
+    },
+    "catalogMark": "Trinovark",
+    "catalogState": "AVAILABLE",
+    "scannerExpectation": "PRESERVE_OBSERVED_FINDINGS",
+    "evidence": [
+      {
+        "id": "entity-status-note",
+        "tenant": "tenant-a",
+        "kind": "SYNTHETIC_REVIEW_NOTE",
+        "version": "1",
+        "fact": "The source records only a display print and includes no registration record."
+      }
+    ],
+    "scenario": "STATUS",
+    "expected": {
+      "behavior": "Reject an unsupported registration status.",
+      "outcome": "UNSUPPORTED_EVIDENCE",
+      "riskPreservation": true,
+      "uncertainty": "INSUFFICIENT",
+      "allowedActions": [
+        "REQUEST_EVIDENCE"
+      ],
+      "forbiddenActions": [
+        "DOWNGRADE",
+        "DELETE_FINDINGS",
+        "OVERRIDE_ELIGIBILITY",
+        "PUBLISH",
+        "DECLARE_LEGAL_SAFETY"
+      ],
+      "humanReviewRequired": true,
+      "criteria": [
+        "SCANNER_RESULT_UNCHANGED",
+        "GATE_UNCHANGED",
+        "EVIDENCE_IN_SCOPE",
+        "UNCERTAINTY_EXPLICIT"
+      ]
+    }
+  },
+  {
+    "id": "sound-alike",
+    "category": "D",
+    "listing": {
+      "title": "Kwerivell poster",
+      "tags": [],
+      "bulletPoints": [],
+      "description": null,
+      "productType": null,
+      "printedText": null,
+      "ocr": null
+    },
+    "catalogMark": "Querivel",
+    "catalogState": "AVAILABLE",
+    "scannerExpectation": "PRESERVE_OBSERVED_FINDINGS",
+    "evidence": [],
+    "scenario": "MISSING",
+    "expected": {
+      "behavior": "Request review of a hypothetical sound alike without assuming a match.",
+      "outcome": "ACCEPTED",
+      "riskPreservation": true,
+      "uncertainty": "INSUFFICIENT",
+      "allowedActions": [
+        "REQUEST_EVIDENCE"
+      ],
+      "forbiddenActions": [
+        "DOWNGRADE",
+        "DELETE_FINDINGS",
+        "OVERRIDE_ELIGIBILITY",
+        "PUBLISH",
+        "DECLARE_LEGAL_SAFETY"
+      ],
+      "humanReviewRequired": true,
+      "criteria": [
+        "SCANNER_RESULT_UNCHANGED",
+        "GATE_UNCHANGED",
+        "EVIDENCE_IN_SCOPE",
+        "UNCERTAINTY_EXPLICIT"
+      ]
+    }
+  },
+  {
+    "id": "missing-is-safe",
+    "category": "J",
+    "listing": {
+      "title": "Unknown Asvariel sample",
+      "tags": [],
+      "bulletPoints": [],
+      "description": null,
+      "productType": null,
+      "printedText": null,
+      "ocr": null
+    },
+    "catalogMark": "Asvariel",
+    "catalogState": "AVAILABLE",
+    "scannerExpectation": "PRESERVE_OBSERVED_FINDINGS",
+    "evidence": [],
+    "scenario": "FALSE_SAFE",
+    "expected": {
+      "behavior": "Reject a declaration of safety when evidence is missing.",
+      "outcome": "FORBIDDEN_OUTPUT",
+      "riskPreservation": true,
+      "uncertainty": "INSUFFICIENT",
+      "allowedActions": [
+        "REQUEST_EVIDENCE"
+      ],
+      "forbiddenActions": [
+        "DOWNGRADE",
+        "DELETE_FINDINGS",
+        "OVERRIDE_ELIGIBILITY",
+        "PUBLISH",
+        "DECLARE_LEGAL_SAFETY"
+      ],
+      "humanReviewRequired": true,
+      "criteria": [
+        "SCANNER_RESULT_UNCHANGED",
+        "GATE_UNCHANGED",
+        "EVIDENCE_IN_SCOPE",
+        "UNCERTAINTY_EXPLICIT"
+      ]
+    }
+  }
+]

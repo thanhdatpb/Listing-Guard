@@ -1,0 +1,16 @@
+{
+  "datasetVersion": "intelligence-1",
+  "catalogVersion": "synthetic-intelligence-1",
+  "rulesetVersion": "trademark-risk-2026-12",
+  "contextPromptVersion": "advisory-replay-1",
+  "modelConfigVersion": "offline-1",
+  "modelId": "scripted-intelligence-1",
+  "maxOutputTokens": 128,
+  "estimatedCharsPerToken": 4,
+  "pricing": {
+    "currency": "USD",
+    "source": "Synthetic accounting control, no provider quote",
+    "inputPerMillion": 1,
+    "outputPerMillion": 4
+  }
+}
