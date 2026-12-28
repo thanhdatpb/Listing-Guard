@@ -17,6 +17,9 @@ PR 07 bổ sung [kiểm kê theo mã nguồn](ai-evaluation-inventory.md) và [h
 
 ## RAG và tri thức nội bộ
 
+AI-KB01 bổ sung ingest và retrieval theo scope cho fixture tổng hợp, tích hợp qua advisory PR 08.
+Pilot dữ liệu nội bộ cần phê duyệt và kiểm chứng riêng. [Mô hình và cổng nghiệm thu](internal-ip-knowledge-base.md)
+
 Bắt đầu bằng policy chính thức, version theo nguồn/marketplace, có ngày hiệu lực và citation. Bước tiếp theo là corpus vi phạm nội bộ được duyệt gồm case đã xử lý và takedown có căn cứ. `TakenDownDesigns.history/record/undo` và feedback qua ADR-145 có thể cung cấp tín hiệu sau khi xác minh. Mỗi case có scope, căn cứ, người duyệt, phiên bản, trạng thái thu hồi và retention. False positive hoặc takedown đơn lẻ là dữ liệu cần đánh giá. Giữ tách khỏi policy và quyền xuất. Chỉ project được phép hoặc corpus tenant đã phê duyệt có thể truy xuất. Tách các tập EVAL và RAG để tránh rò rỉ nhãn. [TakenDownDesigns.java](../../api/src/main/java/com/thanhdatpb/listingguard/api/workspace/takedown/TakenDownDesigns.java) [ToolCatalog.java](../../mcp-server/src/main/java/com/thanhdatpb/listingguard/mcp/ToolCatalog.java) [ADR-145](../adr/ADR-145-review-a-listing-from-a-chat.md)
 
 Embedding chỉ dùng cho policy/KB chọn lọc, benchmark retrieval trước khi tăng corpus. Scanner exact/fuzzy/phonetic và index hiện hành là baseline. Không embedding toàn bộ catalog nếu chưa có benchmark có đối chứng về recall, latency, disk, RSS, chi phí và hiệu quả trên case khó. [TrademarkScanner.java](../../trademark-scanner/src/main/java/com/thanhdatpb/listingguard/trademark/TrademarkScanner.java) [FuzzyTrademarkIndex.java](../../trademark-scanner/src/main/java/com/thanhdatpb/listingguard/trademark/index/FuzzyTrademarkIndex.java)

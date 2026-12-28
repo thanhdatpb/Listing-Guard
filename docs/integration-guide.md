@@ -1534,6 +1534,11 @@ links each explanation to a cause through the same `feedback` address. Review `m
 next action when deciding what to verify. The operator controls which client keys can use the advisory.
 [Context Intelligence](architecture/ai-context-intelligence.md)
 
+In a configured fixture tenant, `advisory.knowledgeReading` adds optional source references and reviewer guidance.
+Join each row using its `finding` address. `CONFLICT` asks for human review and includes citations from both outcomes.
+`ABSTAINED` and `UNAVAILABLE` carry no citations. A `SYNTHETIC_FIXTURE` citation identifies a test source. The source's
+numeric document and chunk IDs, revision and hash can be verified by the authorized operator. [AI-KB01](architecture/internal-ip-knowledge-base.md)
+
 ## Finding feedback
 
 Tell Listing Guard whether a finding was right (ADR-034, [feedback.md](feedback.md)). Nothing about the result or the rules changes; the
