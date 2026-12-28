@@ -28,11 +28,15 @@ image=$(sed -n '/^  postgres:/,/^  [a-z]/s/^    image: //p' "$ROOT/docker-compos
 [[ -n $image ]] || { echo 'Could not find postgres image' >&2; exit 1; }
 port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')
 docker run -d --name "$container" -p "127.0.0.1:$port:5432" -e POSTGRES_PASSWORD=restore-drill-only -e POSTGRES_USER=drill -e POSTGRES_DB=drill "$image" >/dev/null
+# The entrypoint's temporary bootstrap server accepts socket connections before the final server starts.
 for _ in {1..40}; do
-  docker exec "$container" pg_isready -U drill -d drill >/dev/null 2>&1 && break
+  docker exec "$container" pg_isready -q -h 127.0.0.1 -U drill -d drill && break
   sleep 1
 done
-docker exec "$container" pg_isready -U drill -d drill >/dev/null
+if ! readiness=$(docker exec "$container" pg_isready -h 127.0.0.1 -U drill -d drill 2>&1); then
+  printf 'Restore drill PostgreSQL did not become ready: %s\n' "$readiness" >&2
+  exit 1
+fi
 docker exec -i "$container" pg_restore -U drill -d drill --no-owner --no-acl < "$dump"
 docker exec "$container" psql -U drill -d drill -v ON_ERROR_STOP=1 -At -c \
   "SELECT tablename || ': ' || (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I', tablename), false, true, '')))[1]::text FROM pg_tables WHERE schemaname='public' AND tablename IN ('client','listing','workspace_listing','trademark_catalog_version','trademark_entry','check_run') ORDER BY tablename;"

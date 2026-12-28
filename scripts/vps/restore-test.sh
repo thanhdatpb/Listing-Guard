@@ -45,6 +45,18 @@ grep -q 'role "report_reader" does not exist' "$TMP/out" || fail 'phục hồi d
 # restore.sh thật: lệnh `docker compose ... exec -T postgres` của nó chạy trong container, stop và up không có gì để làm
 cat > "$TMP/bin/docker" <<'EOF'
 #!/usr/bin/env bash
+# Keep the drill's socket-only bootstrap server up long enough for a readiness probe to see it.
+if [[ $1 == run && ${4:-} == listing-guard-restore-drill-* ]]; then
+  shift
+  exec "$REAL_DOCKER" run --entrypoint bash "$@" -c '
+    echo "sleep 4" > /docker-entrypoint-initdb.d/hold-startup.sh
+    exec docker-entrypoint.sh postgres
+  '
+fi
+if [[ $1 == exec && ${2:-} == -i && ${3:-} == listing-guard-restore-drill-* && ${4:-} == pg_restore ]]; then
+  "$REAL_DOCKER" exec "$3" pg_isready -q -h 127.0.0.1 -U drill -d drill ||
+    { echo 'Restore started before PostgreSQL was ready over TCP' >&2; exit 1; }
+fi
 [[ $1 == compose ]] || exec "$REAL_DOCKER" "$@"
 shift
 while [[ $1 == --env-file || $1 == -f || $1 == --profile ]]; do shift 2; done
@@ -63,7 +75,7 @@ if ! python3 -c '' 2>/dev/null; then
   mkdir "$TMP/py"; printf '#!/usr/bin/env bash\nset -o pipefail\npython "$@" | tr -d "\\r"\n' > "$TMP/py/python3"; chmod +x "$TMP/py/python3"
   PATH=$TMP/py:$PATH
 fi
-ENV_FILE=$REPO/.env bash "$REPO/scripts/vps/restore-drill.sh" > "$TMP/out" 2>&1 || fail 'restore-drill.sh dừng'
+PATH=$TMP/bin:$PATH ENV_FILE=$REPO/.env bash "$REPO/scripts/vps/restore-drill.sh" > "$TMP/out" 2>&1 || fail 'restore-drill.sh dừng'
 grep -q 'Restore drill passed' "$TMP/out" || fail 'restore-drill.sh không nói đạt'
 
 echo 'restore-test: PASS'
