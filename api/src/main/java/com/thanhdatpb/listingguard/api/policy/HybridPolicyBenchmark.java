@@ -27,7 +27,7 @@ final class HybridPolicyBenchmark {
                 FROM policy_chunk c JOIN policy_document d ON d.id = c.document_id
                 CROSS JOIN plainto_tsquery('simple', ?) AS terms(query)
                 CROSS JOIN LATERAL (SELECT to_tsvector('simple', c.section_path || ' ' || c.content) AS tokens) search
-                WHERE c.marketplace_code = ? AND search.tokens @@ terms.query
+                WHERE c.marketplace_code = ? AND d.knowledge_client_id IS NULL AND search.tokens @@ terms.query
                 ORDER BY rank DESC, c.id
                 LIMIT ?
                 """, (rs, row) -> new RetrievedChunk(rs.getLong("id"), rs.getDouble("rank"),

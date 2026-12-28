@@ -27,7 +27,7 @@ final class PolicyBenchmarkProvenance {
         corpus = jdbc.query("""
                 SELECT d.source_file, d.title, d.version, d.source_hash, d.url, d.fetched_at, count(c.id) AS chunks
                 FROM policy_document d LEFT JOIN policy_chunk c ON c.document_id = d.id
-                WHERE d.marketplace_code = ?
+                WHERE d.marketplace_code = ? AND d.knowledge_client_id IS NULL
                 GROUP BY d.id ORDER BY d.source_file
                 """, (rs, row) -> new Document(new EvalReportWriter.CorpusRow(rs.getString("source_file"),
                         rs.getString("title"), rs.getString("version"), rs.getString("source_hash"), rs.getInt("chunks")),

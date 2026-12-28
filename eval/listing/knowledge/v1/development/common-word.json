@@ -1,0 +1,24 @@
+{
+  "id": "common-word",
+  "version": 1,
+  "title": "Synthetic common word case",
+  "domain": "REVIEW_DECISION",
+  "topic": "ORDINARY_USAGE",
+  "product": null,
+  "approval": "APPROVED",
+  "reviewer": "fixture-reviewer",
+  "effectiveOn": "2025-01-01",
+  "expiresOn": null,
+  "disposition": "CHECK",
+  "text": null,
+  "historicalCase": {
+    "originalFinding": "A common word had two plausible meanings in the fictional title.",
+    "availableEvidence": "An isolated token and a product description.",
+    "reviewerDecision": "The reviewer requested surrounding context.",
+    "rationale": "Ordinary ambiguity remained after reading the title.",
+    "catalogVersion": "fixture-catalog-01",
+    "rulesetVersion": "fixture-rules-01",
+    "resolution": "Request the original artwork and product description.",
+    "reviewedAt": "2025-01-01T13:45:00Z"
+  }
+}

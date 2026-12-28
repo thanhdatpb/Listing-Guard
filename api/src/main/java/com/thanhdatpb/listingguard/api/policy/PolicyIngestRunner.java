@@ -1,9 +1,13 @@
 package com.thanhdatpb.listingguard.api.policy;
 
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCatalogLock;
+import com.thanhdatpb.listingguard.api.policy.PolicyKnowledge.Scope;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
@@ -25,17 +29,54 @@ public class PolicyIngestRunner implements CommandLineRunner {
     private final PolicyProperties properties;
     private final TrademarkCatalogLock lock;
 
-    public PolicyIngestRunner(PolicyIngestService service, PolicyProperties properties, TrademarkCatalogLock lock) {
+    private final String knowledgeTenant;
+    private final String knowledgeProject;
+    private final String knowledgeMarketplace;
+
+    public PolicyIngestRunner(PolicyIngestService service, PolicyProperties properties, TrademarkCatalogLock lock,
+                              @Value("${listing-guard.knowledge.fixture-tenant:}") String knowledgeTenant,
+                              @Value("${listing-guard.knowledge.fixture-project:}") String knowledgeProject,
+                              @Value("${listing-guard.knowledge.fixture-marketplace:}") String knowledgeMarketplace) {
         this.service = service;
         this.properties = properties;
         this.lock = lock;
+        this.knowledgeTenant = knowledgeTenant;
+        this.knowledgeProject = knowledgeProject;
+        this.knowledgeMarketplace = knowledgeMarketplace;
     }
 
     @Override
     public void run(String... args) {
         try (var slot = lock.tryAcquireHeavy(TrademarkCatalogLock.Job.POLICY_INGEST).orElseThrow(
                 () -> new IllegalStateException("Heavy job slot busy; retry later."))) {
-            ingest();
+            var commands = Arrays.stream(args).filter(arg -> arg.startsWith("--knowledge-")).toList();
+            if (commands.isEmpty()) {
+                ingest();
+            } else if (commands.size() == 1) {
+                runKnowledge(commands.getFirst());
+            } else {
+                throw new IllegalArgumentException("Supply exactly one knowledge operation");
+            }
+        }
+    }
+
+    void runKnowledge(String command) {
+        if (knowledgeTenant.isBlank()) {
+            throw new IllegalStateException("Knowledge fixture operations require an explicit operator tenant");
+        }
+        var scope = new Scope(UUID.fromString(knowledgeTenant), knowledgeProject.isBlank() ? null : UUID.fromString(knowledgeProject),
+                knowledgeMarketplace);
+        if (command.startsWith("--knowledge-fixture=")) {
+            var result = service.ingestFixture(scope, Path.of(command.substring("--knowledge-fixture=".length())));
+            log.info("Knowledge fixture: {} ({} chunks)", result.outcome(), result.chunks());
+        } else if (command.startsWith("--knowledge-retire=")) {
+            String[] revision = command.substring("--knowledge-retire=".length()).split(":", -1);
+            if (revision.length != 2) {
+                throw new IllegalArgumentException("Knowledge retirement requires a document key and revision");
+            }
+            log.info("Knowledge fixture retired: {}", service.retireFixture(scope, revision[0], Integer.parseInt(revision[1])));
+        } else {
+            throw new IllegalArgumentException("Unknown knowledge operation");
         }
     }
 

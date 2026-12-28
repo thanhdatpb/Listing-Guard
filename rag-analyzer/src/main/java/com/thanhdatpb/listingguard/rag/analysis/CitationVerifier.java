@@ -110,7 +110,8 @@ public final class CitationVerifier {
         return new VerificationResult(kept, stats);
     }
 
-    private static boolean matchesSpan(String content, String quote, int start, int end) {
+    /** Checks a verbatim UTF-16 span without splitting a surrogate pair. */
+    public static boolean matchesSpan(String content, String quote, int start, int end) {
         return start >= 0 && end > start && end <= content.length()
                 && !Character.isLowSurrogate(content.charAt(start))
                 && !Character.isHighSurrogate(content.charAt(end - 1))

@@ -38,7 +38,7 @@ public class CorpusModelGuard {
         List<String> examples = new ArrayList<>();
         Set<String> storedModels = new LinkedHashSet<>();
         int[] mismatched = {0};
-        jdbc.query("SELECT marketplace_code, source_file, pipeline_version FROM policy_document ORDER BY id", rs -> {
+        jdbc.query("SELECT marketplace_code, source_file, pipeline_version FROM policy_document WHERE knowledge_client_id IS NULL ORDER BY id", rs -> {
             String pipelineVersion = rs.getString("pipeline_version");
             if (!PolicyIngestService.embeddedWith(pipelineVersion, current)) {
                 mismatched[0]++;

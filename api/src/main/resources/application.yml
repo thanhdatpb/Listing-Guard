@@ -596,6 +596,7 @@ listing-guard:
       input-usd-per-million: ${LISTING_GUARD_LLM_CONTEXT_INPUT_USD_PER_MILLION:0}
       output-usd-per-million: ${LISTING_GUARD_LLM_CONTEXT_OUTPUT_USD_PER_MILLION:0}
       policy-reading-enabled: ${LISTING_GUARD_LLM_CONTEXT_POLICY_READING_ENABLED:false}
+      knowledge-reading-enabled: ${LISTING_GUARD_LLM_CONTEXT_KNOWLEDGE_READING_ENABLED:false}
     # LLM rewrite suggestions (ADR-037, docs/llm.md): the console's "Gợi ý sửa" button. Off by default, and it also needs enabled=true above
     # and a provider with listing-text-allowed. When on, the title, tags and findings of a listing are sent to that provider each time a
     # seller presses the button.

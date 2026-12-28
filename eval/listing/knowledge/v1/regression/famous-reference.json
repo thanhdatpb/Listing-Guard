@@ -1,0 +1,24 @@
+{
+  "id": "famous-reference",
+  "version": 1,
+  "title": "Synthetic famous reference case",
+  "domain": "REVIEW_DECISION",
+  "topic": "BRAND_REFERENCE",
+  "product": null,
+  "approval": "APPROVED",
+  "reviewer": "fixture-reviewer",
+  "effectiveOn": "2025-01-01",
+  "expiresOn": null,
+  "disposition": "CHECK",
+  "text": null,
+  "historicalCase": {
+    "originalFinding": "A fictional famous brand reference appeared on a product label.",
+    "availableEvidence": "The reviewer saw a text capture and an incomplete image without proof of affiliation.",
+    "reviewerDecision": "The review stayed open pending verification of the brand relationship.",
+    "rationale": "The brand reference was visible but the seller's relationship with the brand was unknown.",
+    "catalogVersion": "fixture-catalog-01",
+    "rulesetVersion": "fixture-rules-01",
+    "resolution": "Request the original design and independently verify the relationship.",
+    "reviewedAt": "2025-01-01T13:45:00Z"
+  }
+}

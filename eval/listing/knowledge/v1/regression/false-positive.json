@@ -1,0 +1,24 @@
+{
+  "id": "false-positive",
+  "version": 1,
+  "title": "Synthetic false positive case",
+  "domain": "FALSE_POSITIVE_FEEDBACK",
+  "topic": "ORDINARY_USAGE",
+  "product": "mug",
+  "approval": "APPROVED",
+  "reviewer": "fixture-reviewer",
+  "effectiveOn": "2025-01-01",
+  "expiresOn": null,
+  "disposition": "ACCEPTED_IN_CASE",
+  "text": null,
+  "historicalCase": {
+    "originalFinding": "Ordinary wording was flagged in a fictional mug title.",
+    "availableEvidence": "A fictional product image and the phrase in its full sentence.",
+    "reviewerDecision": "The reviewer confirmed this case as a false positive.",
+    "rationale": "The evidence showed a literal description in this case.",
+    "catalogVersion": "fixture-catalog-01",
+    "rulesetVersion": "fixture-rules-01",
+    "resolution": "Closed after a human reviewed the original evidence.",
+    "reviewedAt": "2025-01-01T13:45:00Z"
+  }
+}

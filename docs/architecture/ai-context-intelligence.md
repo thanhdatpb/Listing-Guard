@@ -58,6 +58,9 @@ và USD ước tính nếu khớp model được cấu hình qua `LISTING_GUARD_
 Số token của request thất bại hoặc bị hủy phụ thuộc dữ liệu provider trả về. Cờ policy reading mặc định tắt và
 phải được duyệt cùng embedding provider trước khi bật.
 
+AI-KB01 bổ sung trường tùy chọn `advisory.knowledgeReading` cho tenant thử nghiệm. Hướng dẫn và citation được
+server dựng sau bước Context Intelligence, dựa vào knowledge đã lọc scope. [Kho tri thức IP nội bộ](internal-ip-knowledge-base.md)
+
 ## Đánh giá và giới hạn
 
 Bộ v1 và expected results của PR 07 được giữ nguyên. Test gate xuất thêm `production-context.json` dưới
