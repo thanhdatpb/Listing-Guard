@@ -130,15 +130,29 @@ public class TrademarkCatalogImporter {
      */
     public Result importCatalog(CatalogManifest.Entry entry, Path rawDir, TextNormalizer normalizer,
                                 NormalizationIdentity identity) {
+        return importCatalog(entry, rawDir, normalizer, identity, () -> {}, transactions);
+    }
+
+    /** The sync provides its deadline; the manual importer keeps its existing bounds. */
+    public Result importCatalog(CatalogManifest.Entry entry, Path rawDir, TextNormalizer normalizer,
+                                NormalizationIdentity identity, Runnable guard, int timeoutSeconds) {
+        TransactionTemplate bounded = new TransactionTemplate(transactions.getTransactionManager());
+        bounded.setTimeout(timeoutSeconds);
+        return importCatalog(entry, rawDir, normalizer, identity, guard, bounded);
+    }
+
+    private Result importCatalog(CatalogManifest.Entry entry, Path rawDir, TextNormalizer normalizer,
+                                 NormalizationIdentity identity, Runnable guard, TransactionTemplate transaction) {
         // a changed or missing file refuses the catalog before the database is touched
         CatalogImport.verifyFiles(entry, rawDir);
+        guard.run();
         CatalogHeader header = CatalogImport.header(entry, identity);
         Result result;
         try {
-            result = transactions.execute(status -> importOrConfirm(entry, rawDir, normalizer, header));
+            result = importTransaction(entry, rawDir, normalizer, header, guard, transaction);
         } catch (DuplicateKeyException e) {
             // another process imported the same version between our read and write; it is the same import
-            result = transactions.execute(status -> importOrConfirm(entry, rawDir, normalizer, header));
+            result = importTransaction(entry, rawDir, normalizer, header, guard, transaction);
         }
         Counts counts = result.counts();
         log.info("Trademark catalog {}: {} (read {}, filtered {}, merged {}, loaded {})", header.version(),
@@ -146,8 +160,18 @@ public class TrademarkCatalogImporter {
         return result;
     }
 
+    private Result importTransaction(CatalogManifest.Entry entry, Path rawDir, TextNormalizer normalizer,
+                                     CatalogHeader header, Runnable guard, TransactionTemplate transaction) {
+        guard.run();
+        return transaction.execute(status -> {
+            Result imported = importOrConfirm(entry, rawDir, normalizer, header, guard);
+            guard.run();
+            return imported;
+        });
+    }
+
     private Result importOrConfirm(CatalogManifest.Entry entry, Path rawDir, TextNormalizer normalizer,
-                                   CatalogHeader header) {
+                                   CatalogHeader header, Runnable guard) {
         List<Map<String, Object>> existing = jdbc.queryForList("""
                 SELECT id, label, source_name, source_reference, source_license, source_date, file_sha256,
                        format_version, filters_json, pack_id, normalization_version, normalization_hash,
@@ -168,7 +192,10 @@ public class TrademarkCatalogImporter {
 
         jdbc.execute(CREATE_STAGING);
         Stage stage = new Stage();
-        CatalogImport.ScanResult scan = CatalogImport.scan(entry, rawDir, normalizer, stage::add);
+        CatalogImport.ScanResult scan = CatalogImport.scan(entry, rawDir, normalizer, record -> {
+            guard.run();
+            stage.add(record);
+        });
         stage.flush();
         if (scan.recordsKept() == 0) {
             throw CatalogImport.nothingLeft(header.label());

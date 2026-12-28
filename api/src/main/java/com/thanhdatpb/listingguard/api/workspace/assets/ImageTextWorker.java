@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.workspace.assets;
 
+import com.thanhdatpb.listingguard.api.trademark.TrademarkCatalogLock;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -16,12 +17,14 @@ public class ImageTextWorker implements SmartLifecycle {
     private static final Logger log = LoggerFactory.getLogger(ImageTextWorker.class);
 
     private final ImageTextReader reader;
+    private final TrademarkCatalogLock catalogLock;
     private final ImageTextProperties properties;
     private volatile ExecutorService executor;
     private volatile boolean running;
 
-    public ImageTextWorker(ImageTextReader reader, ImageTextProperties properties) {
+    public ImageTextWorker(ImageTextReader reader, ImageTextProperties properties, TrademarkCatalogLock catalogLock) {
         this.reader = reader;
+        this.catalogLock = catalogLock;
         this.properties = properties;
     }
 
@@ -47,7 +50,7 @@ public class ImageTextWorker implements SmartLifecycle {
         while (running) {
             boolean worked = false;
             try {
-                worked = reader.readNext();
+                worked = catalogLock.background(TrademarkCatalogLock.Job.OCR, reader::readNext);
             } catch (RuntimeException e) {
                 // the class only: the message of an error can hold a value
                 log.warn("Image text: {}", e.getClass().getSimpleName());

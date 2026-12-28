@@ -38,7 +38,7 @@ record UsptoSourceCoverage(String baseKind, String evidence, String sourceRevisi
         }
     }
 
-    static void verify(byte[] contents, LocalDate baseDate, List<SyncFile> base, List<SyncFile> dailies, LocalDate today) {
+    static UsptoSourceCoverage verify(byte[] contents, LocalDate baseDate, List<SyncFile> base, List<SyncFile> dailies, LocalDate today) {
         UsptoSourceCoverage manifest;
         try {
             manifest = JSON.readValue(contents, UsptoSourceCoverage.class);
@@ -55,6 +55,7 @@ record UsptoSourceCoverage(String baseKind, String evidence, String sourceRevisi
             throw new IllegalArgumentException("Source coverage requires a recorded source revision.");
         }
         manifest.verifyInputs(baseDate, base, dailies, today);
+        return manifest;
     }
 
     private void verifyInputs(LocalDate baseDate, List<SyncFile> base, List<SyncFile> dailies, LocalDate today) {

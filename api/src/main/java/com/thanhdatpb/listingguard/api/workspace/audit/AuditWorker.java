@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.workspace.audit;
 
+import com.thanhdatpb.listingguard.api.trademark.TrademarkCatalogLock;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -21,13 +22,15 @@ public class AuditWorker implements SmartLifecycle {
     private static final Logger log = LoggerFactory.getLogger(AuditWorker.class);
 
     private final AuditRunner runner;
+    private final TrademarkCatalogLock catalogLock;
     private final AuditTriggers triggers;
     private final AuditProperties properties;
     private volatile ExecutorService executor;
     private volatile boolean running;
 
-    public AuditWorker(AuditRunner runner, AuditTriggers triggers, AuditProperties properties) {
+    public AuditWorker(AuditRunner runner, AuditTriggers triggers, AuditProperties properties, TrademarkCatalogLock catalogLock) {
         this.runner = runner;
+        this.catalogLock = catalogLock;
         this.triggers = triggers;
         this.properties = properties;
     }
@@ -58,7 +61,7 @@ public class AuditWorker implements SmartLifecycle {
     private void work() {
         while (running) {
             try {
-                if (!runner.runNext()) {
+                if (!runNext()) {
                     Thread.sleep(properties.pollInterval().toMillis());
                 }
             } catch (InterruptedException e) {
@@ -98,10 +101,14 @@ public class AuditWorker implements SmartLifecycle {
     /** Works the queue until it is empty, in the caller's thread; returns how many runs it worked. For a test and for a one-off. */
     public int drain() {
         int worked = 0;
-        while (runner.runNext()) {
+        while (runNext()) {
             worked++;
         }
         return worked;
+    }
+
+    private boolean runNext() {
+        return catalogLock.background(TrademarkCatalogLock.Job.REAUDIT, runner::runNext);
     }
 
     @Override

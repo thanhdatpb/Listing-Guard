@@ -289,6 +289,11 @@ public class UsptoBulkClient {
      * then renamed. A failed attempt leaves no file.
      */
     public Downloaded download(String product, RemoteFile file, Path target, Verifier verifier) throws DownloadException {
+        return download(product, file, target, verifier, () -> {}, () -> {}, settings.maxAttempts());
+    }
+
+    Downloaded download(String product, RemoteFile file, Path target, Verifier verifier, Runnable guard,
+                        Runnable started, int attempts) throws DownloadException {
         URI uri = file.uri() != null ? file.uri()
                 : onBase(settings.filePath().replace("{product}", encode(product)).replace("{file}", encode(file.name())),
                 null);
@@ -299,11 +304,13 @@ public class UsptoBulkClient {
                     + " bytes, more than listing-guard.trademark.uspto.sync.download.max-file-size ("
                     + settings.maxFileSize().toBytes() + " bytes).", 0);
         }
-        return withRetries(what, attempt -> {
+        return withRetries(what, Math.min(attempts, settings.maxAttempts()), attempt -> {
+            guard.run();
+            started.run();
             HttpURLConnection connection = connect(uri, what, attempt);
             try {
                 check(connection, what, attempt);
-                return receive(connection, file, part, target, verifier, what, attempt);
+                return receive(connection, file, part, target, verifier, guard, what, attempt);
             } finally {
                 connection.disconnect();
                 Files.deleteIfExists(part);
@@ -311,7 +318,7 @@ public class UsptoBulkClient {
         });
     }
 
-    private Downloaded receive(HttpURLConnection connection, RemoteFile file, Path part, Path target, Verifier verifier,
+    private Downloaded receive(HttpURLConnection connection, RemoteFile file, Path part, Path target, Verifier verifier, Runnable guard,
                                String what, int attempt) throws IOException, DownloadException, Retryable {
         long max = settings.maxFileSize().toBytes();
         long declared = connection.getContentLengthLong();
@@ -327,6 +334,7 @@ public class UsptoBulkClient {
             byte[] buffer = new byte[BUFFER_BYTES];
             int n;
             while ((n = in.read(buffer)) >= 0) {
+                guard.run();
                 count += n;
                 if (count > max) {
                     throw new DownloadException(DownloadException.Reason.FAILED, what + " is larger than "
@@ -367,7 +375,7 @@ public class UsptoBulkClient {
         return new Downloaded(count, HexFormat.of().formatHex(sha256.digest()), attempt);
     }
 
-    private static String normalizeChecksum(String value) {
+    static String normalizeChecksum(String value) {
         String text = value.trim().toLowerCase(Locale.ROOT);
         int colon = text.indexOf(':');
         return colon >= 0 ? text.substring(colon + 1) : text;
@@ -376,17 +384,21 @@ public class UsptoBulkClient {
     // --- one exchange ---
 
     private <T> T withRetries(String what, Attempt<T> attempt) throws DownloadException {
+        return withRetries(what, settings.maxAttempts(), attempt);
+    }
+
+    private <T> T withRetries(String what, int attempts, Attempt<T> attempt) throws DownloadException {
         GATE.lock();
         try {
-            return withRetriesLocked(what, attempt);
+            return withRetriesLocked(what, attempts, attempt);
         } finally {
             GATE.unlock();
         }
     }
 
-    private <T> T withRetriesLocked(String what, Attempt<T> attempt) throws DownloadException {
+    private <T> T withRetriesLocked(String what, int attempts, Attempt<T> attempt) throws DownloadException {
         String last = null;
-        for (int n = 1; n <= settings.maxAttempts(); n++) {
+        for (int n = 1; n <= attempts; n++) {
             Duration wait;
             try {
                 return attempt.run(n);
@@ -406,12 +418,12 @@ public class UsptoBulkClient {
                 last = what + ": " + describe(e);
                 wait = backoff(n);
             }
-            if (n < settings.maxAttempts()) {
+            if (n < attempts) {
                 sleep(wait, what, n);
             }
         }
-        throw new DownloadException(DownloadException.Reason.FAILED, scrub(what + ": failed after " + settings.maxAttempts()
-                + " attempts; last: " + last), settings.maxAttempts());
+        throw new DownloadException(DownloadException.Reason.FAILED, scrub(what + ": failed after " + attempts
+                + " attempts; last: " + last), attempts);
     }
 
     private Duration backoff(int attempt) {

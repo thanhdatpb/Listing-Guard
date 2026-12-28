@@ -136,7 +136,7 @@ public final class AdminCommands {
             }
             case "review stats" -> reviewStats(arguments);
             case "plan set" -> setPlan(argument(args, 2, "a client name"), argument(args, 3, "a plan"));
-            case "catalog list", "catalog activate", "catalog rollback", "catalog common-words", "catalog word-counts" -> {
+            case "catalog list", "catalog activate", "catalog rollback", "catalog common-words", "catalog word-counts", "catalog sync-status" -> {
                 if (catalog == null) {
                     throw usage("The catalog commands are not available here.");
                 }

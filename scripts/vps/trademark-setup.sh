@@ -4,6 +4,7 @@
 #
 #   trademark-setup.sh status                    đang bật gì, có gì trong database (chỉ đọc)
 #   trademark-setup.sh words                     tải danh sách từ thông thường SCOWL, kiểm SHA-256, dựng và nạp; đếm từ của các catalog chưa đếm
+#   trademark-setup.sh catalog latest --discover chỉ đọc revision, watermark và manifest dự kiến của Hugging Face
 #   trademark-setup.sh catalog latest            bản mới nhất của dataset: tải, chuyển đổi, nhập, xem trước listing đổi mức, giữ catalog đang dùng
 #   trademark-setup.sh catalog <file.jsonl> [--pin] [--label=<tên>] [--source-date=yyyy-mm-dd] [--license=<điều khoản>]
 #                              [--source=<tên nguồn>] [--url=<địa chỉ nguồn>] [--classes=14,16,...]
@@ -315,8 +316,8 @@ pin_catalog() {   # $1 bản trong database, hoặc @follow, @none
 IMPORTED_VERSION=''
 cmd_catalog() {
   if [[ ${1:-} == latest ]]; then
-    (( $# == 1 )) || die "catalog latest không nhận thêm tuỳ chọn nào ngoài --yes."
-    catalog_latest; return
+    [[ $# == 1 || ( $# == 2 && $2 == --discover ) ]] || die "catalog latest không nhận thêm tuỳ chọn nào ngoài --discover và --yes."
+    catalog_latest "${2:-}"; return
   fi
   local file='' pin=0 back=0 label='' date='' license='' source='' url='' classes='' arg
   for arg in "$@"; do
@@ -481,8 +482,10 @@ PY
 catalog_latest() {
   command -v python3 >/dev/null || die "Cần python3."
   mkdir -p "$STATE"; chmod 700 "$STATE"
-  local rev license license_name day month served preview=0
-  served=$(served_date) || die "Không đọc được database. API và Postgres có đang chạy không?"
+  local rev license license_name day month served='' preview=0
+  if [[ $1 != --discover ]]; then
+    served=$(served_date) || die "Không đọc được database. API và Postgres có đang chạy không?"
+  fi
 
   dataset_get "api/datasets/$DATASET/revision/main" "$STATE/dataset.json"
   read -r rev license license_name < <(python3 -I - "$STATE/dataset.json" <<'PY'
@@ -512,22 +515,37 @@ PY
 import json, re, sys
 keep = {"lookups/status_codes.csv", "lookups/_sources.json", "profile/build_lineage.json"}
 tables = set()
+seen = set()
 for entry in json.load(open(sys.argv[1], encoding="utf-8")):
     path = entry.get("path", "")
     table = re.fullmatch(r"data/(case_file|intl_class)/[A-Za-z0-9._-]+\.parquet", path)
     if entry.get("type") != "file" or not (table or path in keep):
         continue
+    if path in seen:
+        sys.exit(1)
+    seen.add(path)
     lfs = entry.get("lfs") or {}
     kind, digest = ("sha256", lfs.get("oid", "")) if lfs else ("git", entry.get("oid", ""))
     size = int(lfs.get("size", entry.get("size", -1)))
-    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", digest) or size < 0:
+    length = 64 if lfs else 40
+    if not re.fullmatch(r"[0-9a-f]{%d}" % length, digest) or size < 0:
         sys.exit(1)
     if table:
         tables.add(table.group(1))
     print(path, size, kind, digest)
-if tables != {"case_file", "intl_class"}:
+if tables != {"case_file", "intl_class"} or not keep <= seen:
     sys.exit(1)
 PY
+
+  if [[ $1 == --discover ]]; then
+    local manifest_sha files
+    manifest_sha=$(LC_ALL=C sort "$STATE/dataset-files" | sha256sum | cut -d' ' -f1)
+    files=$(wc -l < "$STATE/dataset-files")
+    say "Hugging Face (bản dựng lại): revision $rev, watermark do nguồn công bố $day."
+    echo "  Manifest dự kiến ($files file, SHA-256 $manifest_sha): $STATE/dataset-files"
+    echo "  Chưa đối chiếu độ phủ với USPTO và chưa kiểm tra bytes dữ liệu."
+    return 0
+  fi
 
   # thư mục của riêng bản này: hai bản của một tháng không trộn file
   local raw=$REPO/catalogs/raw dir out total=0 remaining=0 path size kind hash have

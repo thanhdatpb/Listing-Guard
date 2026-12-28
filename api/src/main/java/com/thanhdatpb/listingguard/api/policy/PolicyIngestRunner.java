@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.policy;
 
+import com.thanhdatpb.listingguard.api.trademark.TrademarkCatalogLock;
 import java.nio.file.Path;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,14 +23,23 @@ public class PolicyIngestRunner implements CommandLineRunner {
 
     private final PolicyIngestService service;
     private final PolicyProperties properties;
+    private final TrademarkCatalogLock lock;
 
-    public PolicyIngestRunner(PolicyIngestService service, PolicyProperties properties) {
+    public PolicyIngestRunner(PolicyIngestService service, PolicyProperties properties, TrademarkCatalogLock lock) {
         this.service = service;
         this.properties = properties;
+        this.lock = lock;
     }
 
     @Override
     public void run(String... args) {
+        try (var slot = lock.tryAcquireHeavy(TrademarkCatalogLock.Job.POLICY_INGEST).orElseThrow(
+                () -> new IllegalStateException("Heavy job slot busy; retry later."))) {
+            ingest();
+        }
+    }
+
+    private void ingest() {
         Path dir = Path.of(properties.dir());
         log.info("Ingesting policies from {}", dir.toAbsolutePath());
         PolicyIngestService.Report report = service.ingest(dir);

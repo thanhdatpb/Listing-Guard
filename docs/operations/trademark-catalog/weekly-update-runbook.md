@@ -18,3 +18,5 @@ docker compose -f docker-compose.prod.yml --profile prod --profile admin run --r
 ```
 
 Với chế độ ghim, một đợt nhập giữ nguyên pin. Việc chuyển bản là thao tác cấu hình được duyệt riêng. Xác nhận runtime trên từng instance, so dữ liệu đọc được trong [runbook VPS](../trademark-readiness/05-vps-verification-runbook.md), sau đó theo [quy trình kiểm chứng audit](re-audit-verification.md).
+
+Xem [trạng thái checkpoint và điều phối](auto-sync-recovery.md) để đọc tiến độ đồng bộ và biết khi nào nên chạy lại.

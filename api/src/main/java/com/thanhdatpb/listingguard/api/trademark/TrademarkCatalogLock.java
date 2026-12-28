@@ -5,7 +5,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import javax.sql.DataSource;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
@@ -25,35 +27,103 @@ public class TrademarkCatalogLock {
     /** "SYNC" */
     public static final int KEY_LOW = 1398361667;
 
+    public static final int HEAVY_KEY_LOW = 1212500566;
+
+    public enum Job { SYNC, IMPORT, CONVERSION, POLICY_INGEST, ACTIVATION, WORD_COUNTS, PREVIEW, REAUDIT, OCR }
+
     private final DataSource dataSource;
 
-    public TrademarkCatalogLock(DataSource dataSource) {
+    private final boolean backgroundEnabled;
+
+    public TrademarkCatalogLock(DataSource dataSource,
+            @Value("${listing-guard.trademark.heavy-slot.background-enabled:false}") boolean backgroundEnabled) {
         this.dataSource = dataSource;
+        this.backgroundEnabled = backgroundEnabled;
     }
 
     /** The lock, held until closed; empty when another session holds it. */
     public Optional<Held> tryAcquire() {
+        return tryAcquire(KEY_LOW, null);
+    }
+
+    /** A separate exclusive slot for participating batch operations, held across the work rather than per query. */
+    public Optional<Held> tryAcquireHeavy(Job job) {
+        return tryAcquire(HEAVY_KEY_LOW, job);
+    }
+
+    Optional<Job> heavyOwner(org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        return jdbc.query("""
+                SELECT a.application_name
+                FROM pg_locks l JOIN pg_stat_activity a USING (pid)
+                WHERE l.locktype = 'advisory' AND l.granted AND l.objsubid = 2
+                  AND l.classid = ?::oid AND l.objid = ?::oid
+                  AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database())""",
+                (rs, n) -> rs.getString(1), KEY_HIGH, HEAVY_KEY_LOW).stream()
+                .flatMap(name -> java.util.Arrays.stream(Job.values()).filter(job -> ("lg-heavy:" + job.name()).equals(name)))
+                .findFirst();
+    }
+
+    /** Check admission before claiming queue work. A busy slot is treated like an empty queue by the existing poller. */
+    public boolean background(Job job, BooleanSupplier work) {
+        if (!backgroundEnabled) {
+            return work.getAsBoolean();
+        }
+        Optional<Held> slot = tryAcquireHeavy(job);
+        if (slot.isEmpty()) {
+            return false;
+        }
+        try (Held held = slot.get()) {
+            return work.getAsBoolean();
+        }
+    }
+
+    private Optional<Held> tryAcquire(int key, Job job) {
         Connection connection = null;
         try {
             connection = dataSource.getConnection();
             connection.setAutoCommit(true);
-            boolean locked;
-            try (PreparedStatement statement = connection.prepareStatement("SELECT pg_try_advisory_lock(?, ?)")) {
-                statement.setInt(1, KEY_HIGH);
-                statement.setInt(2, KEY_LOW);
-                try (ResultSet rows = statement.executeQuery()) {
-                    rows.next();
-                    locked = rows.getBoolean(1);
-                }
+            if (job != null) {
+                // setClientInfo is restored before returning a pooled JDBC connection.
+                String previousName = connection.getClientInfo("ApplicationName");
+                connection.setClientInfo("ApplicationName", "lg-heavy:" + job.name());
+                return acquire(connection, key, previousName, true);
             }
-            if (!locked) {
-                connection.close();
-                return Optional.empty();
-            }
-            return Optional.of(new Held(connection));
+            return acquire(connection, key, null, false);
         } catch (SQLException e) {
+            abort(connection);
             closeQuietly(connection);
-            throw new IllegalStateException("Cannot take the USPTO sync lock: " + e.getMessage(), e);
+            throw new IllegalStateException("Cannot acquire catalog coordination lock", e);
+        }
+    }
+
+    private static Optional<Held> acquire(Connection connection, int key, String previousName, boolean named)
+            throws SQLException {
+        boolean locked;
+        try (PreparedStatement statement = connection.prepareStatement("SELECT pg_try_advisory_lock(?, ?)")) {
+            statement.setInt(1, KEY_HIGH);
+            statement.setInt(2, key);
+            try (ResultSet rows = statement.executeQuery()) {
+                rows.next();
+                locked = rows.getBoolean(1);
+            }
+        }
+        if (!locked) {
+            if (named) {
+                connection.setClientInfo("ApplicationName", previousName);
+            }
+            connection.close();
+            return Optional.empty();
+        }
+        return Optional.of(new Held(connection, key, previousName, named));
+    }
+
+    private static void abort(Connection connection) {
+        if (connection != null) {
+            try {
+                connection.abort(Runnable::run);
+            } catch (SQLException ignored) {
+                // Still close the connection.
+            }
         }
     }
 
@@ -70,10 +140,16 @@ public class TrademarkCatalogLock {
     /** The held lock; closing it releases the lock and returns the connection. */
     public static final class Held implements AutoCloseable {
         private final Connection connection;
+        private final int key;
+        private final String previousName;
+        private final boolean named;
         private boolean closed;
 
-        private Held(Connection connection) {
+        private Held(Connection connection, int key, String previousName, boolean named) {
             this.connection = connection;
+            this.key = key;
+            this.previousName = previousName;
+            this.named = named;
         }
 
         @Override
@@ -84,10 +160,13 @@ public class TrademarkCatalogLock {
             closed = true;
             try (PreparedStatement statement = connection.prepareStatement("SELECT pg_advisory_unlock(?, ?)")) {
                 statement.setInt(1, KEY_HIGH);
-                statement.setInt(2, KEY_LOW);
+                statement.setInt(2, key);
                 statement.execute();
+                if (named) {
+                    connection.setClientInfo("ApplicationName", previousName);
+                }
             } catch (SQLException ignored) {
-                // the lock goes with the session when the connection is closed below
+                abort(connection);
             } finally {
                 closeQuietly(connection);
             }

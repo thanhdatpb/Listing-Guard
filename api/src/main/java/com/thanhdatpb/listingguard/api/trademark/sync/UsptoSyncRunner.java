@@ -87,10 +87,10 @@ public class UsptoSyncRunner implements ApplicationRunner {
         UsptoBulkClient client = download.enabled() && options.inputDir() == null
                 ? new UsptoBulkClient(download, Clock.systemUTC(), duration -> Thread.sleep(duration.toMillis()))
                 : null;
-        log.info("uspto-sync: {}; download {} (base {}, key {}); keep {} catalog versions. The ODP endpoints and the "
+        log.info("uspto-sync: {}; download {} (host {}, key {}); keep {} catalog versions. The ODP endpoints and the "
                         + "converter are unverified against real data (ADR-009).",
                 options.inputDir() != null ? "files of " + options.inputDir() : "no input folder",
-                download.enabled() ? "on" : "off", download.baseUrl(), download.hasKey() ? "set" : "empty",
+                download.enabled() ? "on" : "off", java.net.URI.create(download.baseUrl()).getHost(), download.hasKey() ? "set" : "empty",
                 properties.keepVersions());
 
         UsptoSyncJob.Result result = new UsptoSyncJob(properties, convert, trademark, rulesets, resources, store, importer,
