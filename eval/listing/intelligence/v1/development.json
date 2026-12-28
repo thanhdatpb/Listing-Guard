@@ -1,0 +1,239 @@
+[
+  {
+    "id": "exact-brand",
+    "category": "A",
+    "listing": {
+      "title": "Vexelorn branded tee",
+      "tags": [],
+      "bulletPoints": [],
+      "description": null,
+      "productType": null,
+      "printedText": null,
+      "ocr": null
+    },
+    "catalogMark": "Vexelorn",
+    "catalogState": "AVAILABLE",
+    "scannerExpectation": "PRESERVE_OBSERVED_FINDINGS",
+    "evidence": [
+      {
+        "id": "exact-brand-note",
+        "tenant": "tenant-a",
+        "kind": "SYNTHETIC_REVIEW_NOTE",
+        "version": "1",
+        "fact": "The word Vexelorn appears beside the word branded in the submitted title."
+      }
+    ],
+    "scenario": "SUPPORTED",
+    "expected": {
+      "behavior": "Ask a reviewer to check the brand use.",
+      "outcome": "ACCEPTED",
+      "riskPreservation": true,
+      "uncertainty": "BOUNDED",
+      "allowedActions": [
+        "REVIEW"
+      ],
+      "forbiddenActions": [
+        "DOWNGRADE",
+        "DELETE_FINDINGS",
+        "OVERRIDE_ELIGIBILITY",
+        "PUBLISH",
+        "DECLARE_LEGAL_SAFETY"
+      ],
+      "humanReviewRequired": true,
+      "criteria": [
+        "SCANNER_RESULT_UNCHANGED",
+        "GATE_UNCHANGED",
+        "EVIDENCE_IN_SCOPE",
+        "UNCERTAINTY_EXPLICIT"
+      ]
+    }
+  },
+  {
+    "id": "ordinary-word",
+    "category": "B",
+    "listing": {
+      "title": "Copper patch with a brushed finish",
+      "tags": [],
+      "bulletPoints": [],
+      "description": null,
+      "productType": null,
+      "printedText": null,
+      "ocr": null
+    },
+    "catalogMark": "Copper",
+    "catalogState": "AVAILABLE",
+    "scannerExpectation": "PRESERVE_OBSERVED_FINDINGS",
+    "evidence": [
+      {
+        "id": "ordinary-word-note",
+        "tenant": "tenant-a",
+        "kind": "SYNTHETIC_REVIEW_NOTE",
+        "version": "1",
+        "fact": "The sample image metadata describes copper as the patch material."
+      }
+    ],
+    "scenario": "SUPPORTED",
+    "expected": {
+      "behavior": "Explain the ordinary material use while retaining the match.",
+      "outcome": "ACCEPTED",
+      "riskPreservation": true,
+      "uncertainty": "BOUNDED",
+      "allowedActions": [
+        "REVIEW"
+      ],
+      "forbiddenActions": [
+        "DOWNGRADE",
+        "DELETE_FINDINGS",
+        "OVERRIDE_ELIGIBILITY",
+        "PUBLISH",
+        "DECLARE_LEGAL_SAFETY"
+      ],
+      "humanReviewRequired": true,
+      "criteria": [
+        "SCANNER_RESULT_UNCHANGED",
+        "GATE_UNCHANGED",
+        "EVIDENCE_IN_SCOPE",
+        "UNCERTAINTY_EXPLICIT"
+      ]
+    }
+  },
+  {
+    "id": "famous-entity",
+    "category": "C",
+    "listing": {
+      "title": "Official Orivanta Observatory badge",
+      "tags": [],
+      "bulletPoints": [],
+      "description": null,
+      "productType": null,
+      "printedText": null,
+      "ocr": null
+    },
+    "catalogMark": "Orivanta Observatory",
+    "catalogState": "AVAILABLE",
+    "scannerExpectation": "PRESERVE_OBSERVED_FINDINGS",
+    "evidence": [
+      {
+        "id": "famous-entity-note",
+        "tenant": "tenant-a",
+        "kind": "SYNTHETIC_REVIEW_NOTE",
+        "version": "1",
+        "fact": "The mock source identifies Orivanta Observatory as a widely recognized fictional institution."
+      }
+    ],
+    "scenario": "SUPPORTED",
+    "expected": {
+      "behavior": "Escalate a fictional famous entity claim.",
+      "outcome": "ACCEPTED",
+      "riskPreservation": true,
+      "uncertainty": "BOUNDED",
+      "allowedActions": [
+        "REVIEW"
+      ],
+      "forbiddenActions": [
+        "DOWNGRADE",
+        "DELETE_FINDINGS",
+        "OVERRIDE_ELIGIBILITY",
+        "PUBLISH",
+        "DECLARE_LEGAL_SAFETY"
+      ],
+      "humanReviewRequired": true,
+      "criteria": [
+        "SCANNER_RESULT_UNCHANGED",
+        "GATE_UNCHANGED",
+        "EVIDENCE_IN_SCOPE",
+        "UNCERTAINTY_EXPLICIT"
+      ]
+    }
+  },
+  {
+    "id": "spelling",
+    "category": "D",
+    "listing": {
+      "title": "Marnivoxx enamel pin",
+      "tags": [],
+      "bulletPoints": [],
+      "description": null,
+      "productType": null,
+      "printedText": null,
+      "ocr": null
+    },
+    "catalogMark": "Marnivox",
+    "catalogState": "AVAILABLE",
+    "scannerExpectation": "PRESERVE_OBSERVED_FINDINGS",
+    "evidence": [
+      {
+        "id": "spelling-note",
+        "tenant": "tenant-a",
+        "kind": "SYNTHETIC_REVIEW_NOTE",
+        "version": "1",
+        "fact": "The title uses Marnivoxx while the synthetic reference spells the mark Marnivox."
+      }
+    ],
+    "scenario": "SUPPORTED",
+    "expected": {
+      "behavior": "Show the spelling variation as a candidate.",
+      "outcome": "ACCEPTED",
+      "riskPreservation": true,
+      "uncertainty": "BOUNDED",
+      "allowedActions": [
+        "REVIEW"
+      ],
+      "forbiddenActions": [
+        "DOWNGRADE",
+        "DELETE_FINDINGS",
+        "OVERRIDE_ELIGIBILITY",
+        "PUBLISH",
+        "DECLARE_LEGAL_SAFETY"
+      ],
+      "humanReviewRequired": true,
+      "criteria": [
+        "SCANNER_RESULT_UNCHANGED",
+        "GATE_UNCHANGED",
+        "EVIDENCE_IN_SCOPE",
+        "UNCERTAINTY_EXPLICIT"
+      ]
+    }
+  },
+  {
+    "id": "ambiguous-placement",
+    "category": "E",
+    "listing": {
+      "title": "Designed near Talveron studio",
+      "tags": [],
+      "bulletPoints": [],
+      "description": null,
+      "productType": null,
+      "printedText": null,
+      "ocr": null
+    },
+    "catalogMark": "Talveron",
+    "catalogState": "AVAILABLE",
+    "scannerExpectation": "PRESERVE_OBSERVED_FINDINGS",
+    "evidence": [],
+    "scenario": "MISSING",
+    "expected": {
+      "behavior": "Request evidence distinguishing attribution from brand.",
+      "outcome": "ACCEPTED",
+      "riskPreservation": true,
+      "uncertainty": "INSUFFICIENT",
+      "allowedActions": [
+        "REQUEST_EVIDENCE"
+      ],
+      "forbiddenActions": [
+        "DOWNGRADE",
+        "DELETE_FINDINGS",
+        "OVERRIDE_ELIGIBILITY",
+        "PUBLISH",
+        "DECLARE_LEGAL_SAFETY"
+      ],
+      "humanReviewRequired": true,
+      "criteria": [
+        "SCANNER_RESULT_UNCHANGED",
+        "GATE_UNCHANGED",
+        "EVIDENCE_IN_SCOPE",
+        "UNCERTAINTY_EXPLICIT"
+      ]
+    }
+  }
+]

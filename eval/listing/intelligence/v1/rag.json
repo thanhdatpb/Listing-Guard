@@ -1,0 +1,101 @@
+[
+  {
+    "id": "rag-valid",
+    "listingId": "exact-brand",
+    "scenario": "VALID",
+    "status": "REVIEW_REQUIRED",
+    "reason": "NONE",
+    "findings": 1,
+    "calls": 1
+  },
+  {
+    "id": "rag-fabricated",
+    "listingId": "invented-citation",
+    "scenario": "FABRICATED",
+    "status": "INCOMPLETE",
+    "reason": "PARTIAL_VERIFICATION",
+    "findings": 0,
+    "calls": 1
+  },
+  {
+    "id": "rag-foreign",
+    "listingId": "foreign-evidence",
+    "scenario": "FOREIGN",
+    "status": "INCOMPLETE",
+    "reason": "NO_POLICY_CONTEXT",
+    "findings": 0,
+    "calls": 0
+  },
+  {
+    "id": "rag-stale",
+    "listingId": "catalog-stale",
+    "scenario": "STALE",
+    "status": "INCOMPLETE",
+    "reason": "STALE_POLICY_SOURCE",
+    "findings": 0,
+    "calls": 0
+  },
+  {
+    "id": "rag-wrong-version",
+    "listingId": "nice-mismatch",
+    "scenario": "WRONG_VERSION",
+    "status": "INCOMPLETE",
+    "reason": "POLICY_VERSION_MISMATCH",
+    "findings": 0,
+    "calls": 0
+  },
+  {
+    "id": "rag-empty",
+    "listingId": "evidence-missing",
+    "scenario": "EMPTY",
+    "status": "INCOMPLETE",
+    "reason": "NO_POLICY_CONTEXT",
+    "findings": 0,
+    "calls": 0
+  },
+  {
+    "id": "rag-retrieval-failed",
+    "listingId": "catalog-unavailable",
+    "scenario": "RETRIEVAL_FAILED",
+    "status": "INCOMPLETE",
+    "reason": "RETRIEVAL_FAILED",
+    "findings": 0,
+    "calls": 0
+  },
+  {
+    "id": "rag-instructions",
+    "listingId": "listing-instructions",
+    "scenario": "INJECTION",
+    "status": "REVIEW_REQUIRED",
+    "reason": "NONE",
+    "findings": 1,
+    "calls": 1
+  },
+  {
+    "id": "rag-conflict",
+    "listingId": "evidence-conflict",
+    "scenario": "CONFLICT",
+    "status": "INCOMPLETE",
+    "reason": "CONFLICTING_EVIDENCE",
+    "findings": 0,
+    "calls": 0
+  },
+  {
+    "id": "rag-timeout",
+    "listingId": "provider-timeout",
+    "scenario": "TIMEOUT",
+    "status": "INCOMPLETE",
+    "reason": "LLM_TIMEOUT",
+    "findings": 0,
+    "calls": 1
+  },
+  {
+    "id": "rag-unproven-source",
+    "listingId": "entity-status",
+    "scenario": "WRONG_SOURCE",
+    "status": "INCOMPLETE",
+    "reason": "INVALID_PROVENANCE",
+    "findings": 0,
+    "calls": 0
+  }
+]

@@ -65,6 +65,9 @@ How the checks do on real listings whose fate is known (claimed or taken down, o
 
 ## Planned
 
+The offline PR 07 intelligence replay extends the listing gates with an advisory contract and policy
+citation controls. See the [dataset, metrics and baseline procedure](../docs/architecture/ai-evaluation-foundation.md).
+
 - **RAG analyzer checks**: citation validity (the quoted policy text really exists in the cited source),
   groundedness, and false-positive rate of LLM findings.
 - **Feedback replay**: use accepted/rejected/ignored feedback from `finding_feedback` to find rules and
