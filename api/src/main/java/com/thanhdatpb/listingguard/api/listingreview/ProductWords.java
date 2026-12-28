@@ -45,6 +45,15 @@ final class ProductWords {
         return found.size() == 1 ? Optional.of(found.iterator().next()) : Optional.empty();
     }
 
+    static boolean mentionsType(String text, String productType) {
+        if (text == null) {
+            return false;
+        }
+        String normalized = spaced(text);
+        return WORDS.getOrDefault(productType, List.of()).stream()
+                .anyMatch(word -> normalized.contains(spaced(word)) || normalized.contains(spaced(word + "s")));
+    }
+
     private static Set<String> types(String text, boolean withoutMarks) {
         Set<String> found = new LinkedHashSet<>();
         WORDS.forEach((type, words) -> {

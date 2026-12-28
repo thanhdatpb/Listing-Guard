@@ -49,7 +49,11 @@ public final class LlmClient {
     }
 
     /** One call: why, what is asked, and which kinds of data the prompt contains. */
-    public record Call(String purpose, LlmRequest request, Set<LlmDataClass> data) {
+    public record Call(String purpose, LlmRequest request, Set<LlmDataClass> data, boolean cacheable) {
+
+        public Call(String purpose, LlmRequest request, Set<LlmDataClass> data) {
+            this(purpose, request, data, true);
+        }
 
         public Call {
             data = data.isEmpty() ? EnumSet.noneOf(LlmDataClass.class) : EnumSet.copyOf(data);
@@ -117,9 +121,12 @@ public final class LlmClient {
         }
         boolean failed = false;
         for (Endpoint endpoint : eligible) {
+            if (Thread.currentThread().isInterrupted()) {
+                break;
+            }
             String model = endpoint.provider().modelId();
-            String key = LlmCache.key(model, call.request());
-            Optional<String> hit = cache.get(key);
+            String key = call.cacheable() ? LlmCache.key(model, call.request()) : null;
+            Optional<String> hit = key == null ? Optional.empty() : cache.get(key);
             if (hit.isPresent()) {
                 audit(call, endpoint.id(), model, "CACHE_HIT", 0, 0);
                 return new Result(hit.get(), endpoint.id(), model, 0, 0, true);
@@ -136,7 +143,9 @@ public final class LlmClient {
             try {
                 LlmResponse response = endpoint.provider().complete(call.request());
                 usage.addTokens(endpoint.id(), day, response.inputTokens(), response.outputTokens());
-                cache.put(key, response.text());
+                if (key != null) {
+                    cache.put(key, response.text());
+                }
                 audit(call, endpoint.id(), model, "OK", response.inputTokens(), response.outputTokens());
                 return new Result(response.text(), endpoint.id(), model, response.inputTokens(), response.outputTokens(), false);
             } catch (LlmException e) {
@@ -150,7 +159,8 @@ public final class LlmClient {
                 audit(call, endpoint.id(), model, "FAILED:ERROR", 0, 0);
             }
         }
-        LlmUnavailableException.Reason reason = failed ? LlmUnavailableException.Reason.PROVIDERS_FAILED
+        LlmUnavailableException.Reason reason = failed || Thread.currentThread().isInterrupted()
+                ? LlmUnavailableException.Reason.PROVIDERS_FAILED
                 : LlmUnavailableException.Reason.QUOTA_EXHAUSTED;
         audit(call, "-", "-", "SKIPPED:" + reason, 0, 0);
         throw new LlmUnavailableException(reason);

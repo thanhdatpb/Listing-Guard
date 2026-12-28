@@ -25,6 +25,7 @@ import com.thanhdatpb.listingguard.trademark.MatchType;
 import com.thanhdatpb.listingguard.trademark.RiskLevel;
 import com.thanhdatpb.listingguard.trademark.TrademarkFinding;
 import com.thanhdatpb.listingguard.trademark.TrademarkResult;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -64,9 +65,12 @@ public class ListingReviewService {
     private final MarkOwners owners;
     private final ReviewSentences sentences;
     private final ReviewLog log;
+    private final ContextIntelligence intelligence;
+    private final ReviewContextEvidence contextEvidence;
 
     public ListingReviewService(CheckService checks, TrademarkCheckService trademarks, TrademarkRulesets rulesets, NormalizerRegistry normalizers,
-                                CatalogDates dates, MarkOwners owners, ReviewSentences sentences, ReviewLog log) {
+                                CatalogDates dates, MarkOwners owners, ReviewSentences sentences, ReviewLog log,
+                                ContextIntelligence intelligence, ReviewContextEvidence contextEvidence) {
         this.checks = checks;
         this.trademarks = trademarks;
         this.rulesets = rulesets;
@@ -75,11 +79,13 @@ public class ListingReviewService {
         this.owners = owners;
         this.sentences = sentences;
         this.log = log;
+        this.intelligence = intelligence;
+        this.contextEvidence = contextEvidence;
     }
 
     /** A cause before its owner is looked up: {@code address} is null for a printed-text one, which {@link ReviewLog} keeps. */
     private record Found(Level level, String field, String words, String mark, String serial, String why, String fix, FeedbackAddress address,
-                         ReviewLog.PrintedCause printed) {
+                         ReviewLog.PrintedCause printed, ReviewContextEvidence.Candidate evidence) {
     }
 
     public ListingReviewResponse review(UUID clientId, String caller, ListingReviewRequest request, Locale locale) {
@@ -116,7 +122,7 @@ public class ListingReviewService {
             found.add(new Found(finding.severity() == Severity.ERROR ? Level.NOW : Level.WATCH, finding.field(), cut(finding.value(), ""), null, null,
                     sentences.getOr(locale, "review.rule." + finding.ruleId() + ".why", "review.rule.other.why", label(locale, finding.field())),
                     sentences.getOr(locale, "review.rule." + finding.ruleId() + ".fix", "review.rule.other.fix", label(locale, finding.field())),
-                    new FeedbackAddress(Pack.LISTING_RULES.id(), rules.checkId(), i), null));
+                    new FeedbackAddress(Pack.LISTING_RULES.id(), rules.checkId(), i), null, null));
         }
 
         String catalogVersion = null;
@@ -138,7 +144,8 @@ public class ListingReviewService {
                     continue;
                 }
                 found.add(trademark(locale, finding.ruleId(), finding.source(), finding.risk(), finding.field(), finding.snippet(), finding.mark(),
-                        finding.matchType(), finding.sourceIds(), new FeedbackAddress(Pack.TRADEMARK_RISK.id(), trademark.checkId(), i), null));
+                        finding.matchType(), finding.sourceIds(), finding.insideColorPhrase(), trademark.catalogVersion(), trademark.rulesetVersion(),
+                        new FeedbackAddress(Pack.TRADEMARK_RISK.id(), trademark.checkId(), i), null));
             }
         } catch (TrademarkUnavailableException e) {
             completeness = Completeness.INCOMPLETE;
@@ -165,7 +172,8 @@ public class ListingReviewService {
                     }
                     var evidence = finding.evidence();
                     found.add(trademark(locale, finding.ruleId(), finding.source(), finding.risk(), "printed_text", evidence.snippet(),
-                            evidence.matchedMark(), evidence.matchType(), evidence.sourceIds(), null,
+                            evidence.matchedMark(), evidence.matchType(), evidence.sourceIds(), evidence.insideColorPhrase(), result.catalogVersion(),
+                            result.rulesetVersion(), null,
                             new ReviewLog.PrintedCause(finding.ruleId(), finding.source() == FindingSource.CATALOG, finding.risk().name(),
                                     analysisVersion != null ? analysisVersion : result.rulesetVersion(), result.rulesetVersion(), result.catalogVersion())));
                 }
@@ -188,22 +196,38 @@ public class ListingReviewService {
         Map<String, String> ownerNames = owners.of(catalogVersion, shown.stream().map(Found::serial).filter(Objects::nonNull).distinct().toList());
         List<ReviewLog.PrintedCause> printed = new ArrayList<>();
         List<Cause> causes = new ArrayList<>();
+        List<ReviewContextEvidence.Candidate> candidates = new ArrayList<>();
         for (Found cause : shown) {
             FeedbackAddress address = cause.address();
             if (address == null) {
                 address = new FeedbackAddress(Pack.TRADEMARK_RISK.id(), reviewId, printed.size());
                 printed.add(cause.printed());
             }
+            if (Boolean.TRUE.equals(request.explainContext()) && cause.evidence() != null) {
+                candidates.add(cause.evidence().withAddress(address));
+            }
             causes.add(new Cause(cause.level(), sentences.level(locale, cause.level()), cause.field(), cause.words(), cut(cause.mark(), null),
                     cut(cause.serial() == null ? null : ownerNames.get(cause.serial()), null), cause.serial(), cause.why(), cause.fix(), address));
         }
         log.record(reviewId, clientId, caller, ReviewLog.REVIEW_TOOL, marketplace, level, completeness, ordered.size(), printed);
+        LocalDate catalogDate = dates.of(catalogVersion).orElse(null);
+        String reviewedCatalog = catalogVersion;
+        String reviewedRules = trademarkVersion;
+        Completeness reviewedCompleteness = completeness;
+        ContextAdvisory advisory = Boolean.TRUE.equals(request.explainContext()) ? intelligence.advise(clientId, locale, () -> {
+            Set<Integer> productClasses = productType == null
+                    ? trademarks.listingClassesOf(check, Set.of()).map(c -> Set.copyOf(c.classes())).orElse(Set.of())
+                    : Set.copyOf(rulesets.ruleset().productClasses().types().getOrDefault(productType, List.of()));
+            return contextEvidence.resolve(clientId, marketplace, reviewedCatalog, reviewedRules, catalogDate,
+                    reviewedCompleteness, productType, productClasses, candidates, locale);
+        }) : null;
         return new ListingReviewResponse(reviewId, level, sentences.level(locale, level), completeness, notChecked, causes, ordered.size() - shown.size(),
-                dates.of(catalogVersion).orElse(null), rules.rulesetVersion(), trademarkVersion, sentences.get(locale, "review.disclaimer"));
+                catalogDate, rules.rulesetVersion(), trademarkVersion, sentences.get(locale, "review.disclaimer"), advisory);
     }
 
     private Found trademark(Locale locale, String ruleId, FindingSource source, RiskLevel risk, String field, String snippet, String mark,
-                            MatchType matchType, List<String> sourceIds, FeedbackAddress address, ReviewLog.PrintedCause printed) {
+                            MatchType matchType, List<String> sourceIds, boolean color, String catalogVersion, String rulesetVersion,
+                            FeedbackAddress address, ReviewLog.PrintedCause printed) {
         Level level = risk == RiskLevel.HIGH ? Level.NOW : Level.WATCH;
         String words = cut(snippet, "");
         String why = source == FindingSource.WATCHLIST ? "review.why.watchlist"
@@ -216,7 +240,9 @@ public class ListingReviewService {
             serial = match.find() ? match.group(1) : null;
         }
         return new Found(level, field, words, mark, serial, sentences.get(locale, why, words, cut(mark, "")),
-                sentences.get(locale, "review.fix.trademark." + level.name(), label(locale, field)), address, printed);
+                sentences.get(locale, "review.fix.trademark." + level.name(), label(locale, field)), address, printed,
+                new ReviewContextEvidence.Candidate(address, field, ruleId, mark, source, matchType, color,
+                        sourceIds == null ? List.of() : sourceIds, catalogVersion, rulesetVersion));
     }
 
     private NotChecked missing(Locale locale, String part, String key, Object... args) {

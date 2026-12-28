@@ -1528,6 +1528,12 @@ takes the body of phrase screening and lists only the phrases that are not clear
 A key with the right to name its caller may send `X-Listing-Guard-Caller: person@company.example`. Any other key that sends it gets
 `400 caller-not-allowed`.
 
+An authorized client can add `"explain_context": true` to request an advisory on the trademark causes already in the review.
+Read `advisory.status` independently of the review's `level` and `completeness`. A response with `advisory.explanations`
+links each explanation to a cause through the same `feedback` address. Review `missingEvidence` and the suggested
+next action when deciding what to verify. The operator controls which client keys can use the advisory.
+[Context Intelligence](architecture/ai-context-intelligence.md)
+
 ## Finding feedback
 
 Tell Listing Guard whether a finding was right (ADR-034, [feedback.md](feedback.md)). Nothing about the result or the rules changes; the

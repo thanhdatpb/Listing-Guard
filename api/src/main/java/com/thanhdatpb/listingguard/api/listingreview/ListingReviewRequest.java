@@ -21,5 +21,7 @@ public record ListingReviewRequest(
         @Size(max = 500) String brand,
         @Schema(description = "What the product is, in plain words such as \"áo thun\" or \"mug\".", example = "áo thun")
         @Size(max = 100) String product,
-        @Schema(description = "The words printed on the product.") @JsonProperty("printed_text") @Size(max = 5000) String printedText) {
+        @Schema(description = "The words printed on the product.") @JsonProperty("printed_text") @Size(max = 5000) String printedText,
+        @Schema(description = "Request advisory context for trademark findings when authorized.")
+        @JsonProperty("explain_context") Boolean explainContext) {
 }

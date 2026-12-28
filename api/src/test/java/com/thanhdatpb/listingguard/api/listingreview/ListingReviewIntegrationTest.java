@@ -69,6 +69,7 @@ class ListingReviewIntegrationTest {
     @Autowired TrademarkCatalogRuntime runtime;
     @Autowired TrademarkRetentionCleanup cleanup;
     @Autowired ReviewLog log;
+    @Autowired ReviewGoodsEvidence goods;
 
     @BeforeEach
     void catalog() {
@@ -85,6 +86,36 @@ class ListingReviewIntegrationTest {
         jdbc.update("""
                 INSERT INTO tm_owner (bundle_id, serial_no, owner_id, normalized_owner_name, raw_owner_name)
                 SELECT id, ?, 'o-1', 'made up owner', 'Made Up Owner LLC' FROM tm_data_bundle WHERE version = ?""", SERIAL, bundle);
+    }
+
+    @Test
+    void explicitContextRequestWithNoAuthorizationKeepsTheReviewAndAudit() throws Exception {
+        Key key = key(false);
+        var listing = json.createObjectNode().put("marketplace", "ETSY").put("title", MARK);
+        JsonNode regular = ok(key, REVIEW, listing);
+        JsonNode explained = ok(key, REVIEW, listing.put("explain_context", true));
+        assertThat(regular.has("advisory")).isFalse();
+        assertThat(explained.path("advisory").path("status").asText()).isEqualTo("DISABLED");
+        for (String field : List.of("level", "completeness", "notChecked", "causes")) {
+            assertThat(explained.path(field)).isEqualTo(regular.path(field));
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM listing_review WHERE id = ?", Integer.class,
+                UUID.fromString(explained.path("reviewId").asText()))).isEqualTo(1);
+    }
+
+    @Test
+    void comparesBoundedGoodsTextFromTheExactCatalogBundle() {
+        String hash = "a".repeat(64);
+        jdbc.update("INSERT INTO tm_goods_text (text_sha256, goods_text) VALUES (?, ?) ON CONFLICT DO NOTHING",
+                hash, "Hoodies and shirts for adults");
+        jdbc.update("""
+                INSERT INTO tm_goods (bundle_id, serial_no, nice_class, text_sha256)
+                SELECT id, ?, 25, ? FROM tm_data_bundle WHERE catalog_version = ?""", SERIAL, hash, served);
+        String source = "uspto:" + SERIAL;
+        assertThat(goods.matchingSources(served, "apparel", java.util.Set.of(25), List.of(source))).containsExactly(source);
+        assertThat(goods.matchingSources(served, "mug", java.util.Set.of(25), List.of(source))).isEmpty();
+        assertThat(goods.matchingSources(served, "apparel", java.util.Set.of(21), List.of(source))).isEmpty();
+        assertThat(goods.matchingSources("other-catalog", "apparel", java.util.Set.of(25), List.of(source))).isEmpty();
     }
 
     private record Key(String client, String secret) {
