@@ -29,7 +29,7 @@ public class TrademarkCatalogLock {
 
     public static final int HEAVY_KEY_LOW = 1212500566;
 
-    public enum Job { SYNC, IMPORT, CONVERSION, POLICY_INGEST, ACTIVATION, WORD_COUNTS, PREVIEW, REAUDIT, OCR }
+    public enum Job { SYNC, IMPORT, CONVERSION, POLICY_INGEST, ACTIVATION, WORD_COUNTS, PREVIEW, DIFF, REAUDIT, OCR }
 
     private final DataSource dataSource;
 

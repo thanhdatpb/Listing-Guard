@@ -3,6 +3,7 @@ package com.thanhdatpb.listingguard.api.trademark.sync;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import com.thanhdatpb.listingguard.api.trademark.CatalogActivations;
+import com.thanhdatpb.listingguard.api.trademark.CatalogSnapshotEvidence;
 import com.thanhdatpb.listingguard.api.trademark.CatalogActivations.Activation;
 import com.thanhdatpb.listingguard.api.trademark.CatalogActivations.CatalogVersion;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCatalogImporter;
@@ -367,8 +368,8 @@ public class UsptoSyncJob {
         var reviewed = UsptoSourceCoverage.verify(coverage, inputs.through(), inputs.backfile(), inputs.dailies(),
                 LocalDate.now(clock.withZone(ZoneOffset.UTC)));
         state.checkDeadline();
-        store.validated(state.id, digest, reviewed.sourceRevision(), LocalDate.parse(reviewed.coveredThrough()),
-                HexFormat.of().formatHex(newDigest().digest(coverage)));
+        String manifestHash = HexFormat.of().formatHex(newDigest().digest(coverage));
+        store.validated(state.id, digest, reviewed.sourceRevision(), LocalDate.parse(reviewed.coveredThrough()), manifestHash);
 
         Long versionId = null;
         String version = null;
@@ -380,7 +381,13 @@ public class UsptoSyncJob {
             state.note("These inputs were converted before (run " + earlier.get().id() + "): catalog version " + version
                     + " is reused, nothing is converted.");
         } else {
-            var result = convertAndImport(inputs, digest, statusMap, filters, identity, coverage, state);
+            String scope = UsptoSourceCoverage.sha256(String.join("\n", "XML_SNAPSHOT_V1", properties.catalog().url(),
+                    properties.download().backfileProduct(), properties.download().dailyProduct(),
+                    statusMap.contentHash(), filters.contentHash(), identity.normalizationHash(),
+                    rulesets.ruleset().contentHash(), Boolean.toString(convert.allowOtherVersion())));
+            var evidence = new CatalogSnapshotEvidence(reviewed.sourceRevision(), LocalDate.parse(reviewed.coveredThrough()),
+                    manifestHash, scope, reviewed.prefixProof());
+            var result = convertAndImport(inputs, digest, statusMap, filters, identity, coverage, evidence, state);
             if (result.isEmpty()) {
                 return Outcome.of(RunStatus.BLOCKED, state.attention, true);
             }
@@ -1043,7 +1050,8 @@ public class UsptoSyncJob {
     }
 
     private Optional<Converted> convertAndImport(Inputs inputs, String digest, UsptoStatusMap statusMap, UsptoConvertFilters filters,
-                                                 NormalizationIdentity identity, byte[] coverage, RunState state) throws IOException {
+                                                 NormalizationIdentity identity, byte[] coverage, CatalogSnapshotEvidence evidence,
+                                                 RunState state) throws IOException {
         requireFreeDisk(syncDir(), properties.stagingReserve().toBytes(), "converting");
         LocalDate dataDate = inputs.dataDate();
         String label = properties.catalog().labelPrefix() + "-" + dataDate.format(DAY) + "-" + digest.substring(0, 8);
@@ -1142,7 +1150,7 @@ public class UsptoSyncJob {
         Files.writeString(catalogDir.resolve(CatalogManifest.FILE_NAME), manifest(label, file, outputHash,
                 dataDate, statusMap, filters), StandardCharsets.UTF_8);
         CatalogManifest.Entry entry = CatalogManifest.load(catalogDir).entry(label);
-        TrademarkCatalogImporter.Result imported = importer.importCatalog(entry, raw, normalizer, identity,
+        TrademarkCatalogImporter.Result imported = importer.importReviewedSnapshot(entry, raw, normalizer, identity, evidence,
                 state::checkDeadline, (int) Math.max(1, java.time.Duration.ofNanos(state.deadline - System.nanoTime()).toSeconds()));
         state.note("Imported catalog version " + imported.catalog().version() + " (" + imported.outcome() + ", "
                 + imported.counts().loaded() + " entries).");

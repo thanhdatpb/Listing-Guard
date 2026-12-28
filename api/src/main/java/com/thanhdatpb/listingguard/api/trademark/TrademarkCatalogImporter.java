@@ -130,29 +130,31 @@ public class TrademarkCatalogImporter {
      */
     public Result importCatalog(CatalogManifest.Entry entry, Path rawDir, TextNormalizer normalizer,
                                 NormalizationIdentity identity) {
-        return importCatalog(entry, rawDir, normalizer, identity, () -> {}, transactions);
+        return importCatalog(entry, rawDir, normalizer, identity, null, () -> {}, transactions);
     }
 
     /** The sync provides its deadline; the manual importer keeps its existing bounds. */
-    public Result importCatalog(CatalogManifest.Entry entry, Path rawDir, TextNormalizer normalizer,
-                                NormalizationIdentity identity, Runnable guard, int timeoutSeconds) {
+    public Result importReviewedSnapshot(CatalogManifest.Entry entry, Path rawDir, TextNormalizer normalizer,
+                                         NormalizationIdentity identity, CatalogSnapshotEvidence evidence,
+                                         Runnable guard, int timeoutSeconds) {
         TransactionTemplate bounded = new TransactionTemplate(transactions.getTransactionManager());
         bounded.setTimeout(timeoutSeconds);
-        return importCatalog(entry, rawDir, normalizer, identity, guard, bounded);
+        return importCatalog(entry, rawDir, normalizer, identity, evidence, guard, bounded);
     }
 
     private Result importCatalog(CatalogManifest.Entry entry, Path rawDir, TextNormalizer normalizer,
-                                 NormalizationIdentity identity, Runnable guard, TransactionTemplate transaction) {
+                                 NormalizationIdentity identity, CatalogSnapshotEvidence evidence,
+                                 Runnable guard, TransactionTemplate transaction) {
         // a changed or missing file refuses the catalog before the database is touched
         CatalogImport.verifyFiles(entry, rawDir);
         guard.run();
         CatalogHeader header = CatalogImport.header(entry, identity);
         Result result;
         try {
-            result = importTransaction(entry, rawDir, normalizer, header, guard, transaction);
+            result = importTransaction(entry, rawDir, normalizer, header, evidence, guard, transaction);
         } catch (DuplicateKeyException e) {
             // another process imported the same version between our read and write; it is the same import
-            result = importTransaction(entry, rawDir, normalizer, header, guard, transaction);
+            result = importTransaction(entry, rawDir, normalizer, header, evidence, guard, transaction);
         }
         Counts counts = result.counts();
         log.info("Trademark catalog {}: {} (read {}, filtered {}, merged {}, loaded {})", header.version(),
@@ -161,17 +163,17 @@ public class TrademarkCatalogImporter {
     }
 
     private Result importTransaction(CatalogManifest.Entry entry, Path rawDir, TextNormalizer normalizer,
-                                     CatalogHeader header, Runnable guard, TransactionTemplate transaction) {
+                                     CatalogHeader header, CatalogSnapshotEvidence evidence, Runnable guard, TransactionTemplate transaction) {
         guard.run();
         return transaction.execute(status -> {
-            Result imported = importOrConfirm(entry, rawDir, normalizer, header, guard);
+            Result imported = importOrConfirm(entry, rawDir, normalizer, header, evidence, guard);
             guard.run();
             return imported;
         });
     }
 
     private Result importOrConfirm(CatalogManifest.Entry entry, Path rawDir, TextNormalizer normalizer,
-                                   CatalogHeader header, Runnable guard) {
+                                   CatalogHeader header, CatalogSnapshotEvidence evidence, Runnable guard) {
         List<Map<String, Object>> existing = jdbc.queryForList("""
                 SELECT id, label, source_name, source_reference, source_license, source_date, file_sha256,
                        format_version, filters_json, pack_id, normalization_version, normalization_hash,
@@ -230,8 +232,37 @@ public class TrademarkCatalogImporter {
             throw new IllegalStateException("Catalog " + header.version() + ": " + inserted + " entries were written "
                     + "but " + loaded + " distinct marks were staged");
         }
+        if (evidence != null) {
+            captureSnapshot(id, evidence, scan.recordsKept());
+        }
         CatalogWordCounts.count(jdbc, id);
         return new Result(Outcome.IMPORTED, id, header, counts);
+    }
+
+    /** Capture source rows before grouping has replaced per-serial fields with merged mark fields. */
+    private void captureSnapshot(long catalogId, CatalogSnapshotEvidence evidence, int kept) {
+        jdbc.update("""
+                INSERT INTO trademark_catalog_snapshot
+                    (catalog_id, source_identity, source_revision, watermark, manifest_sha256, comparison_scope, coverage_prefix)
+                VALUES (?, 'USPTO_XML', ?, ?, ?, ?, ?::jsonb)""", catalogId, evidence.revision(), evidence.watermark(),
+                evidence.manifestSha256(), evidence.scopeSha256(), evidence.coveragePrefixJson());
+        int records = jdbc.update("""
+                INSERT INTO trademark_catalog_snapshot_record (catalog_id, serial, evidence)
+                SELECT ?, substr(g.source_id, 7), jsonb_strip_nulls(jsonb_build_object(
+                    'mark', g.display, 'normalized_mark', g.normalized, 'status', %s,
+                    'nice_classes', ARRAY(SELECT DISTINCT class FROM unnest(g.nice_classes) AS class ORDER BY class),
+                    'common_word', g.common_word, 'register', g.register, 'drawing_code', g.drawing_code,
+                    'distinctiveness', g.distinctiveness))
+                FROM trademark_import_staging g
+                WHERE g.source_id ~ '^uspto:[0-9]{8}$'
+                ON CONFLICT DO NOTHING
+                """.formatted(statusCase()), catalogId);
+        // An invalid or duplicate serial cannot be compared, even if the existing scanner import can merge it.
+        if (records != kept) {
+            jdbc.update("DELETE FROM trademark_catalog_snapshot_record WHERE catalog_id = ?", catalogId);
+        } else {
+            jdbc.update("UPDATE trademark_catalog_snapshot SET records = ?, complete = true WHERE catalog_id = ?", records, catalogId);
+        }
     }
 
     /** The records of one batch: sent to the staging table when the batch is full and at the end. */
