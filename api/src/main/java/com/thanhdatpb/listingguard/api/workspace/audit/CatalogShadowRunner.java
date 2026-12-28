@@ -24,6 +24,19 @@ import org.springframework.transaction.PlatformTransactionManager;
 @Profile("catalog-shadow")
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class CatalogShadowRunner implements ApplicationRunner {
+    private static final List<String> ISOLATION_FLAGS = List.of(
+            "spring.flyway.enabled",
+            "listing-guard.trademark.activation.follow",
+            "listing-guard.trademark.tsdr.recheck.enabled",
+            "listing-guard.workspace.audit.auto-start",
+            "listing-guard.workspace.image-text.auto-start",
+            "listing-guard.workspace.design-objects.auto-start",
+            "listing-guard.workspace.takedowns.auto-start",
+            "listing-guard.workspace.duplicates.auto-start",
+            "listing-guard.workspace.alerts.email.enabled",
+            "listing-guard.workspace.review.email.enabled",
+            "listing-guard.workspace.design-check.enabled");
+
     private final CatalogShadow shadow;
     private final JdbcTemplate jdbc;
     private final Environment environment;
@@ -45,13 +58,7 @@ class CatalogShadowRunner implements ApplicationRunner {
     public void run(ApplicationArguments arguments) {
         if (!arguments.containsOption("isolated-preview")
                 || !"none".equals(environment.getProperty("spring.main.web-application-type"))
-                || environment.getProperty("spring.flyway.enabled", Boolean.class, true)
-                || environment.getProperty("listing-guard.trademark.activation.follow", Boolean.class, true)
-                || List.of("audit", "image-text", "design-objects", "takedowns", "duplicates").stream()
-                    .anyMatch(job -> environment.getProperty("listing-guard.workspace." + job + ".auto-start", Boolean.class, true))
-                || List.of("workspace.alerts.email.enabled", "workspace.review.email.enabled",
-                        "workspace.design-check.enabled", "trademark.tsdr.recheck.enabled").stream()
-                    .anyMatch(flag -> environment.getProperty("listing-guard." + flag, Boolean.class, true))
+                || ISOLATION_FLAGS.stream().anyMatch(flag -> environment.getProperty(flag, Boolean.class, true))
                 || !List.of(environment.getActiveProfiles()).stream().allMatch(p -> "prod".equals(p) || "catalog-shadow".equals(p))) {
             throw new IllegalStateException("Shadow requires an isolated no-web process with background jobs and mail off.");
         }
