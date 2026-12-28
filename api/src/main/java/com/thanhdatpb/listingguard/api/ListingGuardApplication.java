@@ -4,6 +4,7 @@ import com.thanhdatpb.listingguard.api.console.ConsoleProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.core.env.Profiles;
 
 @SpringBootApplication
 // The workspace reads the settings of the Console, so every process needs them bound, also a job without a web server.
@@ -11,6 +12,9 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 public class ListingGuardApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(ListingGuardApplication.class, args);
+        var context = SpringApplication.run(ListingGuardApplication.class, args);
+        if (context.getEnvironment().acceptsProfiles(Profiles.of("catalog-shadow"))) {
+            context.close();
+        }
     }
 }
