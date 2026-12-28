@@ -36,7 +36,7 @@ public class PolicyRepository {
     public Optional<DocumentState> findDocument(String marketplace, String sourceFile) {
         return jdbc.query("""
                         SELECT id, title, url, fetched_at, version, source_hash, pipeline_version
-                        FROM policy_document WHERE marketplace_code = ? AND source_file = ?
+                        FROM policy_document WHERE marketplace_code = ? AND source_file = ? AND knowledge_client_id IS NULL
                         """,
                 (rs, row) -> new DocumentState(rs.getLong("id"), rs.getString("title"), rs.getString("url"),
                         rs.getDate("fetched_at").toLocalDate(), rs.getString("version"), rs.getString("source_hash"),
@@ -87,17 +87,17 @@ public class PolicyRepository {
                     ps.setString(6, chunk.content());
                     ps.setString(7, chunk.contentHash());
                     ps.setString(8, toJson(chunk.metadata()));
-                    ps.setString(9, vectorLiteral(chunk.embedding()));
+                    ps.setString(9, chunk.embedding() == null ? null : vectorLiteral(chunk.embedding()));
                 });
     }
 
     public List<String> documentFiles(String marketplace) {
-        return jdbc.queryForList("SELECT source_file FROM policy_document WHERE marketplace_code = ? ORDER BY source_file",
+        return jdbc.queryForList("SELECT source_file FROM policy_document WHERE marketplace_code = ? AND knowledge_client_id IS NULL ORDER BY source_file",
                 String.class, marketplace);
     }
 
     public void deleteDocument(String marketplace, String sourceFile) {
-        jdbc.update("DELETE FROM policy_document WHERE marketplace_code = ? AND source_file = ?", marketplace, sourceFile);
+        jdbc.update("DELETE FROM policy_document WHERE marketplace_code = ? AND source_file = ? AND knowledge_client_id IS NULL", marketplace, sourceFile);
     }
 
     /** pgvector text format: {@code [0.1,0.2,...]}. */

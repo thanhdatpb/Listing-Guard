@@ -27,7 +27,7 @@ public class PgVectorPolicyRetriever implements PolicyRetriever {
                    c.section_path, c.url, d.version, c.content
             FROM policy_chunk c
             JOIN policy_document d ON d.id = c.document_id
-            WHERE c.marketplace_code = ?
+            WHERE c.marketplace_code = ? AND d.knowledge_client_id IS NULL
             """;
     private static final String SORT = " ORDER BY c.embedding <=> ?::vector LIMIT ?";
     private static final String BOUNDED = """

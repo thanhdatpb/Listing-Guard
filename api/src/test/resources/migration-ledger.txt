@@ -114,3 +114,4 @@ V119__compact_app_trademark_checks.sql
 V120__listing_reviews_for_chat.sql
 V121__uspto_sync_checkpoints.sql
 V122__catalog_change_preview.sql
+V123__policy_knowledge.sql

@@ -1,0 +1,169 @@
+package com.thanhdatpb.listingguard.api.policy;
+
+import com.thanhdatpb.listingguard.rag.policy.ParsedPolicy;
+import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.UUID;
+
+/** Metadata for a reviewed addition to the existing policy corpus. */
+public final class PolicyKnowledge {
+    private PolicyKnowledge() { }
+
+    public enum Domain {
+        MARKETPLACE_POLICY, IP_REFERENCE, INTERNAL_SOP, TAKEDOWN_CASE, REVIEW_DECISION, FALSE_POSITIVE_FEEDBACK,
+        BRAND_GUIDANCE, PRODUCT_GUIDANCE, SELLER_TRAINING, REMEDIATION_EXAMPLE
+    }
+
+    /** Only the separately verified official policy corpus can supply marketplace requirements. */
+    public enum Authority {
+        OFFICIAL_SOURCE, APPROVED_INTERNAL_SOP, REVIEWED_HISTORICAL_CASE, EMPLOYEE_FEEDBACK, UNVERIFIED_NOTE, SYNTHETIC_FIXTURE
+    }
+
+    public enum Topic {
+        ORDINARY_USAGE("ordinary ambiguity descriptive"),
+        BRAND_REFERENCE("brand reference confusion"),
+        PRODUCT_RELEVANCE("product category relevance"),
+        PRINTED_TEXT("ocr print image"),
+        EVIDENCE_GAP("evidence missing verify"),
+        TAKEDOWN("takedown notice removal"),
+        REMEDIATION("remediation correction revision");
+
+        final String terms;
+
+        Topic(String terms) {
+            this.terms = terms.replace(" ", " OR ");
+        }
+    }
+
+    public enum Approval { PENDING, APPROVED }
+
+    public enum Disposition { CHECK, ACCEPTED_IN_CASE, REJECTED_IN_CASE }
+
+    /** The caller resolves tenant and any authorized project independently of the document. */
+    public record Scope(UUID tenant, UUID project, String marketplace) {
+        public Scope {
+            Objects.requireNonNull(tenant);
+            if (!"ETSY".equals(marketplace) && !"AMAZON".equals(marketplace)) {
+                throw new IllegalArgumentException("Unsupported knowledge marketplace");
+            }
+        }
+    }
+
+    public record Fixture(String id, int version, String title, Domain domain, Topic topic, String product,
+                          Approval approval, String reviewer, LocalDate effectiveOn, LocalDate expiresOn,
+                          Disposition disposition, String text, HistoricalCase historicalCase, String brand) {
+        public Fixture(String id, int version, String title, Domain domain, Topic topic, String product, Approval approval,
+                       String reviewer, LocalDate effectiveOn, LocalDate expiresOn, Disposition disposition, String text,
+                       HistoricalCase historicalCase) {
+            this(id, version, title, domain, topic, product, approval, reviewer, effectiveOn, expiresOn,
+                    disposition, text, historicalCase, null);
+        }
+        Fixture normalized() {
+            token(id);
+            versionKey(version);
+            if (product != null) {
+                token(product);
+            }
+            if (reviewer != null) {
+                token(reviewer);
+            }
+            if (domain == null || topic == null || approval == null || effectiveOn == null || disposition == null
+                    || approval == Approval.APPROVED && reviewer == null
+                    || expiresOn != null && !expiresOn.isAfter(effectiveOn)) {
+                throw new IllegalArgumentException("Invalid knowledge metadata");
+            }
+            boolean caseDomain = switch (domain) {
+                case TAKEDOWN_CASE, REVIEW_DECISION, FALSE_POSITIVE_FEEDBACK, REMEDIATION_EXAMPLE -> true;
+                default -> false;
+            };
+            if (brand != null && (domain != Domain.BRAND_GUIDANCE || topic != Topic.BRAND_REFERENCE)) {
+                throw new IllegalArgumentException("Brand targeting requires brand guidance");
+            }
+            if (caseDomain != (historicalCase != null) || (text == null) == (historicalCase == null)
+                    || !caseDomain && disposition != Disposition.CHECK) {
+                throw new IllegalArgumentException("Invalid knowledge body or disposition");
+            }
+            HistoricalCase reviewed = caseDomain ? historicalCase.normalized() : null;
+            if (reviewed != null && LocalDate.ofInstant(reviewed.reviewedAt(), ZoneOffset.UTC).isAfter(effectiveOn)) {
+                throw new IllegalArgumentException("Case review takes place after knowledge takes effect");
+            }
+            return new Fixture(id, version, clean(title, 160), domain, topic, product, approval, reviewer, effectiveOn, expiresOn,
+                    disposition, text == null ? null : clean(text, 12_000), reviewed,
+                    brand == null ? null : clean(brand, 160));
+        }
+
+        ParsedPolicy parsed() {
+            var sections = historicalCase == null ? List.of(section("Guidance", text)) : historicalCase.sections();
+            return new ParsedPolicy(sections, effectiveOn);
+        }
+
+        String sourceReference() {
+            return "fixture:" + id;
+        }
+    }
+
+    public record HistoricalCase(String originalFinding, String availableEvidence, String reviewerDecision,
+                                 String rationale, String catalogVersion, String rulesetVersion, String resolution,
+                                 Instant reviewedAt) {
+        HistoricalCase normalized() {
+            if (reviewedAt == null) {
+                throw new IllegalArgumentException("Missing case review date");
+            }
+            return new HistoricalCase(clean(originalFinding, 1200), clean(availableEvidence, 1200),
+                    clean(reviewerDecision, 1200), clean(rationale, 1200), token(catalogVersion), token(rulesetVersion),
+                    clean(resolution, 1200), reviewedAt);
+        }
+
+        List<ParsedPolicy.Section> sections() {
+            return List.of(section("Original finding", originalFinding), section("Evidence at review", availableEvidence),
+                    section("Review decision", reviewerDecision), section("Decision rationale", rationale),
+                    section("Versions", catalogVersion + " / " + rulesetVersion), section("Resolution", resolution),
+                    section("Review timestamp", reviewedAt.toString()));
+        }
+    }
+
+    static String brandKey(String brand) {
+        if (brand == null) {
+            return null;
+        }
+        String canonical = Normalizer.normalize(brand, Normalizer.Form.NFKC).replaceAll("(?U)\\s+", " ").strip().toLowerCase(Locale.ROOT);
+        return canonical.isEmpty() ? null : PolicyIngestService.sha256(canonical.getBytes(StandardCharsets.UTF_8));
+    }
+
+    static String token(String value) {
+        if (value == null || !value.matches("[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}")) {
+            throw new IllegalArgumentException("Invalid knowledge identifier");
+        }
+        return value;
+    }
+
+    static String versionKey(int version) {
+        if (version < 1) {
+            throw new IllegalArgumentException("Invalid knowledge revision");
+        }
+        return String.format(Locale.ROOT, "%010d", version);
+    }
+
+    private static ParsedPolicy.Section section(String label, String value) {
+        return new ParsedPolicy.Section(List.of(label), null, List.of(value));
+    }
+
+    private static String clean(String value, int maxBytes) {
+        if (value == null || value.length() > maxBytes
+                || value.codePoints().anyMatch(c -> Character.getType(c) == Character.FORMAT
+                        || Character.isISOControl(c) && c != '\n' && c != '\r' && c != '\t')) {
+            throw new IllegalArgumentException("Invalid knowledge text");
+        }
+        String normalized = Normalizer.normalize(value, Normalizer.Form.NFC).replaceAll("(?U)\\s+", " ").strip();
+        if (normalized.isEmpty() || normalized.getBytes(StandardCharsets.UTF_8).length > maxBytes) {
+            throw new IllegalArgumentException("Invalid knowledge text size");
+        }
+        return normalized;
+    }
+}

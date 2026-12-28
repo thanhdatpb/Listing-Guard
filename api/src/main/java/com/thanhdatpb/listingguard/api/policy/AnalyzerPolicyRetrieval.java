@@ -167,7 +167,7 @@ public class AnalyzerPolicyRetrieval {
         List<Document> documents = jdbc.query("""
                 SELECT d.id, d.source_file, d.title, left(d.url, 2049) AS url, d.version, d.source_hash, d.fetched_at, d.pipeline_version,
                        EXISTS (SELECT 1 FROM policy_chunk c WHERE c.document_id = d.id) AS has_chunks
-                FROM policy_document d WHERE d.marketplace_code = ? AND d.source_file IN (
+                FROM policy_document d WHERE d.marketplace_code = ? AND d.knowledge_client_id IS NULL AND d.source_file IN (
                 """ + parameters + ") ORDER BY d.source_file COLLATE \"C\"", (rs, row) ->
                 new Document(rs.getLong("id"), rs.getString("source_file"), rs.getString("title"), rs.getString("url"),
                         rs.getString("version"), rs.getString("source_hash"), rs.getObject("fetched_at", LocalDate.class),
