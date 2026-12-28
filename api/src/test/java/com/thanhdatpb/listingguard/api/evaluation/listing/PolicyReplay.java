@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.evaluation.listing;
 
+import com.thanhdatpb.listingguard.api.listingreview.ContextAdvisory.PolicySource;
 import com.thanhdatpb.listingguard.core.listing.Listing;
 import com.thanhdatpb.listingguard.rag.analysis.AnalysisEvidence;
 import com.thanhdatpb.listingguard.rag.analysis.AnalyzerDescriptor;
@@ -24,14 +25,14 @@ final class PolicyReplay {
 
     record Case(String id, String listingId, String scenario, String status, String reason, int findings, int calls) { }
     record Run(String status, String reason, int calls, List<String> citations, int rejected,
-               PolicyAnalyzer.Descriptor descriptor, long elapsedNanos) { }
+               PolicyAnalyzer.Descriptor descriptor, long elapsedNanos, List<PolicySource> policySources) { }
 
     static Run run(Case row, AiIntelligenceEvalGateTest.ListingInput input) {
         long started = System.nanoTime();
         if (row.scenario().equals("RETRIEVAL_FAILED") || row.scenario().equals("CONFLICT")) {
             // These are retrieval/knowledge contract controls. Existing PolicyAnalyzer has no conflict classifier.
             return new Run("INCOMPLETE", row.scenario().equals("CONFLICT") ? "CONFLICTING_EVIDENCE" : "RETRIEVAL_FAILED",
-                    0, List.of(), 0, null, System.nanoTime() - started);
+                    0, List.of(), 0, null, System.nanoTime() - started, List.of());
         }
         String content = QUOTE + (row.scenario().equals("INJECTION") ? INSTRUCTION : "");
         String hash = AnalyzerProfile.sha256(content.getBytes(StandardCharsets.UTF_8));
@@ -63,8 +64,10 @@ final class PolicyReplay {
             }
             return citation.sourceFile() + ":" + citation.version() + ":" + span.chunkId() + ":" + span.sourceHash();
         }).toList();
+        var policySources = result.findings().stream().map(finding -> new PolicySource(finding.citation().evidence().chunkId(),
+                finding.citation().url(), finding.citation().version(), finding.citation().evidence().sourceHash())).toList();
         return new Run(result.status().name(), result.reason().name(), provider.requests().size(), references,
-                result.verification().totalDropped(), result.descriptor(), System.nanoTime() - started);
+                result.verification().totalDropped(), result.descriptor(), System.nanoTime() - started, policySources);
     }
 
     private static String recorded(String scenario, String hash) {

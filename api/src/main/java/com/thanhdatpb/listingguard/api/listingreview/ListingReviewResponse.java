@@ -19,7 +19,10 @@ public record ListingReviewResponse(
         @Schema(nullable = true, description = "The day of the trademark data compared with; null without a catalog.") LocalDate catalogDate,
         String listingRulesVersion,
         @Schema(nullable = true) String trademarkRulesVersion,
-        String disclaimer) {
+        String disclaimer,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, description = "Advisory context requested with explain_context.")
+        ContextAdvisory advisory) {
 
     /** The worst first. {@code NOW} fix now, {@code WATCH} look at it, {@code OK} nothing found by a full check. */
     public enum Level { NOW, WATCH, OK }

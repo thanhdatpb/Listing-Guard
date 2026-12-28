@@ -2,6 +2,7 @@
 
 - New: a connector for Claude. The MCP server can run behind Cloudflare Access (`LISTING_GUARD_MCP_AUTH=cloudflare-access`, compose profile `mcp`), so a member of staff adds one address to Claude, signs in and gets a short review of a listing ([setup](../claude-connector.md)). Off unless `.env` names `LISTING_GUARD_MCP_PUBLIC_HOST`. Install the new `scripts/vps/lg-update.sh` before the first update that should build it. The MCP tool `screen_phrases` is no longer marked read-only. No migration.
 
+- Added optional `explain_context` and `advisory` on listing reviews. Authorized clients can request a bounded explanation tied to the findings the review returns. [Context Intelligence](../architecture/ai-context-intelligence.md)
 - New: `POST /api/v1/listing-reviews` reviews one listing given as plain text and answers one level with at most five causes in Vietnamese or English, and `POST /api/v1/phrase-screenings/short` lists only the ideas that are not clear. An API key can get the right to send `X-Listing-Guard-Caller` (`key names-caller <keyId> on`); any other key that sends it gets `400`. Who checked, when and with what level is logged without text for 90 days (`review stats`). Migration V120; additive in `/api/v1` ([ADR-145](../adr/ADR-145-review-a-listing-from-a-chat.md)).
 
 - The API trademark check, the paste page, the re-audit, the batch job and the rewrite check now give a listing the same Nice classes as an import does (noise reduction on), so one listing has one level everywhere. Such a check can answer lower than before, and its analysis version changes once. No migration, no change to `/api/v1` ([ADR-134, amendment](../adr/ADR-134-the-classes-of-a-product-and-words-the-catalog-shows.md)).
@@ -244,12 +245,14 @@ Current contract compared with the baseline of release `v0.10.0` (ADR-022).
 
 None.
 
-### Additive (28)
+### Additive (30)
 
 - `operation-added` at `GET /api/v1/data-versions`
 - `operation-added` at `GET /api/v1/marks/lookup`
+- `operation-added` at `POST /api/v1/listing-reviews`
 - `operation-added` at `POST /api/v1/marks/screen`
 - `operation-added` at `POST /api/v1/phrase-screenings`
+- `operation-added` at `POST /api/v1/phrase-screenings/short`
 - `response-property-added` at `schema Capabilities.phraseScreening`
 - `response-property-added` at `schema ImageView.aiDisclosure`
 - `response-property-added` at `schema ImageView.aiProvenance`

@@ -61,6 +61,11 @@ Các mục safety chạy bằng assertion xác định. Scope D/R/H là ba split
 
 ## Bàn giao PR 08
 
+### Chạy pipeline PR 08
+
+Cùng test gate tạo thêm báo cáo `production-context.json` cho Context Intelligence với provider giả lập và fixture
+PolicyAnalyzer. File `baseline.json` vẫn kiểm tra contract replay của PR 07. [Báo cáo và điều kiện pilot PR 08](ai-context-intelligence.md)
+
 ### Baseline đã chạy
 
 | Mode | Kết quả offline quan sát được | Câu hỏi còn mở |

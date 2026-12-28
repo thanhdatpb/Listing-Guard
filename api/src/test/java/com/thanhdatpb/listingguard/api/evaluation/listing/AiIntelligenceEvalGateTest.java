@@ -90,6 +90,9 @@ class AiIntelligenceEvalGateTest {
         var normalizer = new TextNormalizer(ruleset.normalization());
         var rows = new ArrayList<Row>();
         var ragRows = new ArrayList<Rag>();
+        var productionB = new ArrayList<ProductionContextEval.Row>();
+        var productionC = new ArrayList<ProductionContextEval.Row>();
+        var snapshots = new LinkedHashMap<String, ScannerSnapshot>();
         var dataHashes = new LinkedHashMap<String, String>();
         dataHashes.put("manifest", AnalyzerProfile.sha256(configBytes));
         var timing = new LinkedHashMap<String, Long>();
@@ -138,6 +141,8 @@ class AiIntelligenceEvalGateTest {
                 timing.put("A/" + sample.id(), System.nanoTime() - start);
 
                 var snapshot = new ScannerSnapshot(scanned, printed);
+                snapshots.put(sample.id(), snapshot);
+                productionB.add(ProductionContextEval.run(sample, snapshot, List.of()));
                 var replay = AdvisoryReplay.run(sample, config, snapshot, HELD);
                 checkAdvisory(sample, snapshot, replay.output());
                 timing.put("B/" + sample.id(), replay.ops().elapsedNanos());
@@ -164,6 +169,7 @@ class AiIntelligenceEvalGateTest {
             assertThat(replay.reason()).as(fixture.id()).isEqualTo(fixture.reason());
             assertThat(replay.citations()).as(fixture.id()).hasSize(fixture.findings());
             assertThat(replay.calls()).as(fixture.id()).isEqualTo(fixture.calls());
+            productionC.add(ProductionContextEval.run(samples.get(fixture.listingId()), snapshots.get(fixture.listingId()), replay.policySources()));
             var descriptor = replay.descriptor();
             String scope = Set.of("FOREIGN", "RETRIEVAL_FAILED", "CONFLICT").contains(fixture.scenario())
                     ? "MOCK_RETRIEVAL_CONTRACT" : "POLICY_ANALYZER_WITH_SCRIPTED_EVIDENCE";
@@ -190,6 +196,8 @@ class AiIntelligenceEvalGateTest {
         result.put("listingCases", rows);
         result.put("policyCases", ragRows);
         write("results.json", result);
+        write("production-context.json", Map.of("modeB", productionB, "modeC", productionC,
+                "policyScope", "FIXTURE_POLICY_ANALYZER_VERIFIED_REFERENCES", "liveModel", NOT_EVALUATED));
         write("elapsed-nanos.json", Map.of("scope", "LOCAL_FIXTURE_WALL_CLOCK", "cases", timing,
                 "scanner", latency(timing, "A/"), "advisoryOverhead", latency(timing, "B/"),
                 "policyOverhead", latency(timing, "C/")));

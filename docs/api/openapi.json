@@ -395,6 +395,39 @@
         },
         "type" : "object"
       },
+      "ContextAdvisory" : {
+        "properties" : {
+          "catalogVersion" : {
+            "type" : "string"
+          },
+          "explanations" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Explanation"
+            },
+            "type" : "array"
+          },
+          "policyReading" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PolicySource"
+            },
+            "type" : "array"
+          },
+          "promptVersion" : {
+            "type" : "string"
+          },
+          "rulesetVersion" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "AVAILABLE", "ABSTAINED", "NO_FINDINGS", "NOT_NEEDED", "DISABLED", "BUSY", "BUDGET_EXHAUSTED", "UNAVAILABLE", "INVALID_OUTPUT" ],
+            "type" : "string"
+          },
+          "usage" : {
+            "$ref" : "#/components/schemas/Usage"
+          }
+        },
+        "type" : "object"
+      },
       "CoverageView" : {
         "properties" : {
           "complete" : {
@@ -606,6 +639,54 @@
           "start" : {
             "format" : "int32",
             "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "Explanation" : {
+        "properties" : {
+          "context" : {
+            "enum" : [ "POSSIBLE_ORDINARY_USAGE", "POSSIBLE_BRAND_REFERENCE", "RELATED_NAME", "DESIGN_TEXT", "UNCERTAIN" ],
+            "type" : "string"
+          },
+          "contextExplanation" : {
+            "type" : "string"
+          },
+          "evidenceReferences" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "finding" : {
+            "$ref" : "#/components/schemas/FeedbackAddress"
+          },
+          "humanReview" : {
+            "type" : "boolean"
+          },
+          "missingEvidence" : {
+            "items" : {
+              "enum" : [ "CATALOG_UNVERIFIED", "REGISTRATION_UNVERIFIED", "GOODS_SERVICES", "PRODUCT", "OCR", "IMAGE_LOGO", "POLICY", "CONFLICT" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "nextAction" : {
+            "enum" : [ "CHECK_CONTEXT", "VERIFY_SCOPE", "CHECK_DESIGN", "HUMAN_REVIEW" ],
+            "type" : "string"
+          },
+          "productExplanation" : {
+            "type" : "string"
+          },
+          "productRelevance" : {
+            "enum" : [ "NICE_OVERLAP", "NICE_NO_OVERLAP", "UNKNOWN" ],
+            "type" : "string"
+          },
+          "recommendation" : {
+            "type" : "string"
+          },
+          "uncertain" : {
+            "type" : "boolean"
           }
         },
         "type" : "object"
@@ -1309,6 +1390,10 @@
             "minLength" : 0,
             "type" : "string"
           },
+          "explain_context" : {
+            "description" : "Request advisory context for trademark findings when authorized.",
+            "type" : "boolean"
+          },
           "marketplace" : {
             "description" : "ETSY or AMAZON, case-insensitive.",
             "example" : "ETSY",
@@ -1356,6 +1441,10 @@
       },
       "ListingReviewResponse" : {
         "properties" : {
+          "advisory" : {
+            "$ref" : "#/components/schemas/ContextAdvisory",
+            "description" : "Advisory context requested with explain_context."
+          },
           "catalogDate" : {
             "description" : "The day of the trademark data compared with; null without a catalog.",
             "format" : "date",
@@ -2463,6 +2552,24 @@
             "type" : "string"
           },
           "value" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "PolicySource" : {
+        "properties" : {
+          "chunkId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "sourceHash" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          },
+          "version" : {
             "type" : "string"
           }
         },
