@@ -5,12 +5,17 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thanhdatpb.listingguard.api.trademark.sync.UsptoSyncStore.SyncFile;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -56,6 +61,35 @@ record UsptoSourceCoverage(String baseKind, String evidence, String sourceRevisi
         }
         manifest.verifyInputs(baseDate, base, dailies, today);
         return manifest;
+    }
+
+    /**
+     * Proves prefix compatibility against another reviewed manifest. Each covered date, including an
+     * explicitly empty day, extends the chain. Revision labels and operator notes do not affect the chain.
+     */
+    String prefixProof() {
+        var prefixes = JSON.createObjectNode();
+        String prefix = sha256("USPTO_BACKFILE/v1\n" + baseThrough + "\n" + artifactKeys(backfile));
+        prefixes.put(baseThrough, prefix);
+        for (Day day : days) {
+            prefix = sha256(prefix + "\n" + day.date() + "\n" + artifactKeys(day.files()));
+            prefixes.put(day.date(), prefix);
+        }
+        return prefixes.toString();
+    }
+
+    private static String artifactKeys(List<Artifact> files) {
+        return files.stream().sorted(Comparator.comparing(Artifact::name))
+                .map(file -> file.name() + " " + file.sha256()).collect(Collectors.joining("\n"));
+    }
+
+    static String sha256(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
     }
 
     private void verifyInputs(LocalDate baseDate, List<SyncFile> base, List<SyncFile> dailies, LocalDate today) {

@@ -84,6 +84,16 @@ class CatalogAdminCommandsIntegrationTest {
     }
 
     @Test
+    void comparisonCommandsReportMissingReviewedEvidenceAndNeverClaimServing() throws IOException {
+        CatalogHeader first = importCatalog();
+        CatalogHeader second = importCatalog();
+        assertThatThrownBy(() -> run("catalog", "compare", first.version(), second.version(), "--max-batches=1"))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("SNAPSHOT_EVIDENCE_UNAVAILABLE");
+        assertThat(run("catalog", "compare-status", first.version(), second.version()))
+                .contains("status=BLOCKED", "serving_verification=NOT_OBSERVED", "consumption=PREVIEW_ONLY");
+    }
+
+    @Test
     void listActivateAndRollBack() throws IOException {
         CatalogHeader first = importCatalog();
         CatalogHeader second = importCatalog();

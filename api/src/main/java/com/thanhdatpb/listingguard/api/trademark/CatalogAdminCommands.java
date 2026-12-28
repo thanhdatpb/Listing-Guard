@@ -31,7 +31,9 @@ public class CatalogAdminCommands {
               catalog rollback [--to=<version>] [--note=<text>]
               catalog common-words <file>
               catalog word-counts [<version>]
-              catalog sync-status\
+              catalog sync-status
+              catalog compare <previous-version> <candidate-version> [--max-batches=<count>]
+              catalog compare-status <previous-version> <candidate-version>\
             """;
 
     // the word list of the noise reduction (ADR-082); set by the container, absent where the commands are built by hand
@@ -60,6 +62,7 @@ public class CatalogAdminCommands {
     private static final int HISTORY = 10;
 
     private final CatalogActivations activations;
+    private final CatalogChanges changes;
     private final TrademarkCatalogLock lock;
     private final com.thanhdatpb.listingguard.api.trademark.sync.UsptoSyncStore sync;
     private org.springframework.jdbc.core.JdbcTemplate jdbc;
@@ -71,11 +74,12 @@ public class CatalogAdminCommands {
     private final org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.trademark.sync.OdpKeyIdle>
             keyIdle;
 
-    public CatalogAdminCommands(CatalogActivations activations, TrademarkCatalogLock lock,
+    public CatalogAdminCommands(CatalogActivations activations, TrademarkCatalogLock lock, CatalogChanges changes,
             com.thanhdatpb.listingguard.api.trademark.sync.UsptoSyncStore sync,
             org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.trademark.sync.OdpKeyIdle>
                     keyIdle) {
         this.activations = activations;
+        this.changes = changes;
         this.lock = lock;
         this.sync = sync;
         this.keyIdle = keyIdle;
@@ -104,7 +108,43 @@ public class CatalogAdminCommands {
             case "rollback" -> rollback(option(arguments, "to"), option(arguments, "note"), out);
             case "common-words" -> commonWords(args, out);
             case "word-counts" -> wordCounts(args, out);
+            case "compare", "compare-status" -> comparison(command, args, arguments, out);
             default -> throw new IllegalArgumentException("Unknown command 'catalog " + command + "'.");
+        }
+    }
+
+    private void comparison(String command, List<String> args, ApplicationArguments arguments, PrintStream out) {
+        if (args.size() != 2) {
+            throw new IllegalArgumentException("Supply the previous and candidate catalog versions.");
+        }
+        String previous = args.get(0);
+        String candidate = args.get(1);
+        CatalogChanges.Report report;
+        if ("compare".equals(command)) {
+            String limit = option(arguments, "max-batches");
+            report = changes.compare(previous, candidate, limit == null ? 100 : Integer.parseInt(limit));
+        } else {
+            report = changes.status(previous, candidate).orElseThrow(
+                    () -> new IllegalArgumentException("This comparison has not been requested."));
+        }
+
+        var activation = activations.current().orElse(null);
+        out.printf("comparison=%d schema=%d previous=%s candidate=%s status=%s reason=%s%n",
+                report.id(), report.schemaVersion(), previous, candidate, report.status(),
+                report.reason() == null ? "NONE" : report.reason());
+        out.printf("attempts=%d last_serial=%s duration_ms=%d work_ms=%d compared=%d new=%d changed=%d removed=%d duplicates_prevented=%d%n",
+                report.attempts(), report.cursor(), java.time.Duration.between(report.createdAt(), report.updatedAt()).toMillis(),
+                report.workingMillis(), report.compared(), report.added(), report.changed(), report.removed(), report.duplicates());
+        out.println("status_transitions=" + report.statusTransitions());
+        out.println("previous_evidence=" + report.previousEvidence());
+        out.println("candidate_evidence=" + report.candidateEvidence());
+        out.printf("activation_at_completion_id=%s activation_at_completion_version=%s activation_at_completion_reason=%s%n",
+                report.observedActivationId(), report.observedActivationVersion(), report.observedActivationReason());
+        out.printf("db_activation_id=%s activated_version=%s activation_association=%s serving_verification=NOT_OBSERVED consumption=%s%n",
+                activation == null ? "NONE" : activation.id(), activation == null ? "NONE" : activation.catalogVersion(),
+                report.activationAssociation(activation), report.consumption());
+        if ("compare".equals(command) && "BLOCKED".equals(report.status())) {
+            throw new IllegalStateException("Catalog comparison is blocked: " + report.reason());
         }
     }
 

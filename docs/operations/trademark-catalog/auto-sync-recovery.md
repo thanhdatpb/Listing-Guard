@@ -54,3 +54,5 @@ Wrapper `deploy/oracle/uspto-sync.sh` vẫn kiểm tra đĩa mount catalog và D
 ## Handoff PR 05
 
 Sự kiện thay đổi cần tham chiếu previous generation đang phục vụ, candidate generation bất biến của `trademark_catalog_version`, source identity, source revision, watermark và manifest SHA-256. PR 05 cần xác định fingerprint của cặp generation theo nội dung, rồi xác định các serial thay đổi và cặp trạng thái trước/sau, gồm serial mới, biến mất và thay đổi mark/class có ảnh hưởng đến scanner. Giữ dữ liệu theo serial trong artifact đã kiểm tra để đối chiếu, vì bảng scanner gộp theo mark chuẩn hóa. Input digest và tổng số record chỉ hỗ trợ đối chiếu danh tính. Chốt change event ID ổn định theo cặp generation và version của thuật toán diff. Replay ghi cùng ID để loại sự kiện trùng. Đợt activation/rollback là sự kiện thao tác riêng. Endpoint re-audit phải dùng generation thực sự được phục vụ khi cần. PR này chưa tạo sự kiện, chưa dùng changed serials để thu hẹp audit và chưa đổi strict policy.
+
+Đọc [runbook preview thay đổi catalog](catalog-change-preview.md) để chạy comparison PR 05 và kiểm tra checkpoint.

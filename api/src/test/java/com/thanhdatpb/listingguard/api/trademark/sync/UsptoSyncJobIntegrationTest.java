@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thanhdatpb.listingguard.api.TestcontainersConfig;
 import com.thanhdatpb.listingguard.api.trademark.CatalogActivations;
+import com.thanhdatpb.listingguard.api.trademark.CatalogChanges;
 import com.thanhdatpb.listingguard.api.trademark.CatalogActivations.Activation;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCatalogImporter;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCatalogLock;
@@ -83,6 +84,9 @@ class UsptoSyncJobIntegrationTest {
 
     @Autowired
     CatalogActivations activations;
+
+    @Autowired
+    CatalogChanges changes;
 
     @Autowired
     TrademarkCatalogLock lock;
@@ -232,6 +236,30 @@ class UsptoSyncJobIntegrationTest {
 
     private String label(String version) {
         return jdbc.queryForObject("SELECT label FROM trademark_catalog_version WHERE version = ?", String.class, version);
+    }
+
+    @Test
+    void reviewedSyncCapturesPreMergeSerialsAndOnlyPreviewsAnExtensionOfTheSameCoverage() throws IOException {
+        Result before = loadBackfile();
+        day("diff-inbox", "apc260105.zip",
+                live("90000001", "20260105", "ZorvexUpdated"),
+                cancelled("90000002", "20260105", "Brasktone"),
+                live("90000006", "20260105", "Cinderwisp"));
+        Result after = offline().run(inputDir("inbox/diff-inbox"));
+        assertThat(after.status()).isEqualTo(RunStatus.IMPORTED);
+        var preview = changes.compare(before.catalogVersion(), after.catalogVersion(), 1);
+        assertThat(preview.status()).isEqualTo("COMPLETE");
+        assertThat(preview.added()).isOne();
+        assertThat(preview.changed()).isOne();
+        assertThat(preview.removed()).isOne();
+        assertThat(preview.previousEvidence()).contains("2025-12-31", "manifest_sha256");
+        assertThat(preview.candidateEvidence()).contains("2026-01-05", "manifest_sha256");
+        assertThat(preview.consumption()).isEqualTo("PREVIEW_ONLY");
+        assertThat(activations.current().orElseThrow().catalogVersion()).isEqualTo(before.catalogVersion());
+        assertThat(jdbc.queryForObject("""
+                SELECT change_types::text FROM trademark_catalog_change_preview
+                WHERE comparison_id = ? AND serial = '90000002'
+                """, String.class, preview.id())).isEqualTo("{REMOVED_FROM_SNAPSHOT}");
     }
 
     // --- offline ---
