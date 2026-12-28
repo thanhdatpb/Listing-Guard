@@ -1,0 +1,35 @@
+# Detached experiment process. Use an isolated database with write grants limited to the shadow journal.
+spring:
+  main:
+    web-application-type: none
+  flyway:
+    enabled: false
+  mail:
+    host: localhost
+
+listing-guard:
+  trademark:
+    activation:
+      follow: false
+    tsdr:
+      recheck:
+        enabled: false
+  workspace:
+    audit:
+      auto-start: false
+    image-text:
+      auto-start: false
+    design-objects:
+      auto-start: false
+    takedowns:
+      auto-start: false
+    duplicates:
+      auto-start: false
+    review:
+      email:
+        enabled: false
+    design-check:
+      enabled: false
+    alerts:
+      email:
+        enabled: false

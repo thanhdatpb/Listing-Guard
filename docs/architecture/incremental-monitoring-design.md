@@ -34,3 +34,5 @@ So sánh full audit A và B với kế hoạch incremental trên snapshot listin
 | Strict export | **0 bypass** khi thiếu audit, catalog sai generation, rollback, ảnh đổi, xuất từng phần hoặc khi shadow báo không có ứng viên. Test quyết định cuối cùng và nội dung xuất. |
 
 Đây là mục tiêu chưa có benchmark. Thiếu mẫu, bất kỳ lỗi critical, leak, alert trùng hoặc bypass nào đều giữ hệ thống ở shadow hoặc full audit. Nếu bật thí điểm sau khi đạt, vẫn giữ full audit làm fallback và thực hiện đối chứng định kỳ. [Roadmap và cổng rollout](automation-first-strategy.md)
+
+Đọc [runbook thí nghiệm shadow PR 06](../operations/trademark-catalog/shadow-reaudit.md) để chạy và diễn giải kết quả.

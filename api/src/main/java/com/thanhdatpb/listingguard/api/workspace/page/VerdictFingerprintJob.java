@@ -3,6 +3,7 @@ package com.thanhdatpb.listingguard.api.workspace.page;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Component;
  * so a new catalog that arrives first takes no reason away.
  */
 @Component
+@Profile("!catalog-shadow")
 @ListingPageAuditEnabled
 public class VerdictFingerprintJob {
 
