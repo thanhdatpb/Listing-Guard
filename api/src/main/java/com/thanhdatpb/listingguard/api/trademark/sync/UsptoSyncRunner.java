@@ -28,7 +28,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * <pre>
  * --input-dir=&lt;folder inside catalogs/raw&gt;   register files you downloaded yourself (no network)
  * --backfile [--backfile-through=YYYY-MM-DD]  the files are the annual backfile (with --input-dir, or downloaded)
- * --no-activate | --force-activate            import without activating | activate despite a rollback or the ratio gate
+ * --no-activate                               stage a candidate for review (also the default)
  * --ignore-file=&lt;daily file&gt; --reason=&lt;text&gt;  leave a missing or broken daily file out on purpose
  * --max-files=&lt;n&gt;                             download at most n files in this run
  * --dry-run                                   say what would happen; change nothing

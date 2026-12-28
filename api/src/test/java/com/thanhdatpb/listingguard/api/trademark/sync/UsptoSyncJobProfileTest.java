@@ -14,8 +14,10 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.WebApplicationType;
@@ -27,7 +29,7 @@ import org.testcontainers.utility.DockerImageName;
 
 /**
  * The {@code uspto-sync} profile as an operator runs it (ADR-009, PR A2d): the command line, the settings from the
- * environment, a refusal without the terms, and an offline backfile that ends activated. The download stays off.
+ * environment, a refusal without the terms, and an offline backfile that ends staged. The download stays off.
  */
 @Testcontainers
 class UsptoSyncJobProfileTest {
@@ -61,9 +63,9 @@ class UsptoSyncJobProfileTest {
     }
 
     @Test
-    void theJobRegistersABackfileAndActivatesItsCatalog() throws Exception {
+    void theJobRegistersABackfileAndStagesItsCatalog() throws Exception {
         String name = "apc18840407-20251231-01.zip";
-        write(catalogs.resolve("raw/inbox"), name, zip(name, xml(live("90000001", "20251201", "Zorvex"))));
+        Path backfile = write(catalogs.resolve("raw/inbox"), name, zip(name, xml(live("90000001", "20251201", "Zorvex"))));
 
         // Spring Boot 4 hands the runner's exception through as it is
         assertThatThrownBy(() -> run("--input-dir=inbox", "--backfile")).isInstanceOf(IllegalArgumentException.class)
@@ -71,10 +73,17 @@ class UsptoSyncJobProfileTest {
         assertThatThrownBy(() -> run("stray-argument")).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("options only");
 
+        assertThatThrownBy(() -> run("--input-dir=inbox", "--backfile",
+                "--listing-guard.trademark.uspto.sync.catalog.license=test only"))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("No reviewed source-coverage.json");
+        assertThat(scalar("SELECT count(*) FROM trademark_catalog_activation")).isEqualTo("0");
+
+        UsptoSyncTestFiles.reviewCoverage(catalogs.resolve("raw/uspto-sync"), LocalDate.parse("2025-12-31"),
+                List.of(UsptoSyncTestFiles.artifact(backfile)), Map.of());
         run("--input-dir=inbox", "--backfile", "--listing-guard.trademark.uspto.sync.catalog.license=test only");
 
-        assertThat(scalar("SELECT status FROM uspto_sync_run ORDER BY id DESC LIMIT 1")).isEqualTo("ACTIVATED");
-        assertThat(scalar("SELECT reason FROM trademark_catalog_activation ORDER BY id DESC LIMIT 1")).isEqualTo("SYNC");
+        assertThat(scalar("SELECT status FROM uspto_sync_run ORDER BY id DESC LIMIT 1")).isEqualTo("IMPORTED");
+        assertThat(scalar("SELECT count(*) FROM trademark_catalog_activation")).isEqualTo("0");
         assertThat(scalar("SELECT source_license FROM trademark_catalog_version ORDER BY id DESC LIMIT 1"))
                 .isEqualTo("uspto: test only");
         assertThat(scalar("SELECT count(*) FROM uspto_sync_file WHERE status = 'STORED'")).isEqualTo("1");

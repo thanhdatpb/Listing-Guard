@@ -18,15 +18,15 @@ import org.springframework.util.unit.DataSize;
  * @param dir                 the folder of the sync, relative to {@code listing-guard.trademark.catalogs-dir}
  * @param keepVersions        the newest catalog versions the sync made that it keeps (at least 2); the served one is always kept
  * @param pruneGrace          a version that was served within this time is kept, so an API that has not refreshed yet keeps it
- * @param requireBackfile     a catalog needs a complete backfile set (a daily file holds changes only)
+ * @param requireBackfile     require a backfile before downloading dailies outside HF mode; conversion always needs a backfile
  * @param minLoadedRatio      a new version with fewer entries than this share of the served one's is imported, not activated
  * @param minFreeDisk         stop before a copy, a download or a conversion that would leave less than this free
- * @param verifyStoredSha256  hash every stored file again before a conversion (otherwise its size only)
+ * @param verifyStoredSha256  legacy setting retained for binding compatibility; conversion verifies the stored hashes regardless
  * @param dailyGapWarningDays warn when two stored daily files are more days apart than this (the release calendar is unknown)
  * @param dailyNamePattern    the whole name of a daily file; groups {@code year} or {@code yy}, {@code month}, {@code day}
  * @param backfileNamePattern the whole name of a backfile file; the date groups give the last day covered, an optional
  *                            {@code part} group the part number (parts must then run from 1 without a gap)
- * @param dailyFrom           without a backfile ({@code require-backfile=false} only): the first day to list; empty for none
+ * @param dailyFrom           download boundary in HF collection mode or when collecting daily files without a backfile
  * @param hfBase              the served catalog is the Hugging Face base (ADR-030) and this job only fetches and stores the
  *                            daily files that come after the base's last day (ADR-079); it needs no backfile, converts and
  *                            imports nothing yet, and ends with {@code NO_CHANGE}. Off by default: the job is as it was

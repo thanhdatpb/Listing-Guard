@@ -269,6 +269,11 @@ public class TrademarkCatalogRuntime implements SmartInitializingSingleton {
             return new Snapshot(new Status(State.REFUSED, "catalog version '" + version + "' does not exist; "
                     + "import it with the trademark-import job and configure the version it prints"), null, null);
         }
+        long versionId = ((Number) rows.getFirst().get("id")).longValue();
+        if (!TrademarkProperties.isDemo(version) && !CatalogActivations.usableImport(jdbc, versionId)) {
+            return new Snapshot(new Status(State.REFUSED, "the configured catalog has unusable or incomplete import evidence"),
+                    null, null);
+        }
         return load(rows.get(0), null, "Import the catalog again with the active ruleset and configure the new version.");
     }
 

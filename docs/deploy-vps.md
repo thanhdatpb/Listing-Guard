@@ -361,7 +361,7 @@ cd ~/listing-guard
 T=scripts/vps/trademark-setup.sh
 bash $T status                                     # đang bật gì, có gì trong database (chỉ đọc)
 bash $T words                                      # tải SCOWL, kiểm SHA-256, dựng và nạp danh sách từ thông thường
-bash $T catalog latest                             # bản dữ liệu mới nhất: tải, chuyển đổi, nhập, xem trước, hỏi rồi mới dùng (xem dưới)
+bash $T catalog latest                             # bản dữ liệu mới nhất: tải, chuyển đổi, nhập ứng viên, xem trước (xem dưới)
 bash $T noise on                                   # giảm nhiễu, tên nổi tiếng, nhãn dài (cần words trước)
 bash $T designs on                                 # kiểm thiết kế và kho ảnh; không cần sidecar, không cần 12 GB RAM
 bash $T preview on                                 # tab "Xem trước" của listing và kho ảnh; cũng không cần sidecar
@@ -409,7 +409,7 @@ Lệnh này:
 3. tải vào `catalogs/raw/hf-<yyyy-mm>-<commit>`, kiểm kích thước và mã băm từng file; dừng giữa chừng thì chạy lại, phần đã tải được dùng tiếp;
 4. chuyển đổi bằng `hf-convert` (đã chuyển đổi rồi thì không làm lại), nhập thành một bản mới, đếm từ;
 5. xem trước: kiểm tối đa 200 listing đang bán với catalog đang dùng rồi với bản mới, in số listing đổi mức, không ghi gì;
-6. hỏi trước khi ghim bản mới. Về lại: `bash scripts/vps/trademark-setup.sh catalog --back`. `--yes` không hỏi gì, kể cả trước khi ghim.
+6. in version ứng viên và giữ catalog đang phục vụ, kể cả với `--yes`. Quyết định đổi bản là bước riêng, sau khi đối chiếu nguồn và độ phủ. Xem [cổng completeness](operations/trademark-catalog/source-coverage-gate.md).
 
 Sau đó `bash scripts/vps/trademark-setup.sh check`. Lệnh báo không ghi được `catalogs/raw` (máy cài trước ADR-140, thư mục thuộc uid 10001) thì chạy một lần:
 `sudo chgrp "$(id -gn)" catalogs/raw && sudo chmod 2775 catalogs/raw`.

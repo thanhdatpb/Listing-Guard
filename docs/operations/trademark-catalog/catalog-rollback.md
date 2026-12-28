@@ -8,7 +8,7 @@ docker compose -f docker-compose.prod.yml --profile prod --profile admin run --r
 docker compose -f docker-compose.prod.yml --profile prod --profile admin run --rm admin catalog rollback --to="$VERSION"
 ```
 
-Đợi refresh và xác nhận bản phục vụ trên từng instance. Sync sẽ giữ việc tự kích hoạt sau một lần rollback cho tới khi người vận hành xác nhận bản tiếp theo bằng `admin catalog activate`.
+Đợi refresh và xác nhận bản phục vụ trên từng instance. Sync tiếp tục chuẩn bị ứng viên sau rollback và giữ nguyên activation. Chỉ dùng `admin catalog activate` sau khi người vận hành đối chiếu riêng bằng chứng nguồn và ứng viên.
 
 Với chế độ ghim, giữ `TRADEMARK_FOLLOW_ACTIVATION=false`, đặt `TRADEMARK_CATALOG_VERSION` về tên bản tốt đã kiểm tra, rồi tạo lại service API theo cùng project Compose đang vận hành.
 

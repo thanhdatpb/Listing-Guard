@@ -594,12 +594,15 @@ docker compose --profile prod --profile admin run --rm admin catalog activate <v
 
 After that the originals in `uspto-inbox/backfile/` can be deleted.
 
+**Source coverage.** Before XML sync can build a candidate, provide an independently reviewed manifest with the complete
+backfile inventory, the documented daily release calendar and hashes. Downloading or registering files alone does not
+authorize conversion or activation. See [the coverage gate](operations/trademark-catalog/source-coverage-gate.md).
+
 **Daily files, offline.** Put the new `apcYYMMDD.zip` files (unverified name) in `catalogs/raw/uspto-inbox/daily/` and run
 `./deploy/oracle/uspto-sync.sh --input-dir=uspto-inbox/daily`. Files already stored are skipped; a file with a stored name
-and other content is refused. Each run converts the backfile plus every daily file after it and activates the result, unless
-a rollback is in force, the new version has fewer than 90 % of the served version's entries (it is then imported and the
-script exits non-zero), or you pass `--no-activate`. Give the daily files in order: offline, the job cannot know that a day is
-missing; it warns when two stored days are more than four days apart.
+and other content is refused. XML sync converts only when the reviewed coverage inventory matches all inputs.
+The result remains a candidate, including on runs that used to rely on automatic activation or `--force-activate`.
+Review independent source evidence before any separate admin activation. An import or matching checksum is not proof of official coverage.
 
 **Check on the host:**
 
@@ -644,7 +647,8 @@ Only then set `USPTO_SYNC_DOWNLOAD_ENABLED=true` and enable the commented `uspto
 `deploy/oracle/crontab.example` (daily at 11:00 UTC; the USPTO release time is unverified, adjust it). A run with nothing new
 ends `NO_CHANGE`; a failed file is tried again by the next run, and files already stored are never fetched again. A file that
 stays missing or broken blocks the activation; after checking it, leave it out on purpose with
-`--ignore-file=<name> --reason=<why>`. The key is sent only to the API host, never logged and never stored.
+`--ignore-file=<name> --reason=<why>`. Ignoring a known daily file does not establish coverage and cannot authorize a replacement.
+The key is sent only to the API host, never logged and never stored.
 
 ## 8a. Check the status of catalog marks (`tsdr-status`)
 

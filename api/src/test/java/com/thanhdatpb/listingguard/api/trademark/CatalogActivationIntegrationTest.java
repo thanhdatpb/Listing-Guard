@@ -117,6 +117,29 @@ class CatalogActivationIntegrationTest {
     }
 
     @Test
+    void aRejectedCandidateLeavesTheLegacyCatalogServingAfterRestart() {
+        CatalogHeader good = importCatalog();
+        CatalogHeader candidate = importCatalog();
+        activations.activate(good.version(), Reason.MANUAL, null, null);
+        jdbc.update("DELETE FROM trademark_entry WHERE catalog_version_id = "
+                + "(SELECT id FROM trademark_catalog_version WHERE version = ?)", candidate.version());
+
+        assertThatThrownBy(() -> activations.activate(candidate.version(), Reason.MANUAL, null, null))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no usable entries");
+        assertThat(activations.history(10)).extracting(Activation::catalogVersion).containsExactly(good.version());
+
+        TrademarkCatalogRuntime restarted = following();
+        assertThat(restarted.evaluate().state()).isEqualTo(State.READY);
+        assertThat(restarted.serving("ETSY").catalogVersion()).isEqualTo(good.version());
+
+        TrademarkCatalogRuntime pinned = new TrademarkCatalogRuntime(new TrademarkProperties(
+                "classpath:rulesets/trademark-risk-2026-11b.yaml", List.of("ETSY"), candidate.version(), "catalogs"),
+                jdbc, transactions, rulesets);
+        assertThat(pinned.evaluate().state()).isEqualTo(State.REFUSED);
+        assertThat(pinned.verificationGeneration()).isEmpty();
+    }
+
+    @Test
     void aRuntimeThatServesTheConfiguredVersionIgnoresTheLog() {
         activations.activate(importCatalog().version(), Reason.MANUAL, null, null);
 

@@ -56,8 +56,10 @@ USPTO_SYNC_LICENSE=<điều khoản đã đọc>
 docker compose --profile uspto-sync run --rm uspto-sync --dry-run
 ```
 
-Chế độ `hf-base` chỉ tải và lưu các file ngày **sau ngày cuối của nền đang phục vụ** (`source_date` của catalog, hoặc
-`sync.daily-from` nếu đặt); **chưa chuyển đổi và chưa nạp gì**, catalog đang phục vụ không đổi (phần nạp lô là ADR-079). Lịch:
+Chế độ `hf-base` chỉ tải và lưu tệp ngày sau `source_date` đã biết của catalog ghim hoặc bản trong activation log. Nếu đặt
+`sync.daily-from` cùng một nền đã biết, giá trị phải là ngày kế tiếp. Nếu chưa có nền, có thể đặt ngày bắt đầu để thu thập.
+Ranh giới tải không chứng minh độ phủ. Chế độ này không chuyển đổi, không nhập và không đổi catalog đang phục vụ.
+Xem [cổng độ phủ nguồn](operations/trademark-catalog/source-coverage-gate.md). Lịch đề xuất:
 một lần chính mỗi ngày và một lần thử lại sau vài giờ, **sau** giờ file xuất hiện đo được ở bước 4 cộng một giờ đệm.
 
 Giới hạn đã được tôn trọng trong mã: gọi tuần tự (một lệnh một lúc); link ký sống khoảng 5 giây nên được tải ngay và không giữ;

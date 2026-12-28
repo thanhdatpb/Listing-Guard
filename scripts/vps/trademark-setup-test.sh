@@ -587,17 +587,18 @@ for f in data/case_file/data_0.parquet data/case_file/data_1.parquet data/intl_c
 done
 [[ ! -e $REPO/$RAW/README.md ]] || fail 'đã tải cả file không cần'
 
-# chạy lại: không tải, không chuyển đổi lại; xem trước rồi mới ghim
+# chạy lại: dùng lại ứng viên đã nhập, không đổi catalog đang phục vụ
 latest --yes; ok 'catalog latest'; says 'Đã chuyển đổi rồi'; says 'đã có sẵn'; says 'Đổi mức: 1'; says_not 'secret-in-log'; says_not 'với --pin'
-nothing_fetched 'chạy lại'; env_has "TRADEMARK_CATALOG_VERSION=$NEW"; env_has TRADEMARK_FOLLOW_ACTIVATION=false; runs_env 'catalog latest'
+nothing_fetched 'chạy lại'; same_env 'candidate đã nhập'; says "Đã chuẩn bị ứng viên $NEW"; says 'Catalog đang dùng không đổi'
+! grep -qE '^(up|restart|stop) ' "$FAKE/calls" || fail 'catalog latest đã khởi động lại dịch vụ'
 grep -qx 'SPRING_PROFILES_ACTIVE=prod,catalog-preview' "$FAKE/run-env" || fail 'xem trước không chạy với profile của API'
 echo 2026-11-30 > "$FAKE/served-date"; keep_env
 latest --yes; ok 'latest sau khi đã dùng'; says 'Không có gì mới'; same_env 'latest sau khi đã dùng'
-run catalog --back --yes; ok 'catalog --back sau latest'; env_has TRADEMARK_CATALOG_VERSION=old-9z
-# kiểm tra nền tắt: không xem trước được, vẫn hỏi rồi mới ghim
+# kiểm tra nền tắt: bỏ xem trước nhưng vẫn chỉ chuẩn bị ứng viên
 echo 2026-10-31 > "$FAKE/served-date"
 sed -i 's/^LISTING_GUARD_WORKSPACE_AUDIT_ENABLED=.*/LISTING_GUARD_WORKSPACE_AUDIT_ENABLED=false/' "$REPO/.env"
-latest --yes; ok 'latest khi kiểm tra nền tắt'; says 'Không xem trước được'; env_has "TRADEMARK_CATALOG_VERSION=$NEW"
+keep_env
+latest --yes; ok 'latest khi kiểm tra nền tắt'; says 'Không xem trước được'; same_env 'candidate không có preview'
 ! grep -q SPRING_PROFILES_ACTIVE "$FAKE/run-env" || fail 'đã chạy xem trước khi kiểm tra nền tắt'
 
 # check nói khi dữ liệu cũ hơn 45 ngày, và nói lệnh
