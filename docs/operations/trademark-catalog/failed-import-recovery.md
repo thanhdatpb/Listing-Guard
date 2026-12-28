@@ -13,3 +13,5 @@ scripts/vps/trademark-readiness.sh --compose --json
 ```
 
 Khi chia sẻ bằng chứng, gửi báo cáo tổng hợp đã kiểm tra theo [runbook VPS](../trademark-readiness/05-vps-verification-runbook.md). Chỉ giữ mã trạng thái và dữ liệu tổng hợp trong ticket.
+
+Xem [vòng đời checkpoint](auto-sync-recovery.md) để xác định lượt trước dừng ở download, conversion hay import.

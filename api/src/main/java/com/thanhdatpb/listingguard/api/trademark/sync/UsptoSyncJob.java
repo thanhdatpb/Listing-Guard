@@ -31,9 +31,12 @@ import com.thanhdatpb.listingguard.trademark.catalog.uspto.UsptoConvertFilters;
 import com.thanhdatpb.listingguard.trademark.catalog.uspto.UsptoStatusMap;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import java.io.BufferedOutputStream;
+import java.io.FilterInputStream;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -169,6 +172,13 @@ public class UsptoSyncJob {
         private int failed;
         private String stopped;
         private String attention;
+        private long deadline;
+
+        void checkDeadline() {
+            if (Thread.currentThread().isInterrupted() || deadline != 0 && System.nanoTime() - deadline >= 0) {
+                throw new IllegalStateException("Sync stopped at its configured deadline or was interrupted.");
+            }
+        }
 
         RunState(long id, Mode mode, Options options) {
             this.id = id;
@@ -244,19 +254,28 @@ public class UsptoSyncJob {
                 "Another uspto-sync run or a catalog admin command holds the catalog lock; this run changed nothing."));
         try (held) {
             int interrupted = store.failInterruptedRuns();
-            RunState state = new RunState(store.startRun(mode, options.backfile()), mode, options);
+            RunState state = new RunState(store.startRun(mode, options.backfile(), properties.hfBase()), mode, options);
+            state.deadline = System.nanoTime() + properties.jobTimeout().toNanos();
             if (interrupted > 0) {
                 state.warn(interrupted + " earlier run(s) had not finished (a crash or a stop) and are marked FAILED.");
             }
             log.info("uspto-sync run {} ({}{}) started.", state.id, mode, options.backfile() ? ", backfile" : "");
             try {
-                Outcome outcome = execute(state);
+                var slot = lock.tryAcquireHeavy(TrademarkCatalogLock.Job.SYNC);
+                Outcome outcome;
+                if (slot.isEmpty()) {
+                    outcome = Outcome.of(RunStatus.BLOCKED, "Heavy job slot busy; retry on the next scheduled run.", true);
+                } else {
+                    try (var heavy = slot.get()) {
+                        outcome = execute(state);
+                    }
+                }
                 store.finishRun(state.id, outcome.status(), summary(state, outcome));
                 return new Result(state.id, outcome.status(), outcome.catalogVersion(), outcome.message(), state.notes,
                         outcome.attention());
             } catch (IOException | RuntimeException e) {
                 store.finishRun(state.id, RunStatus.FAILED, RunSummary.of(state.added, state.failed,
-                        e.getClass().getSimpleName() + ": " + e.getMessage()));
+                        e.getClass().getSimpleName()));
                 throw e;
             }
         }
@@ -299,6 +318,12 @@ public class UsptoSyncJob {
     }
 
     private Outcome execute(RunState state) throws IOException {
+        state.checkDeadline();
+        long minimum = properties.minAvailableMemory().toBytes();
+        if (minimum > 0 && (!(ManagementFactory.getOperatingSystemMXBean()
+                instanceof com.sun.management.OperatingSystemMXBean os) || os.getFreeMemorySize() < minimum)) {
+            return Outcome.of(RunStatus.BLOCKED, "Available memory is below the configured sync minimum.", true);
+        }
         if (properties.hfBase()) {
             hfBaseThrough();
         }
@@ -315,6 +340,8 @@ public class UsptoSyncJob {
             return Outcome.of(RunStatus.FAILED, "The download stopped: " + state.stopped + " Files fetched before it are "
                     + "kept; the next run continues.", true);
         }
+        state.checkDeadline();
+        store.downloaded(state.id);
         if (properties.hfBase()) {
             return hfBaseOutcome(state);
         }
@@ -331,12 +358,17 @@ public class UsptoSyncJob {
         } catch (IllegalArgumentException invalid) {
             return Outcome.of(RunStatus.BLOCKED, invalid.getMessage() + " No catalog was built or activated.", true);
         }
-        verifyStored(inputs.all());
+        verifyStored(inputs.all(), state);
 
         UsptoStatusMap statusMap = statusMap();
         UsptoConvertFilters filters = filters();
         NormalizationIdentity identity = NormalizationIdentity.of(rulesets.ruleset());
         String digest = digest(inputs, statusMap, filters, identity, coverage);
+        var reviewed = UsptoSourceCoverage.verify(coverage, inputs.through(), inputs.backfile(), inputs.dailies(),
+                LocalDate.now(clock.withZone(ZoneOffset.UTC)));
+        state.checkDeadline();
+        store.validated(state.id, digest, reviewed.sourceRevision(), LocalDate.parse(reviewed.coveredThrough()),
+                HexFormat.of().formatHex(newDigest().digest(coverage)));
 
         Long versionId = null;
         String version = null;
@@ -357,6 +389,7 @@ public class UsptoSyncJob {
             version = converted.version();
             report = converted.report();
         }
+        store.imported(state.id, versionId, version);
         Outcome outcome = candidateStatus(new Outcome(RunStatus.IMPORTED, null, false, inputs.all().size(), digest, report,
                 versionId, version), state);
         if (outcome.status() == RunStatus.NO_CHANGE) {
@@ -508,7 +541,7 @@ public class UsptoSyncJob {
         List<String> problems = new ArrayList<>();
         for (Candidate candidate : candidates) {
             try {
-                checked.add(check(candidate));
+                checked.add(check(candidate, state));
             } catch (UsptoArchiveException e) {
                 problems.add(e.getMessage());
             }
@@ -538,7 +571,7 @@ public class UsptoSyncJob {
         }
         for (Checked file : toCopy) {
             requireFreeDisk(filesDir(kind), file.size(), "copying " + file.candidate().name());
-            copyInto(file.candidate().path(), filesDir(kind).resolve(file.candidate().name()), file.sha256());
+            copyInto(file.candidate().path(), filesDir(kind).resolve(file.candidate().name()), file.sha256(), state);
         }
         Runnable record = () -> {
             for (Checked file : toCopy) {
@@ -595,7 +628,8 @@ public class UsptoSyncJob {
         }
     }
 
-    private Checked check(Candidate candidate) throws IOException {
+    private Checked check(Candidate candidate, RunState state) throws IOException {
+        state.checkDeadline();
         long size = Files.size(candidate.path());
         if (UsptoArchive.isArchive(candidate.name())) {
             UsptoArchive.inspect(candidate.path(), limits());
@@ -603,16 +637,16 @@ public class UsptoSyncJob {
             throw new UsptoArchiveException(UsptoArchiveException.Kind.UNSAFE, candidate.name() + " is larger than "
                     + "archive.max-entry-size.");
         }
-        return new Checked(candidate, size, sha256(candidate.path()));
+        return new Checked(candidate, size, sha256(candidate.path(), state));
     }
 
-    private void copyInto(Path source, Path target, String sha256) throws IOException {
+    private void copyInto(Path source, Path target, String sha256, RunState state) throws IOException {
         Files.createDirectories(target.getParent());
         Path part = target.resolveSibling(target.getFileName() + ".part");
         MessageDigest digest = newDigest();
         try (InputStream in = new DigestInputStream(Files.newInputStream(source), digest);
              OutputStream out = Files.newOutputStream(part)) {
-            in.transferTo(out);
+            copy(in, out, state);
         } catch (IOException | RuntimeException e) {
             Files.deleteIfExists(part);
             throw e;
@@ -666,7 +700,7 @@ public class UsptoSyncJob {
             throw new DownloadException(DownloadException.Reason.FAILED, "The backfile listing has no file list at "
                     + settings.filesPointer() + " (download.files-pointer; ADR-009, verification step 2).", 1);
         }
-        TreeMap<LocalDate, List<RemoteFile>> sets = new TreeMap<>();
+        TreeMap<LocalDate, Map<String, RemoteFile>> sets = new TreeMap<>();
         int skipped = listing.skipped();
         for (RemoteFile file : listing.files()) {
             Optional<UsptoFileNames.Parsed> parsed = names.backfile(file.name());
@@ -674,7 +708,7 @@ public class UsptoSyncJob {
                 skipped++;
                 continue;
             }
-            sets.computeIfAbsent(parsed.get().date(), d -> new ArrayList<>()).add(file);
+            addDiscovered(sets.computeIfAbsent(parsed.get().date(), d -> new LinkedHashMap<>()), file);
         }
         if (skipped > 0) {
             state.note(skipped + " entr(ies) of the backfile listing do not match backfile-name-pattern and are skipped.");
@@ -684,16 +718,15 @@ public class UsptoSyncJob {
                     + "backfile-name-pattern.", 1);
         }
         LocalDate through = sets.lastKey();
-        List<RemoteFile> set = sets.lastEntry().getValue();
+        Map<String, RemoteFile> remote = sets.lastEntry().getValue();
+        List<RemoteFile> set = List.copyOf(remote.values());
         state.note("The backfile listing offers a set up to " + through + " of " + set.size() + " file(s).");
         if (!record) {
             describeMissing(Kind.BACKFILE, set, state);
             return;
         }
-        Map<String, RemoteFile> remote = new LinkedHashMap<>();
         for (RemoteFile file : set) {
-            remote.put(file.name(), file);
-            store.listed(Kind.BACKFILE, file.name(), through, file.size(), file.checksum(), state.id);
+            recordDiscovery(Kind.BACKFILE, file, through, state.id);
         }
         List<SyncFile> wanted = store.files(Kind.BACKFILE).stream()
                 .filter(f -> f.dataDate().equals(through) && NOT_YET.contains(f.status())).toList();
@@ -718,6 +751,7 @@ public class UsptoSyncJob {
         int withoutList = 0;
         int skipped = 0;
         for (LocalDate start = from; !start.isAfter(today); ) {
+            state.checkDeadline();
             LocalDate end = start.plusDays(settings.listWindowDays() - 1L);
             if (end.isAfter(today)) {
                 end = today;
@@ -734,7 +768,7 @@ public class UsptoSyncJob {
                 if (parsed.isEmpty()) {
                     skipped++;
                 } else if (parsed.get().date().isAfter(through)) {
-                    remote.put(file.name(), file);
+                    addDiscovered(remote, file);
                 }
             }
             start = end.plusDays(1);
@@ -754,13 +788,34 @@ public class UsptoSyncJob {
             return;
         }
         for (RemoteFile file : remote.values()) {
-            store.listed(Kind.DAILY, file.name(), names.daily(file.name()).orElseThrow().date(), file.size(),
-                    file.checksum(), state.id);
+            recordDiscovery(Kind.DAILY, file, names.daily(file.name()).orElseThrow().date(), state.id);
         }
         LocalDate after = through;
         List<SyncFile> wanted = store.files(Kind.DAILY).stream()
                 .filter(f -> f.dataDate().isAfter(after) && NOT_YET.contains(f.status())).toList();
         fetch(state, Kind.DAILY, settings.dailyProduct(), wanted, remote, budget);
+    }
+
+    private static void addDiscovered(Map<String, RemoteFile> files, RemoteFile file) throws DownloadException {
+        RemoteFile previous = files.putIfAbsent(file.name(), file);
+        if (previous != null && (!java.util.Objects.equals(previous.size(), file.size())
+                || !java.util.Objects.equals(previous.checksum(), file.checksum())
+                || !java.util.Objects.equals(previous.dataFrom(), file.dataFrom())
+                || !java.util.Objects.equals(previous.dataTo(), file.dataTo()))) {
+            throw new DownloadException(DownloadException.Reason.FAILED,
+                    "Discovery returned conflicting metadata for the same source file: " + file.name(), 0);
+        }
+    }
+
+    private void recordDiscovery(Kind kind, RemoteFile file, LocalDate date, long runId) throws DownloadException {
+        var known = store.file(kind, file.name()).filter(row -> row.status() == FileStatus.STORED);
+        if (known.isPresent() && (file.size() != null && !file.size().equals(known.get().sizeBytes())
+                || file.checksum() != null && "SHA-256".equalsIgnoreCase(properties.download().checksumAlgorithm())
+                && !UsptoBulkClient.normalizeChecksum(file.checksum()).equals(known.get().sha256()))) {
+            throw new DownloadException(DownloadException.Reason.FAILED,
+                    "The source changed a stored file; review the new revision: " + file.name(), 0);
+        }
+        store.listed(kind, file.name(), date, file.size(), file.checksum(), runId);
     }
 
     private void describeMissing(Kind kind, List<RemoteFile> offered, RunState state) {
@@ -780,6 +835,7 @@ public class UsptoSyncJob {
                        int budget) throws IOException {
         int left = budget;
         for (int i = 0; i < wanted.size(); i++) {
+            state.checkDeadline();
             SyncFile row = wanted.get(i);
             if (left <= 0) {
                 state.warn("max-files-per-run reached; the next run continues with " + (wanted.size() - i)
@@ -799,20 +855,22 @@ public class UsptoSyncJob {
             RemoteFile file = remote.getOrDefault(row.name(),
                     new RemoteFile(row.name(), row.sourceSizeBytes(), row.sourceChecksum(), null));
             Path target = filesDir(kind).resolve(row.name());
-            requireFreeDisk(filesDir(kind), file.size() == null ? 0 : file.size(), "downloading " + row.name());
+            // ODP retries from byte zero. Reclaim only this pending download's unverified part before admission.
+            Files.deleteIfExists(target.resolveSibling(row.name() + ".part"));
+            requireFreeDisk(filesDir(kind), file.size() == null ? properties.download().maxFileSize().toBytes() : file.size(), "downloading " + row.name());
             try {
                 UsptoBulkClient.Downloaded downloaded = client.download(product, file, target, path -> {
                     if (UsptoArchive.isArchive(row.name())) {
                         UsptoArchive.inspect(path, limits());
                     }
-                });
+                }, state::checkDeadline, () -> store.downloadStarted(kind, row.name()), cap - row.attempts());
                 store.stored(kind, row.name(), row.dataDate(), Origin.DOWNLOAD, downloaded.sizeBytes(), downloaded.sha256(),
-                        downloaded.attempts(), state.id);
+                        0, state.id);
                 state.added++;
                 state.note("Downloaded " + row.name() + " (" + downloaded.sizeBytes() + " bytes"
                         + (downloaded.attempts() > 1 ? ", " + downloaded.attempts() + " attempts" : "") + ").");
             } catch (DownloadException e) {
-                store.failed(kind, row.name(), e.attempts(), e.getMessage());
+                store.failed(kind, row.name(), 0, e.getMessage());
                 state.failed++;
                 state.warn(e.getMessage());
                 if (e.stopsRun()) {
@@ -907,15 +965,16 @@ public class UsptoSyncJob {
         }
     }
 
-    private void verifyStored(List<SyncFile> files) throws IOException {
+    private void verifyStored(List<SyncFile> files, RunState state) throws IOException {
         for (SyncFile file : files) {
+            state.checkDeadline();
             Path path = filesDir(file.kind()).resolve(file.name());
             if (!Files.isRegularFile(path) || Files.size(path) != file.sizeBytes()) {
                 throw new IllegalStateException("The stored file " + syncDir().relativize(path) + " is missing or its size "
                         + "changed since it was stored; restore it, or give it again with --input-dir after removing it "
                         + "from the store. Nothing was converted.");
             }
-            if (!sha256(path).equals(file.sha256())) {
+            if (!sha256(path, state).equals(file.sha256())) {
                 throw new IllegalStateException("The SHA-256 of the stored file " + syncDir().relativize(path)
                         + " changed since it was stored. Nothing was converted.");
             }
@@ -956,9 +1015,36 @@ public class UsptoSyncJob {
     private record Converted(long versionId, String version, ConversionReport report) {
     }
 
+    private static UsptoCatalogConverter.Source guarded(UsptoCatalogConverter.Source source, RunState state) {
+        return new UsptoCatalogConverter.Source() {
+            @Override
+            public String name() {
+                return source.name();
+            }
+
+            @Override
+            public InputStream open() throws IOException {
+                state.checkDeadline();
+                return new FilterInputStream(source.open()) {
+                    @Override
+                    public int read() throws IOException {
+                        state.checkDeadline();
+                        return super.read();
+                    }
+
+                    @Override
+                    public int read(byte[] bytes, int offset, int length) throws IOException {
+                        state.checkDeadline();
+                        return super.read(bytes, offset, length);
+                    }
+                };
+            }
+        };
+    }
+
     private Optional<Converted> convertAndImport(Inputs inputs, String digest, UsptoStatusMap statusMap, UsptoConvertFilters filters,
                                                  NormalizationIdentity identity, byte[] coverage, RunState state) throws IOException {
-        requireFreeDisk(syncDir(), 0, "converting");
+        requireFreeDisk(syncDir(), properties.stagingReserve().toBytes(), "converting");
         LocalDate dataDate = inputs.dataDate();
         String label = properties.catalog().labelPrefix() + "-" + dataDate.format(DAY) + "-" + digest.substring(0, 8);
         Path catalogDir = catalogDir(label);
@@ -966,53 +1052,98 @@ public class UsptoSyncJob {
         Files.createDirectories(raw);
         String file = label + ".jsonl";
 
-        List<UsptoCatalogConverter.Source> sources = new ArrayList<>();
-        for (SyncFile input : inputs.all()) {
-            Path path = filesDir(input.kind()).resolve(input.name());
-            String name = (input.kind() == Kind.DAILY ? "daily/" : "backfile/") + input.name();
-            if (UsptoArchive.isArchive(input.name())) {
-                sources.addAll(UsptoArchive.sources(path, name, limits()));
-            } else {
-                sources.add(UsptoCatalogConverter.Source.file(name, path));
-            }
-        }
-        if (sources.size() > UsptoCatalogConverter.MAX_FILES) {
-            throw new IllegalStateException(sources.size() + " XML files would be converted in one run, more than "
-                    + UsptoCatalogConverter.MAX_FILES + "; load a newer backfile (--backfile) so fewer daily files follow it.");
-        }
+        Path output = raw.resolve(file);
+        Path reportPath = raw.resolve(file + ".report.json");
+        // Only discard this digest's incomplete conversion, never a verified artifact or another candidate.
+        Files.deleteIfExists(raw.resolve(file + ".part"));
         TextNormalizer normalizer = new TextNormalizer(rulesets.ruleset().normalization());
-        UsptoCatalogConverter converter = new UsptoCatalogConverter(statusMap, filters, normalizer,
-                new UsptoCatalogConverter.Options(convert.allowOtherVersion(), true, convert.maxDistinctSerials()));
-        state.note("Converting " + sources.size() + " XML file(s) (" + inputs.backfile().size() + " backfile, "
-                + inputs.dailies().size() + " daily file(s) after " + inputs.through() + "), strict. The converter is "
-                + "unverified against real data (ADR-009).");
-        Path part = raw.resolve(file + ".part");
-        ConversionReport report;
-        try (OutputStream out = new BufferedOutputStream(Files.newOutputStream(part), BUFFER_BYTES)) {
-            report = converter.convert(sources, out);
-        } catch (IOException | RuntimeException e) {
-            Files.deleteIfExists(part);
-            throw e;
-        }
-        move(part, raw.resolve(file));
-        Files.writeString(raw.resolve(file + ".report.json"), report.toJson(), StandardCharsets.UTF_8);
-        if (report.completeness() != Completeness.COMPLETE) {
-            throw new IllegalStateException("The conversion is INCOMPLETE; see " + syncDir().relativize(raw.resolve(file
-                    + ".report.json")) + ". Nothing was imported.");
-        }
-        state.note("Converted: " + report.recordsRead() + " records read, " + report.recordsWritten() + " written, "
-                + report.superseded() + " replaced by a later transaction, " + report.deadRemoved() + " no longer live, "
-                + report.filteredTotal() + " filtered.");
-        noteUnmappedStatusCodes(report, state);
-        if (state.attention != null) {
-            return Optional.empty();
+        Optional<UsptoSyncStore.ConvertedCheckpoint> prior = store.lastConversion(digest);
+        ConversionReport report = null;
+        String outputHash;
+        if (prior.isPresent() && Files.isRegularFile(output) && Files.isRegularFile(reportPath)
+                && prior.get().sha256().equals(sha256(output, state))) {
+            store.converted(state.id, prior.get());
+            outputHash = prior.get().sha256();
+            state.note("Resuming a verified conversion checkpoint.");
+        } else {
+            List<UsptoCatalogConverter.Source> sources = new ArrayList<>();
+            for (SyncFile input : inputs.all()) {
+                state.checkDeadline();
+                Path path = filesDir(input.kind()).resolve(input.name());
+                String name = (input.kind() == Kind.DAILY ? "daily/" : "backfile/") + input.name();
+                if (UsptoArchive.isArchive(input.name())) {
+                    sources.addAll(UsptoArchive.sources(path, name, limits()));
+                } else {
+                    sources.add(UsptoCatalogConverter.Source.file(name, path));
+                }
+            }
+            if (sources.size() > UsptoCatalogConverter.MAX_FILES) {
+                throw new IllegalStateException(sources.size() + " XML files would be converted in one run, more than "
+                        + UsptoCatalogConverter.MAX_FILES + "; load a newer backfile (--backfile) so fewer daily files follow it.");
+            }
+            UsptoCatalogConverter converter = new UsptoCatalogConverter(statusMap, filters, normalizer,
+                    new UsptoCatalogConverter.Options(convert.allowOtherVersion(), true, convert.maxDistinctSerials()));
+            state.note("Converting " + sources.size() + " XML file(s) (" + inputs.backfile().size() + " backfile, "
+                    + inputs.dailies().size() + " daily file(s) after " + inputs.through() + "), strict. The converter is "
+                    + "unverified against real data (ADR-009).");
+            Path part = raw.resolve(file + ".part");
+
+            try (OutputStream out = new FilterOutputStream(new BufferedOutputStream(Files.newOutputStream(part), BUFFER_BYTES)) {
+                private long untilDiskCheck = 32L * 1024 * 1024;
+
+                private void guardWrite(int length) throws IOException {
+                    state.checkDeadline();
+                    untilDiskCheck -= length;
+                    if (untilDiskCheck <= 0) {
+                        requireFreeDisk(raw, length, "writing the conversion output");
+                        untilDiskCheck = 32L * 1024 * 1024;
+                    }
+                }
+
+                @Override
+                public void write(byte[] bytes, int offset, int length) throws IOException {
+                    guardWrite(length);
+                    out.write(bytes, offset, length);
+                }
+
+                @Override
+                public void write(int value) throws IOException {
+                    guardWrite(1);
+                    out.write(value);
+                }
+            }) {
+                report = converter.convert(sources.stream().map(source -> guarded(source, state)).toList(), out);
+            } catch (IOException | RuntimeException e) {
+                Files.deleteIfExists(part);
+                throw e;
+            }
+            move(part, raw.resolve(file));
+            Files.writeString(raw.resolve(file + ".report.json"), report.toJson(), StandardCharsets.UTF_8);
+            if (report.completeness() != Completeness.COMPLETE) {
+                throw new IllegalStateException("The conversion is INCOMPLETE; see " + syncDir().relativize(raw.resolve(file
+                        + ".report.json")) + ". Nothing was imported.");
+            }
+            state.note("Converted: " + report.recordsRead() + " records read, " + report.recordsWritten() + " written, "
+                    + report.superseded() + " replaced by a later transaction, " + report.deadRemoved() + " no longer live, "
+                    + report.filteredTotal() + " filtered.");
+            noteUnmappedStatusCodes(report, state);
+            if (state.attention != null) {
+                return Optional.empty();
+            }
+
+            outputHash = report.outputSha256();
+            store.converted(state.id, new UsptoSyncStore.ConvertedCheckpoint(outputHash,
+                    report.recordsRead(), report.recordsWritten()));
         }
 
+        state.checkDeadline();
+        requireFreeDisk(syncDir(), properties.stagingReserve().toBytes(), "importing");
         Files.write(catalogDir.resolve(UsptoSourceCoverage.FILE_NAME), coverage);
-        Files.writeString(catalogDir.resolve(CatalogManifest.FILE_NAME), manifest(label, file, report.outputSha256(),
+        Files.writeString(catalogDir.resolve(CatalogManifest.FILE_NAME), manifest(label, file, outputHash,
                 dataDate, statusMap, filters), StandardCharsets.UTF_8);
         CatalogManifest.Entry entry = CatalogManifest.load(catalogDir).entry(label);
-        TrademarkCatalogImporter.Result imported = importer.importCatalog(entry, raw, normalizer, identity);
+        TrademarkCatalogImporter.Result imported = importer.importCatalog(entry, raw, normalizer, identity,
+                state::checkDeadline, (int) Math.max(1, java.time.Duration.ofNanos(state.deadline - System.nanoTime()).toSeconds()));
         state.note("Imported catalog version " + imported.catalog().version() + " (" + imported.outcome() + ", "
                 + imported.counts().loaded() + " entries).");
         return Optional.of(new Converted(imported.catalogVersionId(), imported.catalog().version(), report));
@@ -1256,7 +1387,7 @@ public class UsptoSyncJob {
     private void requireFreeDisk(Path dir, long needed, String what) throws IOException {
         Files.createDirectories(dir);
         long free = Files.getFileStore(dir).getUsableSpace();
-        long wanted = properties.minFreeDisk().toBytes() + Math.max(needed, 0);
+        long wanted = Math.addExact(properties.minFreeDisk().toBytes(), Math.max(needed, 0));
         if (free < wanted) {
             throw new IllegalStateException("Not enough free disk for " + what + ": " + free + " bytes free, "
                     + wanted + " wanted (listing-guard.trademark.uspto.sync.min-free-disk plus the file). Nothing more "
@@ -1284,12 +1415,21 @@ public class UsptoSyncJob {
         }
     }
 
-    private static String sha256(Path file) throws IOException {
+    private static String sha256(Path file, RunState state) throws IOException {
         MessageDigest digest = newDigest();
         try (InputStream in = new DigestInputStream(Files.newInputStream(file), digest)) {
-            in.transferTo(OutputStream.nullOutputStream());
+            copy(in, OutputStream.nullOutputStream(), state);
         }
         return HexFormat.of().formatHex(digest.digest());
+    }
+
+    private static void copy(InputStream in, OutputStream out, RunState state) throws IOException {
+        byte[] buffer = new byte[BUFFER_BYTES];
+        int count;
+        while ((count = in.read(buffer)) != -1) {
+            state.checkDeadline();
+            out.write(buffer, 0, count);
+        }
     }
 
     private static MessageDigest newDigest() {

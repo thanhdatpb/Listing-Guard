@@ -637,6 +637,150 @@ class UsptoSyncJobIntegrationTest {
     }
 
     @Test
+    void aBusyHeavySlotDefersSyncAndIsReleasedForTheNextRun() throws IOException {
+        backfileFiles("backfile", BACKFILE_1, BACKFILE_2);
+        var workerLock = new TrademarkCatalogLock(jdbc.getDataSource(), true);
+        try (var held = lock.tryAcquireHeavy(TrademarkCatalogLock.Job.OCR).orElseThrow()) {
+            assertThat(workerLock.background(TrademarkCatalogLock.Job.REAUDIT, () -> {
+                throw new AssertionError("Queue work must not be claimed when the heavy slot is held");
+            })).isFalse();
+            assertThat(offline().run(backfile("inbox/backfile")).status()).isEqualTo(RunStatus.BLOCKED);
+            assertThat(store.files(Kind.BACKFILE)).isEmpty();
+        }
+        assertThat(workerLock.background(TrademarkCatalogLock.Job.REAUDIT, () -> true)).isTrue();
+        assertThat(offline().run(backfile("inbox/backfile")).status()).isEqualTo(RunStatus.IMPORTED);
+        assertThat(activations.current()).isEmpty();
+    }
+
+    @Test
+    void theDatabaseReleasesAnInterruptedWorkersSlotWithoutALease() {
+        try (var held = lock.tryAcquireHeavy(TrademarkCatalogLock.Job.OCR).orElseThrow()) {
+            Boolean terminated = jdbc.queryForObject("""
+                    SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity
+                    WHERE application_name = 'lg-heavy:OCR' AND datname = current_database()
+                    """, Boolean.class);
+            assertThat(terminated).isTrue();
+            try (var replacement = lock.tryAcquireHeavy(TrademarkCatalogLock.Job.REAUDIT).orElseThrow()) {
+                assertThat(lock.tryAcquireHeavy(TrademarkCatalogLock.Job.OCR)).isEmpty();
+            }
+        }
+    }
+
+    @Test
+    void aDeadlineFailureRecordsTheRunAndReleasesTheSlot() throws IOException {
+        backfileFiles("backfile", BACKFILE_1, BACKFILE_2);
+        var timed = job(properties(Map.of("listing-guard.trademark.uspto.sync.job-timeout", "1ns")));
+        assertThatThrownBy(() -> timed.run(backfile("inbox/backfile"))).hasMessageContaining("deadline");
+        assertThat(jdbc.queryForObject("SELECT status FROM uspto_sync_run ORDER BY id DESC LIMIT 1", String.class))
+                .isEqualTo("FAILED");
+        assertThat(offline().run(backfile("inbox/backfile")).status()).isEqualTo(RunStatus.IMPORTED);
+    }
+
+    @Test
+    void admissionRejectsInsufficientMemoryAndDiskWithoutReplacingTheServedCatalog() throws IOException {
+        Result first = loadBackfile();
+        var ram = job(properties(Map.of("listing-guard.trademark.uspto.sync.min-available-memory", "100000GB")));
+        assertThat(ram.run(Options.defaults()).message()).contains("Available memory");
+        var disk = job(properties(Map.of("listing-guard.trademark.uspto.sync.staging-reserve", "100000GB")));
+        day("daily", "apc260105.zip", live("90000005", "20260105", "Flintwave"));
+        assertThatThrownBy(() -> disk.run(inputDir("inbox/daily"))).hasMessageContaining("Not enough free disk");
+        assertThat(activations.current().orElseThrow().catalogVersion()).isEqualTo(first.catalogVersion());
+    }
+
+    @Test
+    void restartAfterImportCommitReusesTheConvertedArtifactAndTheSameCandidate() throws IOException {
+        Result served = loadBackfile();
+        day("daily", "apc260105.zip", live("90000005", "20260105", "Flintwave"));
+        Result original = offline().run(inputDir("inbox/daily"));
+        assertThat(original.status()).isEqualTo(RunStatus.IMPORTED);
+        var valid = jdbc.queryForMap("""
+                SELECT source_revision, source_watermark, manifest_sha256, last_successful_stage FROM uspto_sync_run WHERE id = ?
+                """, original.runId());
+        assertThat(valid.get("source_revision")).isNotNull();
+        assertThat(valid.get("source_watermark")).hasToString("2026-01-05");
+        assertThat(valid.get("manifest_sha256").toString()).matches("[0-9a-f]{64}");
+        assertThat(valid.get("last_successful_stage")).isEqualTo("IMPORTED");
+
+        jdbc.update("""
+                UPDATE uspto_sync_run SET status = 'RUNNING', finished_at = NULL, last_successful_stage = 'CONVERTED',
+                    catalog_version_id = NULL, catalog_version = NULL WHERE id = ?
+                """, original.runId());
+        Result replay = offline().run(Options.defaults());
+        assertThat(replay.catalogVersion()).isEqualTo(original.catalogVersion());
+        assertThat(replay.notes()).anyMatch(note -> note.contains("Resuming a verified conversion checkpoint"));
+        assertThat(jdbc.queryForMap("""
+                SELECT failure_reason, last_successful_stage FROM uspto_sync_run WHERE id = ?
+                """, original.runId())).containsEntry("failure_reason", "INTERRUPTED")
+                .containsEntry("last_successful_stage", "CONVERTED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM trademark_catalog_version WHERE version = ?",
+                Integer.class, replay.catalogVersion())).isOne();
+        assertThat(activations.current().orElseThrow().catalogVersion()).isEqualTo(served.catalogVersion());
+    }
+
+    @Test
+    void restartRebuildsAnInterruptedConversionAndOnlyCleansItsOwnPartialOutput() throws IOException {
+        loadBackfile();
+        day("daily", "apc260105.zip", live("90000005", "20260105", "Flintwave"));
+        Result original = offline().run(inputDir("inbox/daily"));
+        Path partial;
+        try (var paths = Files.walk(syncDir())) {
+            Path output = paths.filter(path -> path.getFileName().toString().equals(label(original.catalogVersion())
+                    + ".jsonl")).findFirst().orElseThrow();
+            partial = output.resolveSibling(output.getFileName() + ".part");
+            Files.delete(output);
+        }
+        Files.writeString(partial, "incomplete");
+        Path unrelated = Files.writeString(partial.resolveSibling("other-candidate.jsonl.part"), "leave intact");
+        jdbc.update("""
+                UPDATE uspto_sync_run SET status = 'RUNNING', finished_at = NULL, last_successful_stage = 'VALIDATED',
+                    output_sha256 = NULL, catalog_version_id = NULL, catalog_version = NULL WHERE id = ?
+                """, original.runId());
+
+        Result replay = offline().run(Options.defaults());
+        assertThat(replay.catalogVersion()).isEqualTo(original.catalogVersion());
+        assertThat(partial).doesNotExist();
+        assertThat(unrelated).exists();
+        assertThat(marks(replay.catalogVersion())).contains("Flintwave");
+    }
+
+    @Test
+    void conflictingDuplicateDiscoveryStopsTheRunBeforeDownloads() throws IOException {
+        Result served = loadBackfile();
+        try (FakeOdpServer server = new FakeOdpServer()) {
+            server.listing("""
+                    {"bulkDataProductBag":[{"productFileBag":{"fileDataBag":[
+                      {"fileName":"apc260105.zip","fileSize":10},
+                      {"fileName":"apc260105.zip","fileSize":11}
+                    ]}}]}
+                    """);
+            Result result = job(downloading(server)).run(Options.defaults());
+            assertThat(result.status()).isEqualTo(RunStatus.FAILED);
+            assertThat(result.message()).contains("conflicting metadata");
+            assertThat(store.files(Kind.DAILY)).isEmpty();
+            assertThat(server.downloads("apc260105.zip")).isZero();
+            assertThat(activations.current().orElseThrow().catalogVersion()).isEqualTo(served.catalogVersion());
+        }
+    }
+
+    @Test
+    void aSingleRunCannotExceedThePersistedDownloadBudget() throws IOException {
+        loadBackfile();
+        Path staging = Files.createDirectories(syncDir().resolve("files/daily"));
+        Path interrupted = Files.writeString(staging.resolve("apc260105.zip.part"), "interrupted");
+        Path unrelated = Files.writeString(staging.resolve("apc260106.zip.part"), "unrelated");
+        try (FakeOdpServer server = new FakeOdpServer()) {
+            server.offer("TRTDXFAP", "apc260105.zip", new byte[] {1}).behave("apc260105.zip", Behaviour.FAIL);
+            var sync = job(downloading(server, Map.of("listing-guard.trademark.uspto.sync.download.max-downloads-per-file", "2")));
+            sync.run(Options.defaults());
+            sync.run(Options.defaults());
+            assertThat(server.downloads("apc260105.zip")).isEqualTo(2);
+            assertThat(store.file(Kind.DAILY, "apc260105.zip").orElseThrow().attempts()).isEqualTo(2);
+            assertThat(interrupted).doesNotExist();
+            assertThat(unrelated).exists();
+        }
+    }
+
+    @Test
     void aDryRunChangesNothing() throws IOException {
         backfileFiles("backfile", BACKFILE_1, BACKFILE_2);
 

@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.workspace.assets;
 
+import com.thanhdatpb.listingguard.api.trademark.TrademarkCatalogLock;
 import com.thanhdatpb.listingguard.image.ocr.OcrReader;
 import java.time.Clock;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
@@ -34,7 +35,7 @@ public class ImageTextConfig {
     @Bean
     @ConditionalOnBooleanProperty("listing-guard.workspace.assets.enabled")
     @Conditional(SidecarConfigured.class)
-    ImageTextWorker imageTextWorker(ImageTextReader reader, ImageTextProperties properties) {
-        return new ImageTextWorker(reader, properties);
+    ImageTextWorker imageTextWorker(ImageTextReader reader, ImageTextProperties properties, TrademarkCatalogLock catalogLock) {
+        return new ImageTextWorker(reader, properties, catalogLock);
     }
 }

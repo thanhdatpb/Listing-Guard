@@ -118,6 +118,26 @@ class CatalogAdminCommandsIntegrationTest {
     }
 
     @Test
+    void activationAndItsWordCountsWaitForTheHeavySlot() throws IOException {
+        CatalogHeader target = importCatalog();
+        try (var held = lock.tryAcquireHeavy(TrademarkCatalogLock.Job.OCR).orElseThrow()) {
+            assertThatThrownBy(() -> run("catalog", "activate", target.version())).isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("Heavy job slot busy");
+            assertThat(run("catalog", "sync-status")).contains("activated_version=UNKNOWN");
+        }
+        assertThat(run("catalog", "activate", target.version())).contains("activated");
+    }
+
+    @Test
+    void syncStatusReportsTheHeavySlotOwnerWithoutHistoryOrCatalogContents() {
+        try (var held = lock.tryAcquireHeavy(TrademarkCatalogLock.Job.POLICY_INGEST).orElseThrow()) {
+            assertThat(run("catalog", "sync-status")).contains("heavy_job_slot_owner=POLICY_INGEST",
+                    "activated_version=UNKNOWN", "last_successful_candidate_sync=", "file_retries=");
+        }
+        assertThat(run("catalog", "sync-status")).contains("heavy_job_slot_owner=NONE_OR_UNKNOWN");
+    }
+
+    @Test
     void aMissingArgumentShowsTheUsage() {
         assertThatThrownBy(() -> run("catalog", "activate")).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Missing a catalog version").hasMessageContaining("catalog rollback [--to=<version>]");

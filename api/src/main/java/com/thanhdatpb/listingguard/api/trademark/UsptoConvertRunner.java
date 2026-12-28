@@ -44,17 +44,26 @@ public class UsptoConvertRunner implements ApplicationRunner {
     private final UsptoConvertProperties properties;
     private final TrademarkRulesets rulesets;
     private final ResourceLoader resources;
+    private final TrademarkCatalogLock lock;
 
     public UsptoConvertRunner(TrademarkProperties trademark, UsptoConvertProperties properties,
-                              TrademarkRulesets rulesets, ResourceLoader resources) {
+                              TrademarkRulesets rulesets, ResourceLoader resources, TrademarkCatalogLock lock) {
         this.trademark = trademark;
         this.properties = properties;
         this.rulesets = rulesets;
         this.resources = resources;
+        this.lock = lock;
     }
 
     @Override
     public void run(ApplicationArguments args) throws IOException {
+        try (var slot = lock.tryAcquireHeavy(TrademarkCatalogLock.Job.CONVERSION).orElseThrow(
+                () -> new IllegalStateException("Heavy job slot busy; retry later."))) {
+            convert(args);
+        }
+    }
+
+    private void convert(ApplicationArguments args) throws IOException {
         UsptoStatusMap statusMap;
         try {
             statusMap = UsptoStatusMap.parse(resources.getResource(properties.statusMap())

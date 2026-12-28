@@ -20,6 +20,9 @@ import org.springframework.util.unit.DataSize;
  * @param pruneGrace          a version that was served within this time is kept, so an API that has not refreshed yet keeps it
  * @param requireBackfile     require a backfile before downloading dailies outside HF mode; conversion always needs a backfile
  * @param minLoadedRatio      a new version with fewer entries than this share of the served one's is imported, not activated
+ * @param stagingReserve         extra disk headroom required before conversion or import
+ * @param minAvailableMemory     optional minimum reported OS/JVM-container memory before admitting a run
+ * @param jobTimeout             cooperative limit for a sync attempt
  * @param minFreeDisk         stop before a copy, a download or a conversion that would leave less than this free
  * @param verifyStoredSha256  legacy setting retained for binding compatibility; conversion verifies the stored hashes regardless
  * @param dailyGapWarningDays warn when two stored daily files are more days apart than this (the release calendar is unknown)
@@ -39,6 +42,9 @@ public record UsptoSyncProperties(
         @DefaultValue("true") boolean requireBackfile,
         @DefaultValue("0.9") double minLoadedRatio,
         @DefaultValue("5GB") DataSize minFreeDisk,
+        @DefaultValue("512MB") DataSize stagingReserve,
+        @DefaultValue("0B") DataSize minAvailableMemory,
+        @DefaultValue("2h") Duration jobTimeout,
         @DefaultValue("true") boolean verifyStoredSha256,
         @DefaultValue("4") int dailyGapWarningDays,
         @DefaultValue(DEFAULT_DAILY_PATTERN) String dailyNamePattern,
@@ -57,6 +63,10 @@ public record UsptoSyncProperties(
             "(?i)apc[0-9]{8}-(?<year>[0-9]{4})(?<month>[0-9]{2})(?<day>[0-9]{2})-(?<part>[0-9]{1,3})\\.(?:zip|xml)";
 
     public UsptoSyncProperties {
+        if (minFreeDisk.toBytes() < 0 || stagingReserve.toBytes() < 0 || minAvailableMemory.toBytes() < 0
+                || jobTimeout.isZero() || jobTimeout.isNegative() || jobTimeout.compareTo(Duration.ofDays(1)) > 0) {
+            throw new IllegalArgumentException("Invalid sync resource thresholds or timeout (maximum 24 hours).");
+        }
         if (keepVersions < 2) {
             throw new IllegalArgumentException("listing-guard.trademark.uspto.sync.keep-versions must be at least 2, got "
                     + keepVersions + ": the version served before the newest one is kept until every API has refreshed.");

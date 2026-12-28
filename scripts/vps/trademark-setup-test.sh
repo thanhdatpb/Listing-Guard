@@ -552,6 +552,17 @@ latest() { : > "$TMP/server.log"; : > "$FAKE/calls"; : > "$FAKE/run-env"; run ca
 fetched() { grep -c "resolve/$REV/data/" "$TMP/server.log" || true; }   # số lần xin file lớn
 nothing_fetched() { [[ $(fetched) == 0 ]] || fail "$1: đã tải file lớn"; }
 
+reset; keep_env
+latest --discover; ok 'latest --discover'; says "revision $REV"; says 'watermark'; says 'Manifest dự kiến'
+nothing_fetched 'discovery'; same_env 'discovery'
+! grep -qE '^(run|exec|up|restart) ' "$FAKE/calls" || fail 'discovery đã gọi database hoặc job'
+TREE=$SITE/api/$DS/tree/$REV
+cp "$TREE" "$TMP/dataset-tree-good"
+python3 -I -c 'import json,sys; f=sys.argv[1]; rows=json.load(open(f)); rows.append(next(r for r in rows if r["path"].endswith(".parquet"))); json.dump(rows, open(f, "w"))' "$TREE"
+latest --discover; no 'discovery từ chối file trùng'; nothing_fetched 'file trùng'
+mv "$TMP/dataset-tree-good" "$TREE"
+
+
 # không mới hơn bản đang dùng thì dừng ở đó
 reset; keep_env; echo 2026-11-30 > "$FAKE/served-date"
 latest --yes; ok 'latest khi không có gì mới'; says 'Không có gì mới'; same_env 'không có gì mới'; nothing_fetched 'không có gì mới'

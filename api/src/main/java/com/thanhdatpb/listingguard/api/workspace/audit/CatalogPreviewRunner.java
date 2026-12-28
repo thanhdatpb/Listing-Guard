@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.workspace.audit;
 
+import com.thanhdatpb.listingguard.api.trademark.TrademarkCatalogLock;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCatalogRuntime;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccounts;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceListings;
@@ -25,8 +26,7 @@ import org.springframework.stereotype.Component;
 /**
  * One-shot job {@code --spring.profiles.active=catalog-preview} (ADR-140): how many stored listings would change level with another trademark
  * catalog. It checks at most {@value #MOST} of them twice, with the served catalog and then with {@code --catalog=<version>}, prints totals only
- * and writes nothing: the profile's database session is read-only. {@code scripts/vps/trademark-setup.sh catalog latest} runs it before it pins
- * the new catalog.
+ * and writes nothing: the profile's database session is read-only. {@code scripts/vps/trademark-setup.sh catalog latest} runs it for the staged candidate.
  */
 @Component
 @Profile("catalog-preview")
@@ -44,6 +44,7 @@ public class CatalogPreviewRunner implements ApplicationRunner {
             + "WHERE l.deleted_at IS NULL AND l.discontinued_at IS NULL AND a.enabled";
 
     private final JdbcTemplate jdbc;
+    private final TrademarkCatalogLock lock;
     private final TrademarkCatalogRuntime runtime;
     private final ListingAuditor auditor;
     private final AuditContexts contexts;
@@ -52,8 +53,9 @@ public class CatalogPreviewRunner implements ApplicationRunner {
     private final WorkspaceListings listings;
 
     public CatalogPreviewRunner(JdbcTemplate jdbc, TrademarkCatalogRuntime runtime, ListingAuditor auditor, AuditContexts contexts,
-                                WorkspaceAccounts accounts, WorkspaceTemplates templates, WorkspaceListings listings) {
+                                WorkspaceAccounts accounts, WorkspaceTemplates templates, WorkspaceListings listings, TrademarkCatalogLock lock) {
         this.jdbc = jdbc;
+        this.lock = lock;
         this.runtime = runtime;
         this.auditor = auditor;
         this.contexts = contexts;
@@ -71,7 +73,11 @@ public class CatalogPreviewRunner implements ApplicationRunner {
         if (catalog == null || catalog.isEmpty() || catalog.getFirst().isBlank()) {
             throw new IllegalArgumentException("catalog-preview needs --catalog=<version in the database>.");
         }
-        String report = preview(catalog.getFirst().strip());
+        String report;
+        try (var slot = lock.tryAcquireHeavy(TrademarkCatalogLock.Job.PREVIEW).orElseThrow(
+                () -> new IllegalStateException("Heavy job slot busy; retry later."))) {
+            report = preview(catalog.getFirst().strip());
+        }
         // bytes, so that the words do not depend on the encoding of the terminal of a container
         System.out.writeBytes((BEGIN + "\n" + report + END + "\n").getBytes(StandardCharsets.UTF_8));
         System.out.flush();

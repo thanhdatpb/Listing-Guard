@@ -30,7 +30,8 @@ public class CatalogAdminCommands {
               catalog activate <version> [--note=<text>]
               catalog rollback [--to=<version>] [--note=<text>]
               catalog common-words <file>
-              catalog word-counts [<version>]\
+              catalog word-counts [<version>]
+              catalog sync-status\
             """;
 
     // the word list of the noise reduction (ADR-082); set by the container, absent where the commands are built by hand
@@ -60,6 +61,7 @@ public class CatalogAdminCommands {
 
     private final CatalogActivations activations;
     private final TrademarkCatalogLock lock;
+    private final com.thanhdatpb.listingguard.api.trademark.sync.UsptoSyncStore sync;
     private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -70,10 +72,12 @@ public class CatalogAdminCommands {
             keyIdle;
 
     public CatalogAdminCommands(CatalogActivations activations, TrademarkCatalogLock lock,
+            com.thanhdatpb.listingguard.api.trademark.sync.UsptoSyncStore sync,
             org.springframework.beans.factory.ObjectProvider<com.thanhdatpb.listingguard.api.trademark.sync.OdpKeyIdle>
                     keyIdle) {
         this.activations = activations;
         this.lock = lock;
+        this.sync = sync;
         this.keyIdle = keyIdle;
     }
 
@@ -86,6 +90,11 @@ public class CatalogAdminCommands {
     public void execute(String command, List<String> args, ApplicationArguments arguments, PrintStream out) {
         switch (command) {
             case "list" -> list(out);
+            case "sync-status" -> {
+                sync.printStatus(out);
+                out.println("heavy_job_slot_owner=" + lock.heavyOwner(jdbc).map(Enum::name).orElse("NONE_OR_UNKNOWN"));
+                out.println("activated_version=" + activations.current().map(Activation::catalogVersion).orElse("UNKNOWN"));
+            }
             case "activate" -> {
                 if (args.isEmpty()) {
                     throw new IllegalArgumentException("Missing a catalog version; `catalog list` shows them.");
@@ -135,7 +144,7 @@ public class CatalogAdminCommands {
     }
 
     private void activate(String version, String note, PrintStream out) {
-        try (TrademarkCatalogLock.Held held = acquire()) {
+        try (var held = acquire(); var slot = acquireHeavy(TrademarkCatalogLock.Job.ACTIVATION)) {
             Activation activation = activations.activate(version, CatalogActivations.Reason.MANUAL, null, note);
             out.println("Catalog version " + activation.catalogVersion() + " activated (activation " + activation.id()
                     + "). A runtime that follows the activation log serves it within its refresh interval; one that "
@@ -144,7 +153,7 @@ public class CatalogAdminCommands {
     }
 
     private void rollback(String to, String note, PrintStream out) {
-        try (TrademarkCatalogLock.Held held = acquire()) {
+        try (var held = acquire(); var slot = acquireHeavy(TrademarkCatalogLock.Job.ACTIVATION)) {
             String before = activations.current().map(Activation::catalogVersion).orElse(null);
             Activation activation = activations.rollback(to, note);
             out.println("Rolled back from " + before + " to " + activation.catalogVersion() + " (activation "
@@ -155,7 +164,7 @@ public class CatalogAdminCommands {
 
     /** Counts the words of the marks of the named version, or of every stored version that was not counted yet. */
     private void wordCounts(List<String> args, PrintStream out) {
-        try (TrademarkCatalogLock.Held held = acquire()) {
+        try (var held = acquire(); var slot = acquireHeavy(TrademarkCatalogLock.Job.WORD_COUNTS)) {
             List<CatalogVersion> versions = args.isEmpty() ? activations.catalogs() : List.of(activations.find(args.get(0))
                     .orElseThrow(() -> new IllegalArgumentException("Catalog version '" + args.get(0) + "' does not exist; "
                             + "`admin catalog list` shows the stored versions.")));
@@ -173,6 +182,10 @@ public class CatalogAdminCommands {
             }
         }
         out.println("A running API reads the counts when it loads a catalog: restart it to use them for the served version.");
+    }
+
+    private TrademarkCatalogLock.Held acquireHeavy(TrademarkCatalogLock.Job job) {
+        return lock.tryAcquireHeavy(job).orElseThrow(() -> new IllegalStateException("Heavy job slot busy; retry later."));
     }
 
     private TrademarkCatalogLock.Held acquire() {

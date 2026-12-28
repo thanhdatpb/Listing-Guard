@@ -33,17 +33,26 @@ public class TrademarkImportRunner implements ApplicationRunner {
     private final TrademarkRulesets rulesets;
     private final TrademarkCatalogImporter importer;
     private final DataBundleImporter bundleImporter;
+    private final TrademarkCatalogLock lock;
 
     public TrademarkImportRunner(TrademarkProperties properties, TrademarkRulesets rulesets,
-                                 TrademarkCatalogImporter importer, DataBundleImporter bundleImporter) {
+                                 TrademarkCatalogImporter importer, DataBundleImporter bundleImporter, TrademarkCatalogLock lock) {
         this.properties = properties;
         this.rulesets = rulesets;
         this.importer = importer;
         this.bundleImporter = bundleImporter;
+        this.lock = lock;
     }
 
     @Override
     public void run(ApplicationArguments args) {
+        try (var slot = lock.tryAcquireHeavy(TrademarkCatalogLock.Job.IMPORT).orElseThrow(
+                () -> new IllegalStateException("Heavy job slot busy; retry later."))) {
+            importRequested(args);
+        }
+    }
+
+    private void importRequested(ApplicationArguments args) {
         Path dir = Path.of(properties.catalogsDir());
         List<String> labels = args.getOptionValues("catalog");
         List<String> bundles = args.getOptionValues("bundle");
