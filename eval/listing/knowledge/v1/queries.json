@@ -1,0 +1,64 @@
+[
+  {
+    "topic": "ORDINARY_USAGE",
+    "product": "mug",
+    "expected": [
+      "false-positive",
+      "common-word"
+    ],
+    "status": "READY"
+  },
+  {
+    "topic": "ORDINARY_USAGE",
+    "product": "apparel",
+    "expected": [
+      "common-word"
+    ],
+    "status": "READY"
+  },
+  {
+    "topic": "BRAND_REFERENCE",
+    "product": null,
+    "expected": [
+      "famous-reference"
+    ],
+    "status": "READY"
+  },
+  {
+    "topic": "TAKEDOWN",
+    "product": null,
+    "expected": [
+      "takedown"
+    ],
+    "status": "READY"
+  },
+  {
+    "topic": "REMEDIATION",
+    "product": null,
+    "expected": [
+      "remediation-accepted",
+      "remediation-rejected"
+    ],
+    "status": "CONFLICT"
+  },
+  {
+    "topic": "PRINTED_TEXT",
+    "product": null,
+    "expected": [
+      "ocr-finding"
+    ],
+    "status": "READY"
+  },
+  {
+    "topic": "PRODUCT_RELEVANCE",
+    "product": "accessory",
+    "expected": [],
+    "status": "ABSTAINED"
+  },
+  {
+    "topic": "EVIDENCE_GAP",
+    "product": null,
+    "expected": [],
+    "status": "ABSTAINED"
+  }
+]

@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thanhdatpb.listingguard.api.listingreview.ContextAdvisory.Action;
 import com.thanhdatpb.listingguard.api.listingreview.ContextAdvisory.Explanation;
 import com.thanhdatpb.listingguard.api.listingreview.ContextAdvisory.Gap;
+import com.thanhdatpb.listingguard.api.listingreview.ContextAdvisory.KnowledgeAdvice;
 import com.thanhdatpb.listingguard.api.listingreview.ContextAdvisory.Lens;
 import com.thanhdatpb.listingguard.api.listingreview.ContextAdvisory.PolicySource;
 import com.thanhdatpb.listingguard.api.listingreview.ContextAdvisory.Relevance;
@@ -16,6 +17,7 @@ import com.thanhdatpb.listingguard.api.listingreview.ListingReviewResponse.Feedb
 import com.thanhdatpb.listingguard.api.llm.LlmClient;
 import com.thanhdatpb.listingguard.api.llm.LlmDataClass;
 import com.thanhdatpb.listingguard.api.llm.LlmUnavailableException;
+import com.thanhdatpb.listingguard.api.policy.PolicyKnowledgeStore;
 import com.thanhdatpb.listingguard.rag.llm.LlmRequest;
 import com.thanhdatpb.listingguard.trademark.MatchType;
 import java.io.IOException;
@@ -108,7 +110,12 @@ public class ContextIntelligence {
     }
 
     public record Input(String marketplace, String catalogVersion, String rulesetVersion, boolean catalogVerified, List<Fact> facts,
-                        List<PolicySource> policyReading) {
+                        List<PolicySource> policyReading, Supplier<List<KnowledgeAdvice>> knowledgeReading) {
+        public Input(String marketplace, String catalogVersion, String rulesetVersion, boolean catalogVerified, List<Fact> facts,
+                     List<PolicySource> policyReading) {
+            this(marketplace, catalogVersion, rulesetVersion, catalogVerified, facts, policyReading, List::of);
+        }
+
         public Input {
             facts = List.copyOf(facts);
             policyReading = List.copyOf(policyReading);
@@ -154,7 +161,10 @@ public class ContextIntelligence {
         if (!permits.tryAcquire()) {
             return result(Status.BUSY, null);
         }
-        var task = new FutureTask<>(() -> analyze(tenant, locale, evidence.get()));
+        var task = new FutureTask<>(() -> {
+            Input input = evidence.get();
+            return withKnowledge(analyze(tenant, locale, input), input, locale);
+        });
         Thread.startVirtualThread(() -> {
             try {
                 task.run();
@@ -228,6 +238,33 @@ public class ContextIntelligence {
         } catch (IOException | IllegalArgumentException e) {
             return fallback(Status.INVALID_OUTPUT, input, locale, usage);
         }
+    }
+
+    private ContextAdvisory withKnowledge(ContextAdvisory advisory, Input input, Locale locale) {
+        if (!input.catalogVerified() || advisory.explanations().isEmpty() || Thread.currentThread().isInterrupted()) {
+            return advisory;
+        }
+        List<KnowledgeAdvice> reading = input.knowledgeReading().get();
+        if (reading.isEmpty()) {
+            return advisory;
+        }
+        Set<FeedbackAddress> conflicts = new HashSet<>();
+        reading.stream().filter(row -> row.status() == PolicyKnowledgeStore.Status.CONFLICT)
+                .forEach(row -> conflicts.add(row.finding()));
+        var explanations = advisory.explanations().stream().map(row -> {
+            if (!conflicts.contains(row.finding())) {
+                return row;
+            }
+            var gaps = new ArrayList<>(row.missingEvidence());
+            if (!gaps.contains(Gap.CONFLICT)) {
+                gaps.add(Gap.CONFLICT);
+            }
+            return new Explanation(row.finding(), row.evidenceReferences(), Lens.UNCERTAIN,
+                    sentences.get(locale, "review.context.lens." + Lens.UNCERTAIN), row.productRelevance(), row.productExplanation(),
+                    true, List.copyOf(gaps), Action.HUMAN_REVIEW, sentences.get(locale, "review.context.action." + Action.HUMAN_REVIEW), true);
+        }).toList();
+        return new ContextAdvisory(advisory.status(), advisory.promptVersion(), advisory.catalogVersion(), advisory.rulesetVersion(),
+                explanations, advisory.policyReading(), advisory.usage(), reading);
     }
 
     private List<Explanation> validate(Input input, Locale locale, String reply) throws IOException {

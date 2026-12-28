@@ -406,6 +406,12 @@
             },
             "type" : "array"
           },
+          "knowledgeReading" : {
+            "items" : {
+              "$ref" : "#/components/schemas/KnowledgeAdvice"
+            },
+            "type" : "array"
+          },
           "policyReading" : {
             "items" : {
               "$ref" : "#/components/schemas/PolicySource"
@@ -1226,6 +1232,66 @@
         "type" : "object"
       },
       "JsonNode" : { },
+      "KnowledgeAdvice" : {
+        "properties" : {
+          "citations" : {
+            "items" : {
+              "$ref" : "#/components/schemas/KnowledgeCitation"
+            },
+            "type" : "array"
+          },
+          "finding" : {
+            "$ref" : "#/components/schemas/FeedbackAddress"
+          },
+          "guidance" : {
+            "type" : "string"
+          },
+          "humanReview" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "enum" : [ "READY", "CONFLICT", "ABSTAINED", "UNAVAILABLE" ],
+            "type" : "string"
+          },
+          "topic" : {
+            "enum" : [ "ORDINARY_USAGE", "BRAND_REFERENCE", "PRODUCT_RELEVANCE", "PRINTED_TEXT", "EVIDENCE_GAP", "TAKEDOWN", "REMEDIATION" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "KnowledgeCitation" : {
+        "properties" : {
+          "authority" : {
+            "enum" : [ "OFFICIAL_SOURCE", "APPROVED_INTERNAL_SOP", "REVIEWED_HISTORICAL_CASE", "EMPLOYEE_FEEDBACK", "UNVERIFIED_NOTE", "SYNTHETIC_FIXTURE" ],
+            "type" : "string"
+          },
+          "chunkId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "disposition" : {
+            "enum" : [ "CHECK", "ACCEPTED_IN_CASE", "REJECTED_IN_CASE" ],
+            "type" : "string"
+          },
+          "documentId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "domain" : {
+            "enum" : [ "MARKETPLACE_POLICY", "IP_REFERENCE", "INTERNAL_SOP", "TAKEDOWN_CASE", "REVIEW_DECISION", "FALSE_POSITIVE_FEEDBACK", "BRAND_GUIDANCE", "PRODUCT_GUIDANCE", "SELLER_TRAINING", "REMEDIATION_EXAMPLE" ],
+            "type" : "string"
+          },
+          "sourceHash" : {
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "LimitView" : {
         "properties" : {
           "enabled" : {

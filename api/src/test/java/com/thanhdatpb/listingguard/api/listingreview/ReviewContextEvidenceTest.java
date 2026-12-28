@@ -45,7 +45,7 @@ class ReviewContextEvidenceTest {
     @Test
     void scopesNiceEvidenceToTheMatchedVersionAndSource() {
         var policy = mock(AnalyzerPolicyRetrieval.class);
-        var evidence = new ReviewContextEvidence(runtime(), JudgeEvidenceGatherer.none(), CLOCK, policy, mock(ReviewGoodsEvidence.class), false, 45);
+        var evidence = new ReviewContextEvidence(runtime(), JudgeEvidenceGatherer.none(), CLOCK, policy, mock(ReviewGoodsEvidence.class), mock(ReviewKnowledgeEvidence.class), false, 45);
         var input = evidence.resolve(CLIENT, "ETSY", CATALOG, RULESET, DATE, Completeness.COMPLETE, "apparel", Set.of(25),
                 List.of(candidate(SOURCE, CATALOG)), Locale.ENGLISH);
         assertThat(input.catalogVerified()).isTrue();
@@ -72,7 +72,7 @@ class ReviewContextEvidenceTest {
     void flagsConflictingRecentTsdrWithoutReadingPrivateReviewHistory() {
         var privateReviews = mock(JudgeEvidenceGatherer.ReviewSource.class);
         var gatherer = new JudgeEvidenceGatherer(ids -> Optional.of(new JudgeEvidence.TsdrState("DEAD", 1)), privateReviews);
-        var evidence = new ReviewContextEvidence(runtime(), gatherer, CLOCK, mock(AnalyzerPolicyRetrieval.class), mock(ReviewGoodsEvidence.class), false, 45);
+        var evidence = new ReviewContextEvidence(runtime(), gatherer, CLOCK, mock(AnalyzerPolicyRetrieval.class), mock(ReviewGoodsEvidence.class), mock(ReviewKnowledgeEvidence.class), false, 45);
         var result = evidence.resolve(CLIENT, "ETSY", CATALOG, RULESET, DATE, Completeness.COMPLETE, "apparel", Set.of(25),
                 List.of(candidate(SOURCE, CATALOG)), Locale.ENGLISH);
         assertThat(result.facts()).singleElement().satisfies(fact -> {
@@ -90,7 +90,7 @@ class ReviewContextEvidenceTest {
         var row = new AnalyzerPolicyRetrieval.Evidence(chunk, 3, "a".repeat(64), DATE, "en");
         when(retrieval.retrieve(eq("ETSY"), eq("en"), any()))
                 .thenReturn(new AnalyzerPolicyRetrieval.Result(AnalyzerPolicyRetrieval.Status.READY, null, List.of(row)));
-        var evidence = new ReviewContextEvidence(runtime(), JudgeEvidenceGatherer.none(), CLOCK, retrieval, mock(ReviewGoodsEvidence.class), true, 45);
+        var evidence = new ReviewContextEvidence(runtime(), JudgeEvidenceGatherer.none(), CLOCK, retrieval, mock(ReviewGoodsEvidence.class), mock(ReviewKnowledgeEvidence.class), true, 45);
         var result = evidence.resolve(CLIENT, "ETSY", CATALOG, RULESET, DATE, Completeness.COMPLETE, "jewelry", Set.of(14),
                 List.of(candidate(SOURCE, CATALOG)), Locale.ENGLISH);
         assertThat(result.policyReading()).containsExactly(new ContextAdvisory.PolicySource(7, chunk.url(), chunk.version(), row.sourceHash()));

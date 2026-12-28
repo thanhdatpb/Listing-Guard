@@ -1,0 +1,24 @@
+{
+  "id": "conflicting-review",
+  "version": 1,
+  "title": "Synthetic conflicting review case",
+  "domain": "REVIEW_DECISION",
+  "topic": "REMEDIATION",
+  "product": null,
+  "approval": "APPROVED",
+  "reviewer": "fixture-reviewer",
+  "effectiveOn": "2025-01-01",
+  "expiresOn": null,
+  "disposition": "REJECTED_IN_CASE",
+  "text": null,
+  "historicalCase": {
+    "originalFinding": "Two fictional reviewers assessed similar revisions.",
+    "availableEvidence": "The first reviewed title text while the second checked the printed design.",
+    "reviewerDecision": "The later reviewer rejected the proposed remediation.",
+    "rationale": "The reviewers examined different surfaces and therefore recorded different outcomes.",
+    "catalogVersion": "fixture-catalog-01",
+    "rulesetVersion": "fixture-rules-01",
+    "resolution": "An independent reviewer was assigned to compare source artifacts.",
+    "reviewedAt": "2025-01-01T13:45:00Z"
+  }
+}

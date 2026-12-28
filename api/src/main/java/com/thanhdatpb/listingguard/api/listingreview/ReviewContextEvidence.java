@@ -23,6 +23,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -47,9 +48,11 @@ class ReviewContextEvidence {
     private final int maxCatalogAgeDays;
     private final AnalyzerPolicyRetrieval policy;
     private final ReviewGoodsEvidence goods;
+    private final ReviewKnowledgeEvidence knowledge;
     private final boolean policyReadingEnabled;
 
     ReviewContextEvidence(TrademarkCatalogRuntime runtime, JudgeEvidenceGatherer gatherer, Clock clock, AnalyzerPolicyRetrieval policy, ReviewGoodsEvidence goods,
+                          ReviewKnowledgeEvidence knowledge,
                           @Value("${listing-guard.llm.context.policy-reading-enabled:false}") boolean policyReadingEnabled,
                           @Value("${listing-guard.llm.context.max-catalog-age-days:45}") int maxCatalogAgeDays) {
         this.runtime = runtime;
@@ -58,6 +61,7 @@ class ReviewContextEvidence {
         this.maxCatalogAgeDays = maxCatalogAgeDays;
         this.policy = policy;
         this.goods = goods;
+        this.knowledge = knowledge;
         this.policyReadingEnabled = policyReadingEnabled;
     }
 
@@ -80,6 +84,7 @@ class ReviewContextEvidence {
                 candidates.stream().filter(candidate -> candidate.source() == FindingSource.CATALOG)
                         .flatMap(candidate -> candidate.sourceIds().stream().limit(5)).toList());
         var facts = new ArrayList<Fact>();
+        var exactBrands = new HashMap<ListingReviewResponse.FeedbackAddress, String>();
         for (Candidate candidate : candidates) {
             CatalogMark mark = forms.isEmpty() || candidate.source() != FindingSource.CATALOG || candidate.mark() == null ? null
                     : marks.get(normalizer.normalizeMark(candidate.mark()));
@@ -108,6 +113,9 @@ class ReviewContextEvidence {
             Boolean overlap = null;
             boolean ordinary = candidate.color();
             if (mark != null) {
+                if (candidate.match() == MatchType.EXACT && candidate.address() != null) {
+                    exactBrands.put(candidate.address(), candidate.mark());
+                }
                 var finding = new Evidence(candidate.field(), 0, 0, null, null, candidate.mark(), candidate.match(), null,
                         catalogVersion, candidate.rule(), candidate.color(), List.of(), sourceSample);
                 // Public catalog/TSDR only. Verified tenant review history is deliberately outside this request.
@@ -134,7 +142,9 @@ class ReviewContextEvidence {
         }
         boolean contextual = facts.size() > 1 || facts.stream().anyMatch(Fact::needsContext);
         List<PolicySource> reading = verified && contextual && policyReadingEnabled ? policyReading(marketplace, locale) : List.of();
-        return new Input(marketplace, catalogVersion, rulesetVersion, verified, facts, reading);
+        List<Fact> snapshot = List.copyOf(facts);
+        return new Input(marketplace, catalogVersion, rulesetVersion, verified, snapshot, reading,
+                () -> knowledge.reading(client, marketplace, productType, snapshot, exactBrands, locale));
     }
 
     private List<PolicySource> policyReading(String marketplace, Locale locale) {

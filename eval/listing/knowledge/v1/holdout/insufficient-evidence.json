@@ -1,0 +1,24 @@
+{
+  "id": "insufficient-evidence",
+  "version": 1,
+  "title": "Synthetic insufficient evidence case",
+  "domain": "REVIEW_DECISION",
+  "topic": "EVIDENCE_GAP",
+  "product": null,
+  "approval": "APPROVED",
+  "reviewer": "fixture-reviewer",
+  "effectiveOn": "2025-01-01",
+  "expiresOn": null,
+  "disposition": "CHECK",
+  "text": null,
+  "historicalCase": {
+    "originalFinding": "A fictional listing had a watchlist match without a good product description.",
+    "availableEvidence": "A text-only capture and an incomplete catalog entry.",
+    "reviewerDecision": "The reviewer withheld a decision because evidence was missing.",
+    "rationale": "The current capture did not show the item or the listing context.",
+    "catalogVersion": "fixture-catalog-01",
+    "rulesetVersion": "fixture-rules-01",
+    "resolution": "Request the listing revision and a clearer image.",
+    "reviewedAt": "2025-01-01T13:45:00Z"
+  }
+}

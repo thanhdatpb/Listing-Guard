@@ -1,0 +1,24 @@
+{
+  "id": "ocr-finding",
+  "version": 1,
+  "title": "Synthetic ocr finding case",
+  "domain": "REVIEW_DECISION",
+  "topic": "PRINTED_TEXT",
+  "product": null,
+  "approval": "APPROVED",
+  "reviewer": "fixture-reviewer",
+  "effectiveOn": "2025-01-01",
+  "expiresOn": null,
+  "disposition": "CHECK",
+  "text": null,
+  "historicalCase": {
+    "originalFinding": "A fictional OCR finding showed a trademark-like string.",
+    "availableEvidence": "Text was extracted from a low contrast image.",
+    "reviewerDecision": "The reviewer requested the original high resolution image.",
+    "rationale": "The OCR lacked enough visual evidence to verify the letters or logo.",
+    "catalogVersion": "fixture-catalog-01",
+    "rulesetVersion": "fixture-rules-01",
+    "resolution": "The finding stayed open pending visual review.",
+    "reviewedAt": "2025-01-01T13:45:00Z"
+  }
+}
