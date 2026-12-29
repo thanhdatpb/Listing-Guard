@@ -120,10 +120,18 @@ public record TrademarkRuleset(
      * @param maxExactTokens         longest n-gram, in tokens, looked up exactly; {@code maxNgramTokens} in a ruleset without the key
      * @param preferLongerMark       at equal risk an exact match of more words wins the span over a shorter one inside it (ADR-114);
      *                               false in a ruleset without the key: then a one-word mark wins, as the rule order says
+     * @param preserveExistingHigh  give existing HIGH candidates priority over HIGH phrases outside the baseline window
      */
     public record Matching(List<String> scanFields, int maxNgramTokens, int fuzzyMinChars, int fuzzyMaxChars,
                            double candidateThreshold, double finalThreshold, String scoringAlgorithmVersion,
-                           int maxSnippetChars, int maxExactTokens, boolean preferLongerMark) {
+                           int maxSnippetChars, int maxExactTokens, boolean preferLongerMark, boolean preserveExistingHigh) {
+        public Matching(List<String> scanFields, int maxNgramTokens, int fuzzyMinChars, int fuzzyMaxChars,
+                        double candidateThreshold, double finalThreshold, String scoringAlgorithmVersion,
+                        int maxSnippetChars, int maxExactTokens, boolean preferLongerMark) {
+            this(scanFields, maxNgramTokens, fuzzyMinChars, fuzzyMaxChars, candidateThreshold, finalThreshold,
+                    scoringAlgorithmVersion, maxSnippetChars, maxExactTokens, preferLongerMark, false);
+        }
+
         public Matching {
             scanFields = List.copyOf(scanFields);
         }

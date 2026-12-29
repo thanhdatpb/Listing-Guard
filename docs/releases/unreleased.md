@@ -1,5 +1,7 @@
 # Unreleased changes
 
+- Added the opt-in trademark candidate `trademark-risk-2026-12n` for four-token exact catalog phrases, with the same fuzzy budget and priority for existing HIGH findings. [TM-OPT01B evaluation and rollback](../quality/trademark/long-phrase-matching.md)
+
 - Added optional `advisory.knowledgeReading` to `POST /api/v1/listing-reviews` for allowlisted test tenants. Migration V123 extends the policy corpus with scoped, versioned synthetic fixtures. ADR-022 reports the listing-review operation as additive against v0.10.0. [AI-KB01](../architecture/internal-ip-knowledge-base.md)
 
 - New: a connector for Claude. The MCP server can run behind Cloudflare Access (`LISTING_GUARD_MCP_AUTH=cloudflare-access`, compose profile `mcp`), so a member of staff adds one address to Claude, signs in and gets a short review of a listing ([setup](../claude-connector.md)). Off unless `.env` names `LISTING_GUARD_MCP_PUBLIC_HOST`. Install the new `scripts/vps/lg-update.sh` before the first update that should build it. The MCP tool `screen_phrases` is no longer marked read-only. No migration.

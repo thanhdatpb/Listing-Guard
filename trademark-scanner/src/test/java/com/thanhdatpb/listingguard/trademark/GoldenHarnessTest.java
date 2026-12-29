@@ -14,6 +14,7 @@ import com.thanhdatpb.listingguard.trademark.catalog.KnownEnforcerLookup;
 import com.thanhdatpb.listingguard.trademark.catalog.SongLyricEntry;
 import com.thanhdatpb.listingguard.trademark.catalog.SongLyricLookup;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
+import com.thanhdatpb.listingguard.trademark.config.TrademarkRulesetLoader;
 import com.thanhdatpb.listingguard.trademark.evalreal.HybridPolicy;
 import com.thanhdatpb.listingguard.trademark.index.FuzzyTrademarkIndex;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
@@ -42,6 +43,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 /**
  * Golden harness for the trademark matching core v1 (ADR-095).
@@ -312,8 +314,19 @@ class GoldenHarnessTest {
     /** TM-QA01 uses the current default scanner and keeps its evidence separate from Step5 release reports. */
     @Test
     void qualityBenchmarkScannerEvidence() throws IOException {
+        writeQualityBenchmark(null, "tm-qa01-scanner.json");
+    }
+
+    @Test
+    @EnabledIfSystemProperty(named = "tm.opt01b", matches = "true")
+    void longPhraseBenchmarkScannerEvidence() throws IOException {
+        writeQualityBenchmark(TrademarkRulesetLoader.loadClasspath(LongExactPhraseTest.CANDIDATE), "tm-opt01b-candidate.json");
+    }
+
+    private void writeQualityBenchmark(TrademarkRuleset selection, String fileName) throws IOException {
         var register = sharedReference();
-        var scanner = sharedOldScanner(register);
+        var historical = sharedOldScanner(register);
+        var scanner = selection == null ? historical : new TrademarkScanner(selection, historical.catalog());
         var observations = new ArrayList<QualityObservation>();
         var hashes = new TreeMap<String, String>();
         long start = System.nanoTime();
@@ -334,9 +347,9 @@ class GoldenHarnessTest {
                         result.completeness().name(), findings));
             }
         }
-        json.writerWithDefaultPrettyPrinter().writeValue(Path.of("target/tm-qa01-scanner.json").toFile(),
+        json.writerWithDefaultPrettyPrinter().writeValue(Path.of("target", fileName).toFile(),
                 Map.of("schemaVersion", 1, "datasetSha256", hashes,
-                        "ruleset", Map.of("version", ruleset.version(), "sha256", ruleset.contentHash()),
+                        "ruleset", Map.of("version", scanner.ruleset().version(), "sha256", scanner.ruleset().contentHash()),
                         "catalog", Map.of("version", SHARED_CATALOG_VERSION, "sha256", fingerprint(REFERENCE_REGISTER),
                                 "count", register.size()),
                         "java", System.getProperty("java.version"), "processors", Runtime.getRuntime().availableProcessors(),
