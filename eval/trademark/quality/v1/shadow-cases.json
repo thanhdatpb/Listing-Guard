@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "provenance": "Invented marks, serials and listings for Etsy workspace fixtures. Labels name the experiment, not legal risk.",
+  "scenarios": [
+    {
+      "id": "catalog-deltas",
+      "previous": [
+        {"serial": "90000001", "mark": "Varnolisk"},
+        {"serial": "90000002", "mark": "Rimora", "status": "PENDING"},
+        {"serial": "90000003", "mark": "Talvesk"},
+        {"serial": "90000004", "mark": "Montavask"},
+        {"serial": "90000005", "mark": "Halobirch", "classes": [25]}
+      ],
+      "candidate": [
+        {"serial": "90000001", "mark": "Varnolisk"},
+        {"serial": "90000002", "mark": "Rimora"},
+        {"serial": "90000003", "mark": "Talvorn"},
+        {"serial": "90000005", "mark": "Halobirch", "classes": [21]},
+        {"serial": "90000006", "mark": "Zephyr Quince"},
+        {"serial": "90000007", "mark": "Luvex"},
+        {"serial": "90000008", "mark": "Krelvo"},
+        {"serial": "90000009", "mark": "Zarvo"},
+        {"serial": "90000010", "mark": "Duskwren"}
+      ],
+      "listings": [
+        {"id": "exact", "group": "exact", "title": "Krelvo ceramic cup"},
+        {"id": "phrase", "group": "phrase", "title": "Zephyr Quince linen patch"},
+        {"id": "joined", "group": "joined-split", "title": "ZephyrQuince work apron"},
+        {"id": "split", "group": "joined-split", "title": "Dusk Wren wall print"},
+        {"id": "substitution", "group": "fuzzy-no-shared-trigram", "title": "Lunex mug"},
+        {"id": "substitution-control", "group": "hard-negative", "title": "Lunis orchard patch"},
+        {"id": "transposition", "group": "fuzzy-shared-trigram", "title": "Zarov cloth patch"},
+        {"id": "insert-letter", "group": "fuzzy-shared-trigram", "title": "Krellvo cotton shirt"},
+        {"id": "delete-letter", "group": "fuzzy-shared-trigram", "title": "Duskwen tea towel"},
+        {"id": "phonetic", "group": "phonetic", "title": "Zefir Kwins travel pouch"},
+        {"id": "status", "group": "status", "title": "Rimora keepsake"},
+        {"id": "old-mark", "group": "replaced-mark", "title": "Talvesk timber plaque"},
+        {"id": "new-mark", "group": "replaced-mark", "title": "Talvorn stone plate"},
+        {"id": "removed", "group": "removed-from-projection", "title": "Montavask insulated tumbler"},
+        {"id": "class", "group": "changed-class", "title": "Halobirch pottery"},
+        {"id": "printed", "group": "printed", "title": "Ochre coaster", "design": "Zephyr Quince"},
+        {"id": "ocr", "group": "ocr", "title": "Abstract bowl", "ocr": ["Duskwren"]},
+        {"id": "two-designs", "group": "ocr", "title": "Illustrated ornament", "ocr": ["Krelvo", "Zarvo"]},
+        {"id": "unread", "group": "ocr-incomplete", "title": "Glazed platter", "unread": true},
+        {"id": "description", "group": "description", "title": "Metal bookmark", "description": "The design reads Duskwren."},
+        {"id": "tags", "group": "tags", "title": "Amber bead necklace", "tags": ["Krelvo"]},
+        {"id": "multi", "group": "multiple-findings", "title": "Krelvo and Duskwren artwork"},
+        {"id": "partial-phrase", "group": "hard-negative", "title": "Quince blossom postcard"},
+        {"id": "stable", "group": "unchanged", "title": "Varnolisk block print"},
+        {"id": "unrelated", "group": "unaffected", "title": "Wicker lantern pattern"},
+        {"id": "geo-sport", "group": "context-control", "title": "Chicago basketball towel"},
+        {"id": "color", "group": "context-control", "title": "Ivory blue dotted badge"}
+      ]
+    },
+    {
+      "id": "common-word-fanout",
+      "previous": [{"serial": "90000011", "mark": "Dralvik"}],
+      "candidate": [{"serial": "90000011", "mark": "Dralvik"}, {"serial": "90000012", "mark": "River"}],
+      "listings": [
+        {"id": "river-1", "group": "common-word", "title": "River bend ink print"},
+        {"id": "river-2", "group": "common-word", "title": "River animals tea towel"},
+        {"id": "river-3", "group": "common-word", "title": "Wooden river sign"},
+        {"id": "river-4", "group": "common-word", "title": "Vintage river atlas"},
+        {"id": "river-5", "group": "common-word", "title": "River otter photo magnet"},
+        {"id": "river-6", "group": "common-word", "title": "River stones wrapping paper"},
+        {"id": "river-7", "group": "common-word", "title": "Moonlit river cross stitch"},
+        {"id": "river-8", "group": "common-word", "title": "River reflection pendant"},
+        {"id": "driver", "group": "substring-control", "title": "Driver license holder"},
+        {"id": "woodland", "group": "unaffected", "title": "Woodland landscape panel"}
+      ]
+    },
+    {
+      "id": "no-affected",
+      "previous": [{"serial": "90000013", "mark": "Velnor"}],
+      "candidate": [{"serial": "90000013", "mark": "Velnor"}, {"serial": "90000014", "mark": "Thryvex"}],
+      "listings": [
+        {"id": "one", "group": "unaffected", "title": "Potted oak ornament"},
+        {"id": "two", "group": "unaffected", "title": "Hand dyed cotton ribbon"},
+        {"id": "three", "group": "unaffected", "title": "Quilted chess board"}
+      ]
+    },
+    {
+      "id": "incompatible-prefix",
+      "previous": [{"serial": "90000015", "mark": "Corvune"}],
+      "candidate": [{"serial": "90000015", "mark": "Corvune"}, {"serial": "90000016", "mark": "Baltherin"}],
+      "incompatiblePrefix": true,
+      "listings": [{"id": "blocked-control", "group": "incompatible-source", "title": "Baltherin coaster"}]
+    }
+  ]
+}

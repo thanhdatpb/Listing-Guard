@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "origin": "Public synthetic only. Frozen public sets are visible to developers.",
+  "datasets": [
+    {
+      "path": "trademark-scanner/src/test/resources/matching/amazon-us-pod-400.v4.jsonl",
+      "split": "golden",
+      "rows": 400,
+      "sha256": "384af6d4ed4d554c3a32a3dee9769545eb166792f73e7cc31d81a524ee52bf50"
+    },
+    {
+      "path": "trademark-scanner/src/test/resources/matching/amazon-us-pod-300-precision.v4.jsonl",
+      "split": "golden",
+      "rows": 300,
+      "sha256": "b4d3156536db6121a5074301a6338c4eb55537aba82640a5fc1ea6bce8266938"
+    },
+    {
+      "path": "trademark-scanner/src/test/resources/matching/amazon-us-pod-hard-150.v1.1.jsonl",
+      "split": "golden",
+      "rows": 150,
+      "sha256": "772934b83c9d2642fd34624e41f309338b5baad4891d62c46981feef9607d71e"
+    },
+    {
+      "path": "trademark-scanner/src/test/resources/matching/must-catch.jsonl",
+      "split": "regression_subset",
+      "rows": 191,
+      "sha256": "6f4c4eadea1f81162a5c01415f52eeed8b753b0455202cb9b77105075e6699ef"
+    },
+    {
+      "path": "trademark-scanner/src/test/resources/matching/heldout-2026-12.v1.jsonl",
+      "split": "frozen_public",
+      "rows": 160,
+      "sha256": "86adc5da9e83bf416877514a587f93bfde36a0491db5b7e60ce674e75001e463"
+    },
+    {
+      "path": "trademark-scanner/src/test/resources/matching/heldout-2027-01.v2.jsonl",
+      "split": "frozen_public",
+      "rows": 240,
+      "sha256": "a49d13bb32103aeb4f7eebd1931251ef2220c8a9aa43215456220042096357f7"
+    },
+    {
+      "path": "trademark-scanner/src/test/resources/matching/unseen-pod-120.v1.jsonl",
+      "split": "separate_served_ruleset",
+      "rows": 120,
+      "sha256": "f269a70d535a6a2c85e37f470ef286bf1fcd5769acb6623a33a0be814145b07d"
+    },
+    {
+      "path": "trademark-scanner/src/test/resources/matching/fame-pod-120.v1.jsonl",
+      "split": "separate_served_ruleset",
+      "rows": 120,
+      "sha256": "c68e7f05fc52a4a4b34683240fca9f1db85466fb8065c0f6c514748acb0052fd"
+    },
+    {
+      "path": "trademark-scanner/src/test/resources/matching/adr144-clean.v1.jsonl",
+      "split": "separate_served_ruleset",
+      "rows": 200,
+      "sha256": "d998c2163fcaa7f62ba635790303bf81685060ade529c2a85d551e7d4aad9feb"
+    }
+  ],
+  "shadow": {
+    "path": "eval/trademark/quality/v1/shadow-cases.json",
+    "sha256": "2496347c514e4eccad076d73bd4018712bd256c43f8fede145be85fae8177641"
+  }
+}

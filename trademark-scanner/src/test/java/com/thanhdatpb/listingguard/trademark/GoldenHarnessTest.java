@@ -309,6 +309,46 @@ class GoldenHarnessTest {
         boolean highRiskMiss() { return NOW.equals(expected) && OK.equals(newLevel); }
     }
 
+    /** TM-QA01 uses the current default scanner and keeps its evidence separate from Step5 release reports. */
+    @Test
+    void qualityBenchmarkScannerEvidence() throws IOException {
+        var register = sharedReference();
+        var scanner = sharedOldScanner(register);
+        var observations = new ArrayList<QualityObservation>();
+        var hashes = new TreeMap<String, String>();
+        long start = System.nanoTime();
+        for (String file : List.of(MAIN, PRECISION, HARD, MUST_CATCH,
+                "heldout-2026-12.v1.jsonl", "heldout-2027-01.v2.jsonl")) {
+            hashes.put(file, fingerprint(DIR + file));
+            for (Listing listing : readGolden(file)) {
+                TrademarkResult result = scanner.scan(listing.input());
+                var findings = result.findings().stream().map(finding -> {
+                    var evidence = finding.evidence();
+                    return new QualityFinding(finding.ruleId(), finding.risk().name(), evidence.field(),
+                            evidence.matchType().name(), evidence.matchedMark(), evidence.normalizedToken(),
+                            evidence.start(), evidence.end());
+                }).toList();
+                String level = result.completeness() == Completeness.COMPLETE && result.riskLevel() != RiskLevel.UNKNOWN
+                        ? levelOf(result) : null;
+                observations.add(new QualityObservation(file, listing.id(), listing.expected(), level,
+                        result.completeness().name(), findings));
+            }
+        }
+        json.writerWithDefaultPrettyPrinter().writeValue(Path.of("target/tm-qa01-scanner.json").toFile(),
+                Map.of("schemaVersion", 1, "datasetSha256", hashes,
+                        "ruleset", Map.of("version", ruleset.version(), "sha256", ruleset.contentHash()),
+                        "catalog", Map.of("version", SHARED_CATALOG_VERSION, "sha256", fingerprint(REFERENCE_REGISTER),
+                                "count", register.size()),
+                        "java", System.getProperty("java.version"), "processors", Runtime.getRuntime().availableProcessors(),
+                        "elapsedMillis", (System.nanoTime() - start) / 1_000_000, "observations", observations));
+    }
+
+    record QualityFinding(String rule, String risk, String field, String matchType, String mark, String normalizedToken,
+                          int start, int end) {}
+
+    record QualityObservation(String dataset, String id, String expected, String actual, String completeness,
+                              List<QualityFinding> findings) {}
+
     private List<TrademarkRecord> sharedReference() {
         List<TrademarkRecord> records = new ArrayList<>();
         Set<String> keys = new LinkedHashSet<>();

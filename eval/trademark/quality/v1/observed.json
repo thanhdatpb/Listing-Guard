@@ -1,0 +1,1573 @@
+{
+  "schemaVersion": 1,
+  "harnessCommit": "03e822d590e929fc6b099d9c34cddb9be57d92a6",
+  "referenceBase": "b924fdd3337dd7113e9b311c12ec85a658d6b35c",
+  "scope": "Public synthetic fixture evidence only. Performance tier is excluded from quality statistics.",
+  "dataset": {
+    "rows": 1881,
+    "uniqueExact": 1690,
+    "uniqueNormalized": 1690,
+    "exactDuplicateGroups": 191,
+    "annotatedMarkFamilies": 379,
+    "newShadowCases": 41
+  },
+  "scanner": {
+    "catalog": {
+      "sha256": "a1ba52903d48a527e9d1e058a2240b7cb58bb91dc806b8e78834013505dd6b5e",
+      "version": 1,
+      "count": 102
+    },
+    "ruleset": {
+      "version": "trademark-risk-2026-11b",
+      "sha256": "5e2dbfc50b0f08f9a3382fd47ecd53b37c0ef3058231df146e83d4a79b496fe8"
+    },
+    "datasetSha256": {
+      "amazon-us-pod-300-precision.v4.jsonl": "b4d3156536db6121a5074301a6338c4eb55537aba82640a5fc1ea6bce8266938",
+      "amazon-us-pod-400.v4.jsonl": "384af6d4ed4d554c3a32a3dee9769545eb166792f73e7cc31d81a524ee52bf50",
+      "amazon-us-pod-hard-150.v1.1.jsonl": "772934b83c9d2642fd34624e41f309338b5baad4891d62c46981feef9607d71e",
+      "heldout-2026-12.v1.jsonl": "86adc5da9e83bf416877514a587f93bfde36a0491db5b7e60ce674e75001e463",
+      "heldout-2027-01.v2.jsonl": "a49d13bb32103aeb4f7eebd1931251ef2220c8a9aa43215456220042096357f7",
+      "must-catch.jsonl": "6f4c4eadea1f81162a5c01415f52eeed8b753b0455202cb9b77105075e6699ef"
+    },
+    "cohorts": {
+      "golden": {
+        "rows": 850,
+        "matrix": {
+          "Cần sửa ngay": {
+            "Cần sửa ngay": 183,
+            "Nên xem": 37,
+            "Ổn": 119,
+            "ABSTAINED": 0
+          },
+          "Nên xem": {
+            "Cần sửa ngay": 111,
+            "Nên xem": 8,
+            "Ổn": 91,
+            "ABSTAINED": 0
+          },
+          "Ổn": {
+            "Cần sửa ngay": 103,
+            "Nên xem": 13,
+            "Ổn": 185,
+            "ABSTAINED": 0
+          }
+        },
+        "tp": 339,
+        "fp": 116,
+        "tn": 185,
+        "fn": 210,
+        "binaryPrecision": {
+          "n": 339,
+          "d": 455,
+          "value": 0.7450549450549451,
+          "wilson95": [
+            0.7030725069621712,
+            0.7829341424220203
+          ]
+        },
+        "binaryRecall": {
+          "n": 339,
+          "d": 549,
+          "value": 0.6174863387978142,
+          "wilson95": [
+            0.5761496347884306,
+            0.6571903181796034
+          ]
+        },
+        "binaryF1": 0.6752988047808764,
+        "falsePositiveRate": {
+          "n": 116,
+          "d": 301,
+          "value": 0.3853820598006645,
+          "wilson95": [
+            0.3321737762289917,
+            0.4414790587005729
+          ]
+        },
+        "falseNegativeRate": {
+          "n": 210,
+          "d": 549,
+          "value": 0.3825136612021858,
+          "wilson95": [
+            0.34280968182039673,
+            0.4238503652115695
+          ]
+        },
+        "highRecall": {
+          "n": 183,
+          "d": 339,
+          "value": 0.5398230088495575,
+          "wilson95": [
+            0.48661676302770657,
+            0.5921368395642161
+          ]
+        },
+        "highPrecision": {
+          "n": 183,
+          "d": 397,
+          "value": 0.4609571788413098,
+          "wilson95": [
+            0.4125317224092483,
+            0.5101309679940738
+          ]
+        },
+        "highToOk": 119,
+        "highToReview": 37,
+        "incomplete": {
+          "n": 0,
+          "d": 850,
+          "value": 0.0,
+          "wilson95": [
+            0,
+            0.004499030564760651
+          ]
+        }
+      },
+      "golden_without_review_flag": {
+        "rows": 695,
+        "matrix": {
+          "Cần sửa ngay": {
+            "Cần sửa ngay": 175,
+            "Nên xem": 35,
+            "Ổn": 110,
+            "ABSTAINED": 0
+          },
+          "Nên xem": {
+            "Cần sửa ngay": 73,
+            "Nên xem": 0,
+            "Ổn": 6,
+            "ABSTAINED": 0
+          },
+          "Ổn": {
+            "Cần sửa ngay": 101,
+            "Nên xem": 12,
+            "Ổn": 183,
+            "ABSTAINED": 0
+          }
+        },
+        "tp": 283,
+        "fp": 113,
+        "tn": 183,
+        "fn": 116,
+        "binaryPrecision": {
+          "n": 283,
+          "d": 396,
+          "value": 0.7146464646464646,
+          "wilson95": [
+            0.6682731857110741,
+            0.756895331084067
+          ]
+        },
+        "binaryRecall": {
+          "n": 283,
+          "d": 399,
+          "value": 0.7092731829573935,
+          "wilson95": [
+            0.6628891547283055,
+            0.7516659918270846
+          ]
+        },
+        "binaryF1": 0.7119496855345911,
+        "falsePositiveRate": {
+          "n": 113,
+          "d": 296,
+          "value": 0.38175675675675674,
+          "wilson95": [
+            0.3282618483529497,
+            0.43828144330752694
+          ]
+        },
+        "falseNegativeRate": {
+          "n": 116,
+          "d": 399,
+          "value": 0.2907268170426065,
+          "wilson95": [
+            0.2483340081729154,
+            0.33711084527169444
+          ]
+        },
+        "highRecall": {
+          "n": 175,
+          "d": 320,
+          "value": 0.546875,
+          "wilson95": [
+            0.49209918103023964,
+            0.600538741579325
+          ]
+        },
+        "highPrecision": {
+          "n": 175,
+          "d": 349,
+          "value": 0.501432664756447,
+          "wilson95": [
+            0.4492463834264908,
+            0.5535877506442113
+          ]
+        },
+        "highToOk": 110,
+        "highToReview": 35,
+        "incomplete": {
+          "n": 0,
+          "d": 695,
+          "value": 0.0,
+          "wilson95": [
+            4.336808689942018e-19,
+            0.0054968960015289395
+          ]
+        }
+      },
+      "golden_review_required": {
+        "rows": 155,
+        "matrix": {
+          "Cần sửa ngay": {
+            "Cần sửa ngay": 8,
+            "Nên xem": 2,
+            "Ổn": 9,
+            "ABSTAINED": 0
+          },
+          "Nên xem": {
+            "Cần sửa ngay": 38,
+            "Nên xem": 8,
+            "Ổn": 85,
+            "ABSTAINED": 0
+          },
+          "Ổn": {
+            "Cần sửa ngay": 2,
+            "Nên xem": 1,
+            "Ổn": 2,
+            "ABSTAINED": 0
+          }
+        },
+        "tp": 56,
+        "fp": 3,
+        "tn": 2,
+        "fn": 94,
+        "binaryPrecision": {
+          "n": 56,
+          "d": 59,
+          "value": 0.9491525423728814,
+          "wilson95": [
+            0.8608349778472311,
+            0.9825572825270099
+          ]
+        },
+        "binaryRecall": {
+          "n": 56,
+          "d": 150,
+          "value": 0.37333333333333335,
+          "wilson95": [
+            0.2999983138911522,
+            0.4529941480154272
+          ]
+        },
+        "binaryF1": 0.5358851674641149,
+        "falsePositiveRate": {
+          "n": 3,
+          "d": 5,
+          "value": 0.6,
+          "wilson95": [
+            0.2307242812760128,
+            0.882379225767352
+          ]
+        },
+        "falseNegativeRate": {
+          "n": 94,
+          "d": 150,
+          "value": 0.6266666666666667,
+          "wilson95": [
+            0.5470058519845729,
+            0.7000016861088478
+          ]
+        },
+        "highRecall": {
+          "n": 8,
+          "d": 19,
+          "value": 0.42105263157894735,
+          "wilson95": [
+            0.23141891282454238,
+            0.6372409646574496
+          ]
+        },
+        "highPrecision": {
+          "n": 8,
+          "d": 48,
+          "value": 0.16666666666666666,
+          "wilson95": [
+            0.08695513576485567,
+            0.295778284012556
+          ]
+        },
+        "highToOk": 9,
+        "highToReview": 2,
+        "incomplete": {
+          "n": 0,
+          "d": 155,
+          "value": 0.0,
+          "wilson95": [
+            0,
+            0.024184232814371848
+          ]
+        }
+      },
+      "regression_subset": {
+        "rows": 191,
+        "matrix": {
+          "Cần sửa ngay": {
+            "Cần sửa ngay": 136,
+            "Nên xem": 24,
+            "Ổn": 31,
+            "ABSTAINED": 0
+          },
+          "Nên xem": {
+            "Cần sửa ngay": 0,
+            "Nên xem": 0,
+            "Ổn": 0,
+            "ABSTAINED": 0
+          },
+          "Ổn": {
+            "Cần sửa ngay": 0,
+            "Nên xem": 0,
+            "Ổn": 0,
+            "ABSTAINED": 0
+          }
+        },
+        "tp": 160,
+        "fp": 0,
+        "tn": 0,
+        "fn": 31,
+        "binaryPrecision": {
+          "n": 160,
+          "d": 160,
+          "value": 1.0,
+          "wilson95": [
+            0.9765538048284949,
+            1
+          ]
+        },
+        "binaryRecall": {
+          "n": 160,
+          "d": 191,
+          "value": 0.837696335078534,
+          "wilson95": [
+            0.778837662188897,
+            0.8832390887284436
+          ]
+        },
+        "binaryF1": 0.9116809116809117,
+        "falsePositiveRate": {
+          "n": 0,
+          "d": 0,
+          "value": null,
+          "wilson95": null
+        },
+        "falseNegativeRate": {
+          "n": 31,
+          "d": 191,
+          "value": 0.16230366492146597,
+          "wilson95": [
+            0.11676091127155641,
+            0.22116233781110295
+          ]
+        },
+        "highRecall": {
+          "n": 136,
+          "d": 191,
+          "value": 0.7120418848167539,
+          "wilson95": [
+            0.6441433807900485,
+            0.7715792302510724
+          ]
+        },
+        "highPrecision": {
+          "n": 136,
+          "d": 136,
+          "value": 1.0,
+          "wilson95": [
+            0.9725299002664176,
+            1
+          ]
+        },
+        "highToOk": 31,
+        "highToReview": 24,
+        "incomplete": {
+          "n": 0,
+          "d": 191,
+          "value": 0.0,
+          "wilson95": [
+            0,
+            0.019715818409208725
+          ]
+        }
+      },
+      "frozen_public": {
+        "rows": 400,
+        "matrix": {
+          "Cần sửa ngay": {
+            "Cần sửa ngay": 30,
+            "Nên xem": 23,
+            "Ổn": 107,
+            "ABSTAINED": 0
+          },
+          "Nên xem": {
+            "Cần sửa ngay": 6,
+            "Nên xem": 4,
+            "Ổn": 30,
+            "ABSTAINED": 0
+          },
+          "Ổn": {
+            "Cần sửa ngay": 18,
+            "Nên xem": 28,
+            "Ổn": 154,
+            "ABSTAINED": 0
+          }
+        },
+        "tp": 63,
+        "fp": 46,
+        "tn": 154,
+        "fn": 137,
+        "binaryPrecision": {
+          "n": 63,
+          "d": 109,
+          "value": 0.5779816513761468,
+          "wilson95": [
+            0.48416349392318087,
+            0.6664903542073464
+          ]
+        },
+        "binaryRecall": {
+          "n": 63,
+          "d": 200,
+          "value": 0.315,
+          "wilson95": [
+            0.2546232099022851,
+            0.3823495608573036
+          ]
+        },
+        "binaryF1": 0.4077669902912621,
+        "falsePositiveRate": {
+          "n": 46,
+          "d": 200,
+          "value": 0.23,
+          "wilson95": [
+            0.17709343259068805,
+            0.2930830436530359
+          ]
+        },
+        "falseNegativeRate": {
+          "n": 137,
+          "d": 200,
+          "value": 0.685,
+          "wilson95": [
+            0.6176504391426966,
+            0.745376790097715
+          ]
+        },
+        "highRecall": {
+          "n": 30,
+          "d": 160,
+          "value": 0.1875,
+          "wilson95": [
+            0.1346142688298028,
+            0.25503960315238794
+          ]
+        },
+        "highPrecision": {
+          "n": 30,
+          "d": 54,
+          "value": 0.5555555555555556,
+          "wilson95": [
+            0.42375646526775257,
+            0.6799753582777035
+          ]
+        },
+        "highToOk": 107,
+        "highToReview": 23,
+        "incomplete": {
+          "n": 0,
+          "d": 400,
+          "value": 0.0,
+          "wilson95": [
+            8.673617379884035e-19,
+            0.009512294334296508
+          ]
+        }
+      }
+    },
+    "byDataset": {
+      "amazon-us-pod-400.v4.jsonl": {
+        "rows": 400,
+        "matrix": {
+          "Cần sửa ngay": {
+            "Cần sửa ngay": 135,
+            "Nên xem": 29,
+            "Ổn": 74,
+            "ABSTAINED": 0
+          },
+          "Nên xem": {
+            "Cần sửa ngay": 64,
+            "Nên xem": 2,
+            "Ổn": 39,
+            "ABSTAINED": 0
+          },
+          "Ổn": {
+            "Cần sửa ngay": 18,
+            "Nên xem": 3,
+            "Ổn": 36,
+            "ABSTAINED": 0
+          }
+        },
+        "tp": 230,
+        "fp": 21,
+        "tn": 36,
+        "fn": 113,
+        "binaryPrecision": {
+          "n": 230,
+          "d": 251,
+          "value": 0.9163346613545816,
+          "wilson95": [
+            0.8754896013789663,
+            0.9446281336519414
+          ]
+        },
+        "binaryRecall": {
+          "n": 230,
+          "d": 343,
+          "value": 0.6705539358600583,
+          "wilson95": [
+            0.6191646315343448,
+            0.7181652839775295
+          ]
+        },
+        "binaryF1": 0.7744107744107744,
+        "falsePositiveRate": {
+          "n": 21,
+          "d": 57,
+          "value": 0.3684210526315789,
+          "wilson95": [
+            0.255235570344157,
+            0.4982220177750478
+          ]
+        },
+        "falseNegativeRate": {
+          "n": 113,
+          "d": 343,
+          "value": 0.3294460641399417,
+          "wilson95": [
+            0.28183471602247046,
+            0.38083536846565524
+          ]
+        },
+        "highRecall": {
+          "n": 135,
+          "d": 238,
+          "value": 0.5672268907563025,
+          "wilson95": [
+            0.5037058378868592,
+            0.6286122524688783
+          ]
+        },
+        "highPrecision": {
+          "n": 135,
+          "d": 217,
+          "value": 0.6221198156682027,
+          "wilson95": [
+            0.5560130639554759,
+            0.6839781056510961
+          ]
+        },
+        "highToOk": 74,
+        "highToReview": 29,
+        "incomplete": {
+          "n": 0,
+          "d": 400,
+          "value": 0.0,
+          "wilson95": [
+            8.673617379884035e-19,
+            0.009512294334296508
+          ]
+        }
+      },
+      "amazon-us-pod-300-precision.v4.jsonl": {
+        "rows": 300,
+        "matrix": {
+          "Cần sửa ngay": {
+            "Cần sửa ngay": 20,
+            "Nên xem": 3,
+            "Ổn": 14,
+            "ABSTAINED": 0
+          },
+          "Nên xem": {
+            "Cần sửa ngay": 35,
+            "Nên xem": 3,
+            "Ổn": 13,
+            "ABSTAINED": 0
+          },
+          "Ổn": {
+            "Cần sửa ngay": 77,
+            "Nên xem": 9,
+            "Ổn": 126,
+            "ABSTAINED": 0
+          }
+        },
+        "tp": 61,
+        "fp": 86,
+        "tn": 126,
+        "fn": 27,
+        "binaryPrecision": {
+          "n": 61,
+          "d": 147,
+          "value": 0.41496598639455784,
+          "wilson95": [
+            0.33847239749527713,
+            0.4957906745045927
+          ]
+        },
+        "binaryRecall": {
+          "n": 61,
+          "d": 88,
+          "value": 0.6931818181818182,
+          "wilson95": [
+            0.5904384842530462,
+            0.7797646945355182
+          ]
+        },
+        "binaryF1": 0.5191489361702127,
+        "falsePositiveRate": {
+          "n": 86,
+          "d": 212,
+          "value": 0.4056603773584906,
+          "wilson95": [
+            0.34181215073139115,
+            0.4728666407364279
+          ]
+        },
+        "falseNegativeRate": {
+          "n": 27,
+          "d": 88,
+          "value": 0.3068181818181818,
+          "wilson95": [
+            0.2202353054644818,
+            0.4095615157469539
+          ]
+        },
+        "highRecall": {
+          "n": 20,
+          "d": 37,
+          "value": 0.5405405405405406,
+          "wilson95": [
+            0.3838404689217949,
+            0.6896143019562697
+          ]
+        },
+        "highPrecision": {
+          "n": 20,
+          "d": 132,
+          "value": 0.15151515151515152,
+          "wilson95": [
+            0.10027481254369539,
+            0.2224650873462439
+          ]
+        },
+        "highToOk": 14,
+        "highToReview": 3,
+        "incomplete": {
+          "n": 0,
+          "d": 300,
+          "value": 0.0,
+          "wilson95": [
+            8.673617379884035e-19,
+            0.012642971224546034
+          ]
+        }
+      },
+      "amazon-us-pod-hard-150.v1.1.jsonl": {
+        "rows": 150,
+        "matrix": {
+          "Cần sửa ngay": {
+            "Cần sửa ngay": 28,
+            "Nên xem": 5,
+            "Ổn": 31,
+            "ABSTAINED": 0
+          },
+          "Nên xem": {
+            "Cần sửa ngay": 12,
+            "Nên xem": 3,
+            "Ổn": 39,
+            "ABSTAINED": 0
+          },
+          "Ổn": {
+            "Cần sửa ngay": 8,
+            "Nên xem": 1,
+            "Ổn": 23,
+            "ABSTAINED": 0
+          }
+        },
+        "tp": 48,
+        "fp": 9,
+        "tn": 23,
+        "fn": 70,
+        "binaryPrecision": {
+          "n": 48,
+          "d": 57,
+          "value": 0.8421052631578947,
+          "wilson95": [
+            0.7263682305936197,
+            0.9146420402964472
+          ]
+        },
+        "binaryRecall": {
+          "n": 48,
+          "d": 118,
+          "value": 0.4067796610169492,
+          "wilson95": [
+            0.32244480291963507,
+            0.4969926840167622
+          ]
+        },
+        "binaryF1": 0.5485714285714286,
+        "falsePositiveRate": {
+          "n": 9,
+          "d": 32,
+          "value": 0.28125,
+          "wilson95": [
+            0.15564580497742764,
+            0.45374509425916565
+          ]
+        },
+        "falseNegativeRate": {
+          "n": 70,
+          "d": 118,
+          "value": 0.5932203389830508,
+          "wilson95": [
+            0.5030073159832378,
+            0.6775551970803648
+          ]
+        },
+        "highRecall": {
+          "n": 28,
+          "d": 64,
+          "value": 0.4375,
+          "wilson95": [
+            0.3229400970440308,
+            0.5591379104300699
+          ]
+        },
+        "highPrecision": {
+          "n": 28,
+          "d": 48,
+          "value": 0.5833333333333334,
+          "wilson95": [
+            0.4428133228397628,
+            0.7115033222158844
+          ]
+        },
+        "highToOk": 31,
+        "highToReview": 5,
+        "incomplete": {
+          "n": 0,
+          "d": 150,
+          "value": 0.0,
+          "wilson95": [
+            1.734723475976807e-18,
+            0.0249702443680766
+          ]
+        }
+      },
+      "must-catch.jsonl": {
+        "rows": 191,
+        "matrix": {
+          "Cần sửa ngay": {
+            "Cần sửa ngay": 136,
+            "Nên xem": 24,
+            "Ổn": 31,
+            "ABSTAINED": 0
+          },
+          "Nên xem": {
+            "Cần sửa ngay": 0,
+            "Nên xem": 0,
+            "Ổn": 0,
+            "ABSTAINED": 0
+          },
+          "Ổn": {
+            "Cần sửa ngay": 0,
+            "Nên xem": 0,
+            "Ổn": 0,
+            "ABSTAINED": 0
+          }
+        },
+        "tp": 160,
+        "fp": 0,
+        "tn": 0,
+        "fn": 31,
+        "binaryPrecision": {
+          "n": 160,
+          "d": 160,
+          "value": 1.0,
+          "wilson95": [
+            0.9765538048284949,
+            1
+          ]
+        },
+        "binaryRecall": {
+          "n": 160,
+          "d": 191,
+          "value": 0.837696335078534,
+          "wilson95": [
+            0.778837662188897,
+            0.8832390887284436
+          ]
+        },
+        "binaryF1": 0.9116809116809117,
+        "falsePositiveRate": {
+          "n": 0,
+          "d": 0,
+          "value": null,
+          "wilson95": null
+        },
+        "falseNegativeRate": {
+          "n": 31,
+          "d": 191,
+          "value": 0.16230366492146597,
+          "wilson95": [
+            0.11676091127155641,
+            0.22116233781110295
+          ]
+        },
+        "highRecall": {
+          "n": 136,
+          "d": 191,
+          "value": 0.7120418848167539,
+          "wilson95": [
+            0.6441433807900485,
+            0.7715792302510724
+          ]
+        },
+        "highPrecision": {
+          "n": 136,
+          "d": 136,
+          "value": 1.0,
+          "wilson95": [
+            0.9725299002664176,
+            1
+          ]
+        },
+        "highToOk": 31,
+        "highToReview": 24,
+        "incomplete": {
+          "n": 0,
+          "d": 191,
+          "value": 0.0,
+          "wilson95": [
+            0,
+            0.019715818409208725
+          ]
+        }
+      },
+      "heldout-2026-12.v1.jsonl": {
+        "rows": 160,
+        "matrix": {
+          "Cần sửa ngay": {
+            "Cần sửa ngay": 4,
+            "Nên xem": 11,
+            "Ổn": 45,
+            "ABSTAINED": 0
+          },
+          "Nên xem": {
+            "Cần sửa ngay": 0,
+            "Nên xem": 0,
+            "Ổn": 0,
+            "ABSTAINED": 0
+          },
+          "Ổn": {
+            "Cần sửa ngay": 0,
+            "Nên xem": 20,
+            "Ổn": 80,
+            "ABSTAINED": 0
+          }
+        },
+        "tp": 15,
+        "fp": 20,
+        "tn": 80,
+        "fn": 45,
+        "binaryPrecision": {
+          "n": 15,
+          "d": 35,
+          "value": 0.42857142857142855,
+          "wilson95": [
+            0.2798456817718068,
+            0.5914258885602508
+          ]
+        },
+        "binaryRecall": {
+          "n": 15,
+          "d": 60,
+          "value": 0.25,
+          "wilson95": [
+            0.15776522530056675,
+            0.37232070077047824
+          ]
+        },
+        "binaryF1": 0.3157894736842105,
+        "falsePositiveRate": {
+          "n": 20,
+          "d": 100,
+          "value": 0.2,
+          "wilson95": [
+            0.1333669333310325,
+            0.2888291655931589
+          ]
+        },
+        "falseNegativeRate": {
+          "n": 45,
+          "d": 60,
+          "value": 0.75,
+          "wilson95": [
+            0.6276792992295218,
+            0.8422347746994333
+          ]
+        },
+        "highRecall": {
+          "n": 4,
+          "d": 60,
+          "value": 0.06666666666666667,
+          "wilson95": [
+            0.026228698724506214,
+            0.1592535731319717
+          ]
+        },
+        "highPrecision": {
+          "n": 4,
+          "d": 4,
+          "value": 1.0,
+          "wilson95": [
+            0.5101091635454027,
+            1
+          ]
+        },
+        "highToOk": 45,
+        "highToReview": 11,
+        "incomplete": {
+          "n": 0,
+          "d": 160,
+          "value": 0.0,
+          "wilson95": [
+            0,
+            0.02344619517150519
+          ]
+        }
+      },
+      "heldout-2027-01.v2.jsonl": {
+        "rows": 240,
+        "matrix": {
+          "Cần sửa ngay": {
+            "Cần sửa ngay": 26,
+            "Nên xem": 12,
+            "Ổn": 62,
+            "ABSTAINED": 0
+          },
+          "Nên xem": {
+            "Cần sửa ngay": 6,
+            "Nên xem": 4,
+            "Ổn": 30,
+            "ABSTAINED": 0
+          },
+          "Ổn": {
+            "Cần sửa ngay": 18,
+            "Nên xem": 8,
+            "Ổn": 74,
+            "ABSTAINED": 0
+          }
+        },
+        "tp": 48,
+        "fp": 26,
+        "tn": 74,
+        "fn": 92,
+        "binaryPrecision": {
+          "n": 48,
+          "d": 74,
+          "value": 0.6486486486486487,
+          "wilson95": [
+            0.535007626173502,
+            0.747618115087032
+          ]
+        },
+        "binaryRecall": {
+          "n": 48,
+          "d": 140,
+          "value": 0.34285714285714286,
+          "wilson95": [
+            0.2693706116381197,
+            0.4247370513351244
+          ]
+        },
+        "binaryF1": 0.4485981308411215,
+        "falsePositiveRate": {
+          "n": 26,
+          "d": 100,
+          "value": 0.26,
+          "wilson95": [
+            0.18404698464748132,
+            0.3537098944918718
+          ]
+        },
+        "falseNegativeRate": {
+          "n": 92,
+          "d": 140,
+          "value": 0.6571428571428571,
+          "wilson95": [
+            0.5752629486648756,
+            0.7306293883618803
+          ]
+        },
+        "highRecall": {
+          "n": 26,
+          "d": 100,
+          "value": 0.26,
+          "wilson95": [
+            0.18404698464748132,
+            0.3537098944918718
+          ]
+        },
+        "highPrecision": {
+          "n": 26,
+          "d": 50,
+          "value": 0.52,
+          "wilson95": [
+            0.38511744890044614,
+            0.6520286471342196
+          ]
+        },
+        "highToOk": 62,
+        "highToReview": 12,
+        "incomplete": {
+          "n": 0,
+          "d": 240,
+          "value": 0.0,
+          "wilson95": [
+            0,
+            0.015753919941558815
+          ]
+        }
+      }
+    },
+    "duplicateFindingIdentities": 0,
+    "goldenFalsePositiveRulePresence": {
+      "catalog_fuzzy": 48,
+      "catalog_exact": 103
+    },
+    "goldenComparison": {
+      "referenceSha256": "6d894959f0d85f09cfcb6a49ab7ca2cb0e53243d5a750943e3572dfba5251a03",
+      "changes": []
+    }
+  },
+  "shadow": {
+    "fixtureSha256": "2496347c514e4eccad076d73bd4018712bd256c43f8fede145be85fae8177641",
+    "ruleset": {
+      "sha256": "5e2dbfc50b0f08f9a3382fd47ecd53b37c0ef3058231df146e83d4a79b496fe8",
+      "version": "trademark-risk-2026-11b"
+    },
+    "java": "21.0.13.1.1",
+    "postgresql": "16.16 (Debian 16.16-1.pgdg13+1)",
+    "processors": 4,
+    "qualitySummary": {
+      "processed": 40,
+      "candidates": 32,
+      "affected": 26,
+      "foundCandidates": 25,
+      "findings": 28,
+      "foundFindings": 27,
+      "critical": 19,
+      "foundCritical": 19,
+      "incomplete": 1,
+      "alertPreviews": 27,
+      "scenarios": 4,
+      "blocked": {
+        "n": 1,
+        "d": 4,
+        "value": 0.25,
+        "wilson95": [
+          0.04558726080970055,
+          0.6993581574175981
+        ]
+      },
+      "candidateRecall": {
+        "n": 25,
+        "d": 26,
+        "value": 0.9615384615384616,
+        "wilson95": [
+          0.8110722109696524,
+          0.9931780150064564
+        ]
+      },
+      "candidatePrecision": {
+        "n": 25,
+        "d": 32,
+        "value": 0.78125,
+        "wilson95": [
+          0.6124500635075647,
+          0.8897616374739581
+        ]
+      },
+      "findingRecall": {
+        "n": 27,
+        "d": 28,
+        "value": 0.9642857142857143,
+        "wilson95": [
+          0.8228780225664668,
+          0.9936674801509623
+        ]
+      },
+      "criticalRecall": {
+        "n": 19,
+        "d": 19,
+        "value": 1.0,
+        "wilson95": [
+          0.8318207759473837,
+          1
+        ]
+      },
+      "potentialScanReduction": {
+        "n": 8,
+        "d": 40,
+        "value": 0.2,
+        "wilson95": [
+          0.10499989725437704,
+          0.347573063463995
+        ]
+      }
+    },
+    "scenarios": [
+      {
+        "scenario": "catalog-deltas",
+        "performanceOnly": false,
+        "marketplace": "ETSY",
+        "previousRecords": 5,
+        "candidateRecords": 9,
+        "catalogFixtureSha256": [
+          "438913ff07ba1fb2cc21b21736b2a35b4634eb00af3c885a4c79a7d0c8877297",
+          "ad3ab5dd862a252631ddf7b9c7483b6602f1bf4d3c552e7cd459aaba0bfe307b"
+        ],
+        "changeTypes": [
+          {
+            "kind": "MARK_TEXT_CHANGED",
+            "events": 1
+          },
+          {
+            "kind": "NEW_RECORD",
+            "events": 5
+          },
+          {
+            "kind": "NICE_CLASS_CHANGED",
+            "events": 1
+          },
+          {
+            "kind": "NORMALIZED_MARK_CHANGED",
+            "events": 1
+          },
+          {
+            "kind": "REMOVED_FROM_SNAPSHOT",
+            "events": 1
+          },
+          {
+            "kind": "STATUS_CHANGED",
+            "events": 1
+          }
+        ],
+        "qualityGate": "NO_GO",
+        "checkpointNanos": [
+          868942828,
+          385870587
+        ],
+        "replayNanos": 56064493,
+        "journalTupleBytes": 7570,
+        "metrics": {
+          "candidateRecall": {
+            "n": 16,
+            "d": 17,
+            "value": 0.9411764705882353,
+            "wilson95": [
+              0.7301796936242461,
+              0.9895395990150025
+            ]
+          },
+          "candidatePrecision": {
+            "n": 16,
+            "d": 23,
+            "value": 0.6956521739130435,
+            "wilson95": [
+              0.49134243731240795,
+              0.8439597554678597
+            ]
+          },
+          "findingRecall": {
+            "n": 18,
+            "d": 19,
+            "value": 0.9473684210526315,
+            "wilson95": [
+              0.753612688331012,
+              0.9906480059376995
+            ]
+          },
+          "criticalRecall": {
+            "n": 11,
+            "d": 11,
+            "value": 1.0,
+            "wilson95": [
+              0.7411670330319684,
+              1
+            ]
+          },
+          "potentialScanReduction": {
+            "n": 4,
+            "d": 27,
+            "value": 0.14814814814814814,
+            "wilson95": [
+              0.05915927776244326,
+              0.3247868542781298
+            ]
+          },
+          "missedListings": 1,
+          "missedFindings": 1,
+          "missedHigh": 0,
+          "shadowRowsPerSecond": 21.51714324794655
+        },
+        "state": "COMPLETE",
+        "blockedReason": null,
+        "incomplete": 1,
+        "alertPreviews": 18,
+        "misses": [
+          {
+            "id": "substitution",
+            "selected": false,
+            "incomplete": false,
+            "affected": true,
+            "reference_findings": 1,
+            "matched_findings": 0,
+            "reference_critical": 0,
+            "matched_critical": 0,
+            "unexpected_findings": 0,
+            "group": "fuzzy-no-shared-trigram",
+            "normalizedTitle": [
+              "lunex",
+              "mug"
+            ],
+            "referenceB": [
+              {
+                "rule": "catalog_fuzzy",
+                "field": "title",
+                "level": "MEDIUM",
+                "mark": "Luvex",
+                "serial": "90000007"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "scenario": "common-word-fanout",
+        "performanceOnly": false,
+        "marketplace": "ETSY",
+        "previousRecords": 1,
+        "candidateRecords": 2,
+        "catalogFixtureSha256": [
+          "743ca1b56cf24b043416536c9fee7c381547410e15863628000e34fd65e3daa1",
+          "84064dd1689d8c859cd7cb493f736bf3e9548067df3e0f6f6e00deb627225d72"
+        ],
+        "changeTypes": [
+          {
+            "kind": "NEW_RECORD",
+            "events": 1
+          }
+        ],
+        "qualityGate": "NO_GO",
+        "checkpointNanos": [
+          494131185
+        ],
+        "replayNanos": 14799411,
+        "journalTupleBytes": 2835,
+        "metrics": {
+          "candidateRecall": {
+            "n": 9,
+            "d": 9,
+            "value": 1.0,
+            "wilson95": [
+              0.7008549515804559,
+              1
+            ]
+          },
+          "candidatePrecision": {
+            "n": 9,
+            "d": 9,
+            "value": 1.0,
+            "wilson95": [
+              0.7008549515804559,
+              1
+            ]
+          },
+          "findingRecall": {
+            "n": 9,
+            "d": 9,
+            "value": 1.0,
+            "wilson95": [
+              0.7008549515804559,
+              1
+            ]
+          },
+          "criticalRecall": {
+            "n": 8,
+            "d": 8,
+            "value": 1.0,
+            "wilson95": [
+              0.6755924351161198,
+              1
+            ]
+          },
+          "potentialScanReduction": {
+            "n": 1,
+            "d": 10,
+            "value": 0.1,
+            "wilson95": [
+              0.017876213095072896,
+              0.4041500267952385
+            ]
+          },
+          "missedListings": 0,
+          "missedFindings": 0,
+          "missedHigh": 0,
+          "shadowRowsPerSecond": 20.237540765616725
+        },
+        "state": "COMPLETE",
+        "blockedReason": null,
+        "incomplete": 0,
+        "alertPreviews": 9,
+        "misses": []
+      },
+      {
+        "scenario": "no-affected",
+        "performanceOnly": false,
+        "marketplace": "ETSY",
+        "previousRecords": 1,
+        "candidateRecords": 2,
+        "catalogFixtureSha256": [
+          "7b9cb42754f140770fb4f8178f65b2bf0890797b700d885da1011b63d67d2298",
+          "d497937f8d2173896dbe1351e0a84b22a3564de8ef6d0f5db086e57bac7b1897"
+        ],
+        "changeTypes": [
+          {
+            "kind": "NEW_RECORD",
+            "events": 1
+          }
+        ],
+        "qualityGate": "NO_GO",
+        "checkpointNanos": [
+          225830039
+        ],
+        "replayNanos": 24662998,
+        "journalTupleBytes": 675,
+        "metrics": {
+          "candidateRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "candidatePrecision": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "findingRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "criticalRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "potentialScanReduction": {
+            "n": 3,
+            "d": 3,
+            "value": 1.0,
+            "wilson95": [
+              0.4385029682449546,
+              1
+            ]
+          },
+          "missedListings": 0,
+          "missedFindings": 0,
+          "missedHigh": 0,
+          "shadowRowsPerSecond": 13.284326625830323
+        },
+        "state": "COMPLETE",
+        "blockedReason": null,
+        "incomplete": 0,
+        "alertPreviews": 0,
+        "misses": []
+      },
+      {
+        "scenario": "incompatible-prefix",
+        "performanceOnly": false,
+        "marketplace": "ETSY",
+        "previousRecords": 1,
+        "candidateRecords": 2,
+        "catalogFixtureSha256": [
+          "5b9f810f54ce90dae30ebb1bbe0810fe2f07e17caeb3d6e9c93d02c351b60121",
+          "2826ea7a8e74ebaf7beb82c59c27d8a303cbad178fd896dd3248003031f1ac87"
+        ],
+        "changeTypes": [],
+        "qualityGate": "NO_GO",
+        "checkpointNanos": [
+          279752145
+        ],
+        "replayNanos": 43193486,
+        "journalTupleBytes": 0,
+        "metrics": {
+          "candidateRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "candidatePrecision": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "findingRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "criticalRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "potentialScanReduction": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "missedListings": 0,
+          "missedFindings": 0,
+          "missedHigh": 0,
+          "shadowRowsPerSecond": null
+        },
+        "state": "BLOCKED",
+        "blockedReason": "COVERAGE_MISMATCH",
+        "incomplete": 0,
+        "alertPreviews": 0,
+        "misses": []
+      },
+      {
+        "scenario": "perf-1000",
+        "performanceOnly": true,
+        "marketplace": "ETSY",
+        "previousRecords": 5,
+        "candidateRecords": 9,
+        "catalogFixtureSha256": [
+          "438913ff07ba1fb2cc21b21736b2a35b4634eb00af3c885a4c79a7d0c8877297",
+          "ad3ab5dd862a252631ddf7b9c7483b6602f1bf4d3c552e7cd459aaba0bfe307b"
+        ],
+        "changeTypes": [
+          {
+            "kind": "MARK_TEXT_CHANGED",
+            "events": 1
+          },
+          {
+            "kind": "NEW_RECORD",
+            "events": 5
+          },
+          {
+            "kind": "NICE_CLASS_CHANGED",
+            "events": 1
+          },
+          {
+            "kind": "NORMALIZED_MARK_CHANGED",
+            "events": 1
+          },
+          {
+            "kind": "REMOVED_FROM_SNAPSHOT",
+            "events": 1
+          },
+          {
+            "kind": "STATUS_CHANGED",
+            "events": 1
+          }
+        ],
+        "qualityGate": "NO_GO",
+        "checkpointNanos": [
+          52463263016,
+          85079908
+        ],
+        "replayNanos": 26176089,
+        "journalTupleBytes": 290000,
+        "metrics": {
+          "candidateRecall": {
+            "n": 100,
+            "d": 100,
+            "value": 1.0,
+            "wilson95": [
+              0.9630065017930143,
+              1
+            ]
+          },
+          "candidatePrecision": {
+            "n": 100,
+            "d": 1000,
+            "value": 0.1,
+            "wilson95": [
+              0.08290944359309571,
+              0.1201519631953484
+            ]
+          },
+          "findingRecall": {
+            "n": 100,
+            "d": 100,
+            "value": 1.0,
+            "wilson95": [
+              0.9630065017930143,
+              1
+            ]
+          },
+          "criticalRecall": {
+            "n": 100,
+            "d": 100,
+            "value": 1.0,
+            "wilson95": [
+              0.9630065017930143,
+              1
+            ]
+          },
+          "potentialScanReduction": {
+            "n": 0,
+            "d": 1000,
+            "value": 0.0,
+            "wilson95": [
+              2.168404344971009e-19,
+              0.0038267584855551234
+            ]
+          },
+          "missedListings": 0,
+          "missedFindings": 0,
+          "missedHigh": 0,
+          "shadowRowsPerSecond": 19.030095800476282
+        },
+        "state": "COMPLETE",
+        "blockedReason": null,
+        "incomplete": 0,
+        "alertPreviews": 100,
+        "misses": []
+      }
+    ]
+  }
+}
