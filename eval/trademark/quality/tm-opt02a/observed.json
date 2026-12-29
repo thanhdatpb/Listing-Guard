@@ -1,0 +1,1377 @@
+{
+  "schemaVersion": 1,
+  "baseSha": "b182d777810f6085cab2b7477566232b94c00bae",
+  "implementationSha": "39b2dc7293d2107ff8f45f4274c2fb07ca890e03",
+  "rawMeasurementSha256": {
+    "before": "3989bba25c9cfae030631171b1366b57397443f6ebc176acda6ecefaa54b843e",
+    "after": "c1cfab3f1fac3bebf7e7257347722edad6d848f0ef164367a831584804bf9739"
+  },
+  "ruleset": {
+    "sha256": "5e2dbfc50b0f08f9a3382fd47ecd53b37c0ef3058231df146e83d4a79b496fe8",
+    "version": "trademark-risk-2026-11b"
+  },
+  "fixtureSha256": "2496347c514e4eccad076d73bd4018712bd256c43f8fede145be85fae8177641",
+  "environment": {
+    "java": "21.0.13.1.1",
+    "postgresql": "16.16 (Debian 16.16-1.pgdg13+1)",
+    "processors": 4
+  },
+  "before": {
+    "qualitySummary": {
+      "processed": 40,
+      "candidates": 32,
+      "affected": 26,
+      "foundCandidates": 25,
+      "findings": 28,
+      "foundFindings": 27,
+      "critical": 19,
+      "foundCritical": 19,
+      "incomplete": 1,
+      "alertPreviews": 27,
+      "scenarios": 4,
+      "blocked": {
+        "n": 1,
+        "d": 4,
+        "value": 0.25,
+        "wilson95": [
+          0.04558726080970055,
+          0.6993581574175981
+        ]
+      },
+      "candidateRecall": {
+        "n": 25,
+        "d": 26,
+        "value": 0.9615384615384616,
+        "wilson95": [
+          0.8110722109696524,
+          0.9931780150064564
+        ]
+      },
+      "candidatePrecision": {
+        "n": 25,
+        "d": 32,
+        "value": 0.78125,
+        "wilson95": [
+          0.6124500635075647,
+          0.8897616374739581
+        ]
+      },
+      "findingRecall": {
+        "n": 27,
+        "d": 28,
+        "value": 0.9642857142857143,
+        "wilson95": [
+          0.8228780225664668,
+          0.9936674801509623
+        ]
+      },
+      "criticalRecall": {
+        "n": 19,
+        "d": 19,
+        "value": 1.0,
+        "wilson95": [
+          0.8318207759473837,
+          1
+        ]
+      },
+      "potentialScanReduction": {
+        "n": 8,
+        "d": 40,
+        "value": 0.2,
+        "wilson95": [
+          0.10499989725437704,
+          0.347573063463995
+        ]
+      }
+    },
+    "scenarios": [
+      {
+        "scenario": "catalog-deltas",
+        "performanceOnly": false,
+        "marketplace": "ETSY",
+        "previousRecords": 5,
+        "candidateRecords": 9,
+        "catalogFixtureSha256": [
+          "438913ff07ba1fb2cc21b21736b2a35b4634eb00af3c885a4c79a7d0c8877297",
+          "ad3ab5dd862a252631ddf7b9c7483b6602f1bf4d3c552e7cd459aaba0bfe307b"
+        ],
+        "run": {
+          "id": 1,
+          "state": "COMPLETE",
+          "reason": null,
+          "population": 27,
+          "processed": 27,
+          "candidates": 23,
+          "incomplete": 1,
+          "affected": 17,
+          "foundCandidates": 16,
+          "findings": 19,
+          "foundFindings": 18,
+          "critical": 11,
+          "foundCritical": 11,
+          "unexpectedFindings": 0,
+          "alertPreviews": 18,
+          "attempts": 2,
+          "failures": 0,
+          "durationMillis": 1658,
+          "servingVerification": "ISOLATED_SCANNER_ONLY",
+          "activationObservation": "LOCAL_SCANNER_MATCHES_DB_HEAD",
+          "fallback": "KEEP_EXISTING_FULL_AUDIT"
+        },
+        "metrics": {
+          "candidateRecall": {
+            "n": 16,
+            "d": 17,
+            "value": 0.9411764705882353,
+            "wilson95": [
+              0.7301796936242461,
+              0.9895395990150025
+            ]
+          },
+          "candidatePrecision": {
+            "n": 16,
+            "d": 23,
+            "value": 0.6956521739130435,
+            "wilson95": [
+              0.49134243731240795,
+              0.8439597554678597
+            ]
+          },
+          "findingRecall": {
+            "n": 18,
+            "d": 19,
+            "value": 0.9473684210526315,
+            "wilson95": [
+              0.753612688331012,
+              0.9906480059376995
+            ]
+          },
+          "criticalRecall": {
+            "n": 11,
+            "d": 11,
+            "value": 1.0,
+            "wilson95": [
+              0.7411670330319684,
+              1
+            ]
+          },
+          "potentialScanReduction": {
+            "n": 4,
+            "d": 27,
+            "value": 0.14814814814814814,
+            "wilson95": [
+              0.05915927776244326,
+              0.3247868542781298
+            ]
+          },
+          "missedListings": 1,
+          "missedFindings": 1,
+          "missedHigh": 0,
+          "shadowRowsPerSecond": 12.812301668239405
+        },
+        "checkpointNanos": [
+          1699378591,
+          407971103
+        ],
+        "replayNanos": 19550588,
+        "journalTupleBytes": 7570
+      },
+      {
+        "scenario": "common-word-fanout",
+        "performanceOnly": false,
+        "marketplace": "ETSY",
+        "previousRecords": 1,
+        "candidateRecords": 2,
+        "catalogFixtureSha256": [
+          "743ca1b56cf24b043416536c9fee7c381547410e15863628000e34fd65e3daa1",
+          "84064dd1689d8c859cd7cb493f736bf3e9548067df3e0f6f6e00deb627225d72"
+        ],
+        "run": {
+          "id": 2,
+          "state": "COMPLETE",
+          "reason": null,
+          "population": 10,
+          "processed": 10,
+          "candidates": 9,
+          "incomplete": 0,
+          "affected": 9,
+          "foundCandidates": 9,
+          "findings": 9,
+          "foundFindings": 9,
+          "critical": 8,
+          "foundCritical": 8,
+          "unexpectedFindings": 0,
+          "alertPreviews": 9,
+          "attempts": 1,
+          "failures": 0,
+          "durationMillis": 25,
+          "servingVerification": "ISOLATED_SCANNER_ONLY",
+          "activationObservation": "LOCAL_SCANNER_MATCHES_DB_HEAD",
+          "fallback": "KEEP_EXISTING_FULL_AUDIT"
+        },
+        "metrics": {
+          "candidateRecall": {
+            "n": 9,
+            "d": 9,
+            "value": 1.0,
+            "wilson95": [
+              0.7008549515804559,
+              1
+            ]
+          },
+          "candidatePrecision": {
+            "n": 9,
+            "d": 9,
+            "value": 1.0,
+            "wilson95": [
+              0.7008549515804559,
+              1
+            ]
+          },
+          "findingRecall": {
+            "n": 9,
+            "d": 9,
+            "value": 1.0,
+            "wilson95": [
+              0.7008549515804559,
+              1
+            ]
+          },
+          "criticalRecall": {
+            "n": 8,
+            "d": 8,
+            "value": 1.0,
+            "wilson95": [
+              0.6755924351161198,
+              1
+            ]
+          },
+          "potentialScanReduction": {
+            "n": 1,
+            "d": 10,
+            "value": 0.1,
+            "wilson95": [
+              0.017876213095072896,
+              0.4041500267952385
+            ]
+          },
+          "missedListings": 0,
+          "missedFindings": 0,
+          "missedHigh": 0,
+          "shadowRowsPerSecond": 17.199332546877798
+        },
+        "checkpointNanos": [
+          581417911
+        ],
+        "replayNanos": 22991577,
+        "journalTupleBytes": 2835
+      },
+      {
+        "scenario": "no-affected",
+        "performanceOnly": false,
+        "marketplace": "ETSY",
+        "previousRecords": 1,
+        "candidateRecords": 2,
+        "catalogFixtureSha256": [
+          "7b9cb42754f140770fb4f8178f65b2bf0890797b700d885da1011b63d67d2298",
+          "d497937f8d2173896dbe1351e0a84b22a3564de8ef6d0f5db086e57bac7b1897"
+        ],
+        "run": {
+          "id": 3,
+          "state": "COMPLETE",
+          "reason": null,
+          "population": 3,
+          "processed": 3,
+          "candidates": 0,
+          "incomplete": 0,
+          "affected": 0,
+          "foundCandidates": 0,
+          "findings": 0,
+          "foundFindings": 0,
+          "critical": 0,
+          "foundCritical": 0,
+          "unexpectedFindings": 0,
+          "alertPreviews": 0,
+          "attempts": 1,
+          "failures": 0,
+          "durationMillis": 37,
+          "servingVerification": "ISOLATED_SCANNER_ONLY",
+          "activationObservation": "LOCAL_SCANNER_MATCHES_DB_HEAD",
+          "fallback": "KEEP_EXISTING_FULL_AUDIT"
+        },
+        "metrics": {
+          "candidateRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "candidatePrecision": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "findingRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "criticalRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "potentialScanReduction": {
+            "n": 3,
+            "d": 3,
+            "value": 1.0,
+            "wilson95": [
+              0.4385029682449546,
+              1
+            ]
+          },
+          "missedListings": 0,
+          "missedFindings": 0,
+          "missedHigh": 0,
+          "shadowRowsPerSecond": 16.703982528436068
+        },
+        "checkpointNanos": [
+          179597889
+        ],
+        "replayNanos": 15435279,
+        "journalTupleBytes": 675
+      },
+      {
+        "scenario": "incompatible-prefix",
+        "performanceOnly": false,
+        "marketplace": "ETSY",
+        "previousRecords": 1,
+        "candidateRecords": 2,
+        "catalogFixtureSha256": [
+          "5b9f810f54ce90dae30ebb1bbe0810fe2f07e17caeb3d6e9c93d02c351b60121",
+          "2826ea7a8e74ebaf7beb82c59c27d8a303cbad178fd896dd3248003031f1ac87"
+        ],
+        "run": {
+          "id": 4,
+          "state": "BLOCKED",
+          "reason": "COVERAGE_MISMATCH",
+          "population": 0,
+          "processed": 0,
+          "candidates": 0,
+          "incomplete": 0,
+          "affected": 0,
+          "foundCandidates": 0,
+          "findings": 0,
+          "foundFindings": 0,
+          "critical": 0,
+          "foundCritical": 0,
+          "unexpectedFindings": 0,
+          "alertPreviews": 0,
+          "attempts": 0,
+          "failures": 0,
+          "durationMillis": 0,
+          "servingVerification": "ISOLATED_SCANNER_ONLY",
+          "activationObservation": "LOCAL_SCANNER_MATCHES_DB_HEAD",
+          "fallback": "KEEP_EXISTING_FULL_AUDIT"
+        },
+        "metrics": {
+          "candidateRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "candidatePrecision": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "findingRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "criticalRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "potentialScanReduction": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "missedListings": 0,
+          "missedFindings": 0,
+          "missedHigh": 0,
+          "shadowRowsPerSecond": null
+        },
+        "checkpointNanos": [
+          24966021
+        ],
+        "replayNanos": 16663670,
+        "journalTupleBytes": 0
+      },
+      {
+        "scenario": "perf-1000",
+        "performanceOnly": true,
+        "marketplace": "ETSY",
+        "previousRecords": 5,
+        "candidateRecords": 9,
+        "catalogFixtureSha256": [
+          "438913ff07ba1fb2cc21b21736b2a35b4634eb00af3c885a4c79a7d0c8877297",
+          "ad3ab5dd862a252631ddf7b9c7483b6602f1bf4d3c552e7cd459aaba0bfe307b"
+        ],
+        "run": {
+          "id": 5,
+          "state": "COMPLETE",
+          "reason": null,
+          "population": 1000,
+          "processed": 1000,
+          "candidates": 1000,
+          "incomplete": 0,
+          "affected": 100,
+          "foundCandidates": 100,
+          "findings": 100,
+          "foundFindings": 100,
+          "critical": 100,
+          "foundCritical": 100,
+          "unexpectedFindings": 0,
+          "alertPreviews": 100,
+          "attempts": 2,
+          "failures": 0,
+          "durationMillis": 50563,
+          "servingVerification": "ISOLATED_SCANNER_ONLY",
+          "activationObservation": "LOCAL_SCANNER_MATCHES_DB_HEAD",
+          "fallback": "KEEP_EXISTING_FULL_AUDIT"
+        },
+        "metrics": {
+          "candidateRecall": {
+            "n": 100,
+            "d": 100,
+            "value": 1.0,
+            "wilson95": [
+              0.9630065017930143,
+              1
+            ]
+          },
+          "candidatePrecision": {
+            "n": 100,
+            "d": 1000,
+            "value": 0.1,
+            "wilson95": [
+              0.08290944359309571,
+              0.1201519631953484
+            ]
+          },
+          "findingRecall": {
+            "n": 100,
+            "d": 100,
+            "value": 1.0,
+            "wilson95": [
+              0.9630065017930143,
+              1
+            ]
+          },
+          "criticalRecall": {
+            "n": 100,
+            "d": 100,
+            "value": 1.0,
+            "wilson95": [
+              0.9630065017930143,
+              1
+            ]
+          },
+          "potentialScanReduction": {
+            "n": 0,
+            "d": 1000,
+            "value": 0.0,
+            "wilson95": [
+              2.168404344971009E-19,
+              0.0038267584855551234
+            ]
+          },
+          "missedListings": 0,
+          "missedFindings": 0,
+          "missedHigh": 0,
+          "shadowRowsPerSecond": 19.737211158779157
+        },
+        "checkpointNanos": [
+          50571548810,
+          94170473
+        ],
+        "replayNanos": 10196282,
+        "journalTupleBytes": 290000
+      }
+    ]
+  },
+  "after": {
+    "qualitySummary": {
+      "processed": 40,
+      "candidates": 29,
+      "affected": 26,
+      "foundCandidates": 26,
+      "findings": 28,
+      "foundFindings": 28,
+      "critical": 19,
+      "foundCritical": 19,
+      "incomplete": 1,
+      "alertPreviews": 28,
+      "scenarios": 4,
+      "blocked": {
+        "n": 1,
+        "d": 4,
+        "value": 0.25,
+        "wilson95": [
+          0.04558726080970055,
+          0.6993581574175981
+        ]
+      },
+      "candidateRecall": {
+        "n": 26,
+        "d": 26,
+        "value": 1.0,
+        "wilson95": [
+          0.8712710781407846,
+          1
+        ]
+      },
+      "candidatePrecision": {
+        "n": 26,
+        "d": 29,
+        "value": 0.896551724137931,
+        "wilson95": [
+          0.736149189092262,
+          0.9641851086493229
+        ]
+      },
+      "findingRecall": {
+        "n": 28,
+        "d": 28,
+        "value": 1.0,
+        "wilson95": [
+          0.8793566952341543,
+          0.9999999999999998
+        ]
+      },
+      "criticalRecall": {
+        "n": 19,
+        "d": 19,
+        "value": 1.0,
+        "wilson95": [
+          0.8318207759473837,
+          1
+        ]
+      },
+      "potentialScanReduction": {
+        "n": 11,
+        "d": 40,
+        "value": 0.275,
+        "wilson95": [
+          0.16108016247667337,
+          0.42834955806210573
+        ]
+      }
+    },
+    "extendedQualitySummary": {
+      "candidateRecall": {
+        "n": 28,
+        "d": 28,
+        "value": 1.0,
+        "wilson95": [
+          0.8793566952341543,
+          0.9999999999999998
+        ]
+      },
+      "evidenceRecall": {
+        "n": 30,
+        "d": 30,
+        "value": 1.0,
+        "wilson95": [
+          0.8864866068260312,
+          0.9999999999999999
+        ]
+      },
+      "metadataRecall": {
+        "n": 2,
+        "d": 2,
+        "value": 1.0,
+        "wilson95": [
+          0.34238022750665303,
+          1
+        ]
+      },
+      "riskRecall": {
+        "n": 26,
+        "d": 26,
+        "value": 1.0,
+        "wilson95": [
+          0.8712710781407846,
+          1
+        ]
+      }
+    },
+    "scenarios": [
+      {
+        "scenario": "catalog-deltas",
+        "performanceOnly": false,
+        "marketplace": "ETSY",
+        "previousRecords": 5,
+        "candidateRecords": 9,
+        "catalogFixtureSha256": [
+          "438913ff07ba1fb2cc21b21736b2a35b4634eb00af3c885a4c79a7d0c8877297",
+          "ad3ab5dd862a252631ddf7b9c7483b6602f1bf4d3c552e7cd459aaba0bfe307b"
+        ],
+        "run": {
+          "id": 2,
+          "state": "COMPLETE",
+          "reason": null,
+          "population": 27,
+          "processed": 27,
+          "candidates": 20,
+          "incomplete": 1,
+          "affected": 17,
+          "foundCandidates": 17,
+          "findings": 19,
+          "foundFindings": 19,
+          "critical": 11,
+          "foundCritical": 11,
+          "unexpectedFindings": 0,
+          "alertPreviews": 19,
+          "attempts": 2,
+          "failures": 0,
+          "durationMillis": 989,
+          "servingVerification": "ISOLATED_SCANNER_ONLY",
+          "activationObservation": "LOCAL_SCANNER_MATCHES_DB_HEAD",
+          "fallback": "KEEP_EXISTING_FULL_AUDIT",
+          "extended": {
+            "affected": 19,
+            "foundCandidates": 19,
+            "evidence": {
+              "expected": 21,
+              "found": 21
+            },
+            "metadata": {
+              "expected": 2,
+              "found": 2
+            },
+            "risk": {
+              "expected": 17,
+              "found": 17
+            }
+          },
+          "telemetry": {
+            "candidateSqlCalls": 2,
+            "candidateSqlNanos": 2171184,
+            "pictureSqlCalls": 27,
+            "pictureSqlNanos": 78659616,
+            "evidenceSqlCalls": 2,
+            "evidenceSqlNanos": 1977427,
+            "candidateNanos": 111520183,
+            "fullANanos": 434067784,
+            "fullBNanos": 242148830,
+            "candidateScanNanos": 129193546,
+            "batchNanos": 1190027805,
+            "breakdown": [
+              {
+                "reason": "COMPACT",
+                "field": "description",
+                "count": 1
+              },
+              {
+                "reason": "COMPACT",
+                "field": "design_text",
+                "count": 1
+              },
+              {
+                "reason": "COMPACT",
+                "field": "tags",
+                "count": 1
+              },
+              {
+                "reason": "COMPACT",
+                "field": "title",
+                "count": 10
+              },
+              {
+                "reason": "FUZZY",
+                "field": "title",
+                "count": 4
+              },
+              {
+                "reason": "OCR_RESTORATION",
+                "field": "image_ocr",
+                "count": 2
+              },
+              {
+                "reason": "UNREAD_OCR",
+                "field": "image_ocr",
+                "count": 1
+              }
+            ]
+          }
+        },
+        "metrics": {
+          "candidateRecall": {
+            "n": 17,
+            "d": 17,
+            "value": 1.0,
+            "wilson95": [
+              0.8156818649911483,
+              1
+            ]
+          },
+          "candidatePrecision": {
+            "n": 17,
+            "d": 20,
+            "value": 0.85,
+            "wilson95": [
+              0.6395811352592431,
+              0.9476312541037835
+            ]
+          },
+          "findingRecall": {
+            "n": 19,
+            "d": 19,
+            "value": 1.0,
+            "wilson95": [
+              0.8318207759473837,
+              1
+            ]
+          },
+          "criticalRecall": {
+            "n": 11,
+            "d": 11,
+            "value": 1.0,
+            "wilson95": [
+              0.7411670330319684,
+              1
+            ]
+          },
+          "potentialScanReduction": {
+            "n": 7,
+            "d": 27,
+            "value": 0.25925925925925924,
+            "wilson95": [
+              0.1317037456190719,
+              0.44678571314553067
+            ]
+          },
+          "missedListings": 0,
+          "missedFindings": 0,
+          "missedHigh": 0,
+          "shadowRowsPerSecond": 21.01681718540097
+        },
+        "extendedMetrics": {
+          "candidateRecall": {
+            "n": 19,
+            "d": 19,
+            "value": 1.0,
+            "wilson95": [
+              0.8318207759473837,
+              1
+            ]
+          },
+          "evidenceRecall": {
+            "n": 21,
+            "d": 21,
+            "value": 1.0,
+            "wilson95": [
+              0.8453609810751531,
+              1
+            ]
+          },
+          "metadataRecall": {
+            "n": 2,
+            "d": 2,
+            "value": 1.0,
+            "wilson95": [
+              0.34238022750665303,
+              1
+            ]
+          },
+          "riskRecall": {
+            "n": 17,
+            "d": 17,
+            "value": 1.0,
+            "wilson95": [
+              0.8156818649911483,
+              1
+            ]
+          }
+        },
+        "checkpointNanos": [
+          982713012,
+          301972474
+        ],
+        "replayNanos": 20024115,
+        "journalTupleBytes": 9640
+      },
+      {
+        "scenario": "common-word-fanout",
+        "performanceOnly": false,
+        "marketplace": "ETSY",
+        "previousRecords": 1,
+        "candidateRecords": 2,
+        "catalogFixtureSha256": [
+          "743ca1b56cf24b043416536c9fee7c381547410e15863628000e34fd65e3daa1",
+          "84064dd1689d8c859cd7cb493f736bf3e9548067df3e0f6f6e00deb627225d72"
+        ],
+        "run": {
+          "id": 3,
+          "state": "COMPLETE",
+          "reason": null,
+          "population": 10,
+          "processed": 10,
+          "candidates": 9,
+          "incomplete": 0,
+          "affected": 9,
+          "foundCandidates": 9,
+          "findings": 9,
+          "foundFindings": 9,
+          "critical": 8,
+          "foundCritical": 8,
+          "unexpectedFindings": 0,
+          "alertPreviews": 9,
+          "attempts": 1,
+          "failures": 0,
+          "durationMillis": 29,
+          "servingVerification": "ISOLATED_SCANNER_ONLY",
+          "activationObservation": "LOCAL_SCANNER_MATCHES_DB_HEAD",
+          "fallback": "KEEP_EXISTING_FULL_AUDIT",
+          "extended": {
+            "affected": 9,
+            "foundCandidates": 9,
+            "evidence": {
+              "expected": 9,
+              "found": 9
+            },
+            "metadata": {
+              "expected": 0,
+              "found": 0
+            },
+            "risk": {
+              "expected": 9,
+              "found": 9
+            }
+          },
+          "telemetry": {
+            "candidateSqlCalls": 1,
+            "candidateSqlNanos": 643620,
+            "pictureSqlCalls": 10,
+            "pictureSqlNanos": 8609281,
+            "evidenceSqlCalls": 1,
+            "evidenceSqlNanos": 2731410,
+            "candidateNanos": 9382343,
+            "fullANanos": 208369981,
+            "fullBNanos": 71444374,
+            "candidateScanNanos": 40526773,
+            "batchNanos": 510867447,
+            "breakdown": [
+              {
+                "reason": "COMPACT",
+                "field": "title",
+                "count": 9
+              }
+            ]
+          }
+        },
+        "metrics": {
+          "candidateRecall": {
+            "n": 9,
+            "d": 9,
+            "value": 1.0,
+            "wilson95": [
+              0.7008549515804559,
+              1
+            ]
+          },
+          "candidatePrecision": {
+            "n": 9,
+            "d": 9,
+            "value": 1.0,
+            "wilson95": [
+              0.7008549515804559,
+              1
+            ]
+          },
+          "findingRecall": {
+            "n": 9,
+            "d": 9,
+            "value": 1.0,
+            "wilson95": [
+              0.7008549515804559,
+              1
+            ]
+          },
+          "criticalRecall": {
+            "n": 8,
+            "d": 8,
+            "value": 1.0,
+            "wilson95": [
+              0.6755924351161198,
+              1
+            ]
+          },
+          "potentialScanReduction": {
+            "n": 1,
+            "d": 10,
+            "value": 0.1,
+            "wilson95": [
+              0.017876213095072896,
+              0.4041500267952385
+            ]
+          },
+          "missedListings": 0,
+          "missedFindings": 0,
+          "missedHigh": 0,
+          "shadowRowsPerSecond": 17.118830326473557
+        },
+        "extendedMetrics": {
+          "candidateRecall": {
+            "n": 9,
+            "d": 9,
+            "value": 1.0,
+            "wilson95": [
+              0.7008549515804559,
+              1
+            ]
+          },
+          "evidenceRecall": {
+            "n": 9,
+            "d": 9,
+            "value": 1.0,
+            "wilson95": [
+              0.7008549515804559,
+              1
+            ]
+          },
+          "metadataRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "riskRecall": {
+            "n": 9,
+            "d": 9,
+            "value": 1.0,
+            "wilson95": [
+              0.7008549515804559,
+              1
+            ]
+          }
+        },
+        "checkpointNanos": [
+          584152060
+        ],
+        "replayNanos": 14921225,
+        "journalTupleBytes": 3688
+      },
+      {
+        "scenario": "no-affected",
+        "performanceOnly": false,
+        "marketplace": "ETSY",
+        "previousRecords": 1,
+        "candidateRecords": 2,
+        "catalogFixtureSha256": [
+          "7b9cb42754f140770fb4f8178f65b2bf0890797b700d885da1011b63d67d2298",
+          "d497937f8d2173896dbe1351e0a84b22a3564de8ef6d0f5db086e57bac7b1897"
+        ],
+        "run": {
+          "id": 4,
+          "state": "COMPLETE",
+          "reason": null,
+          "population": 3,
+          "processed": 3,
+          "candidates": 0,
+          "incomplete": 0,
+          "affected": 0,
+          "foundCandidates": 0,
+          "findings": 0,
+          "foundFindings": 0,
+          "critical": 0,
+          "foundCritical": 0,
+          "unexpectedFindings": 0,
+          "alertPreviews": 0,
+          "attempts": 1,
+          "failures": 0,
+          "durationMillis": 17,
+          "servingVerification": "ISOLATED_SCANNER_ONLY",
+          "activationObservation": "LOCAL_SCANNER_MATCHES_DB_HEAD",
+          "fallback": "KEEP_EXISTING_FULL_AUDIT",
+          "extended": {
+            "affected": 0,
+            "foundCandidates": 0,
+            "evidence": {
+              "expected": 0,
+              "found": 0
+            },
+            "metadata": {
+              "expected": 0,
+              "found": 0
+            },
+            "risk": {
+              "expected": 0,
+              "found": 0
+            }
+          },
+          "telemetry": {
+            "candidateSqlCalls": 1,
+            "candidateSqlNanos": 494927,
+            "pictureSqlCalls": 3,
+            "pictureSqlNanos": 3538548,
+            "evidenceSqlCalls": 0,
+            "evidenceSqlNanos": 0,
+            "candidateNanos": 3908560,
+            "fullANanos": 23203627,
+            "fullBNanos": 24286962,
+            "candidateScanNanos": 0,
+            "batchNanos": 85536475,
+            "breakdown": []
+          }
+        },
+        "metrics": {
+          "candidateRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "candidatePrecision": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "findingRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "criticalRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "potentialScanReduction": {
+            "n": 3,
+            "d": 3,
+            "value": 1.0,
+            "wilson95": [
+              0.4385029682449546,
+              1
+            ]
+          },
+          "missedListings": 0,
+          "missedFindings": 0,
+          "missedHigh": 0,
+          "shadowRowsPerSecond": 24.131698066510435
+        },
+        "extendedMetrics": {
+          "candidateRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "evidenceRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "metadataRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "riskRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          }
+        },
+        "checkpointNanos": [
+          124317816
+        ],
+        "replayNanos": 10428687,
+        "journalTupleBytes": 912
+      },
+      {
+        "scenario": "incompatible-prefix",
+        "performanceOnly": false,
+        "marketplace": "ETSY",
+        "previousRecords": 1,
+        "candidateRecords": 2,
+        "catalogFixtureSha256": [
+          "5b9f810f54ce90dae30ebb1bbe0810fe2f07e17caeb3d6e9c93d02c351b60121",
+          "2826ea7a8e74ebaf7beb82c59c27d8a303cbad178fd896dd3248003031f1ac87"
+        ],
+        "run": {
+          "id": 5,
+          "state": "BLOCKED",
+          "reason": "COVERAGE_MISMATCH",
+          "population": 0,
+          "processed": 0,
+          "candidates": 0,
+          "incomplete": 0,
+          "affected": 0,
+          "foundCandidates": 0,
+          "findings": 0,
+          "foundFindings": 0,
+          "critical": 0,
+          "foundCritical": 0,
+          "unexpectedFindings": 0,
+          "alertPreviews": 0,
+          "attempts": 0,
+          "failures": 0,
+          "durationMillis": 0,
+          "servingVerification": "ISOLATED_SCANNER_ONLY",
+          "activationObservation": "LOCAL_SCANNER_MATCHES_DB_HEAD",
+          "fallback": "KEEP_EXISTING_FULL_AUDIT",
+          "extended": null,
+          "telemetry": null
+        },
+        "metrics": {
+          "candidateRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "candidatePrecision": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "findingRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "criticalRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "potentialScanReduction": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "missedListings": 0,
+          "missedFindings": 0,
+          "missedHigh": 0,
+          "shadowRowsPerSecond": null
+        },
+        "checkpointNanos": [
+          14916715
+        ],
+        "replayNanos": 11420035,
+        "journalTupleBytes": 0
+      },
+      {
+        "scenario": "perf-1000",
+        "performanceOnly": true,
+        "marketplace": "ETSY",
+        "previousRecords": 5,
+        "candidateRecords": 9,
+        "catalogFixtureSha256": [
+          "438913ff07ba1fb2cc21b21736b2a35b4634eb00af3c885a4c79a7d0c8877297",
+          "ad3ab5dd862a252631ddf7b9c7483b6602f1bf4d3c552e7cd459aaba0bfe307b"
+        ],
+        "run": {
+          "id": 6,
+          "state": "COMPLETE",
+          "reason": null,
+          "population": 1000,
+          "processed": 1000,
+          "candidates": 100,
+          "incomplete": 0,
+          "affected": 100,
+          "foundCandidates": 100,
+          "findings": 100,
+          "foundFindings": 100,
+          "critical": 100,
+          "foundCritical": 100,
+          "unexpectedFindings": 0,
+          "alertPreviews": 100,
+          "attempts": 2,
+          "failures": 0,
+          "durationMillis": 33364,
+          "servingVerification": "ISOLATED_SCANNER_ONLY",
+          "activationObservation": "LOCAL_SCANNER_MATCHES_DB_HEAD",
+          "fallback": "KEEP_EXISTING_FULL_AUDIT",
+          "extended": {
+            "affected": 100,
+            "foundCandidates": 100,
+            "evidence": {
+              "expected": 100,
+              "found": 100
+            },
+            "metadata": {
+              "expected": 0,
+              "found": 0
+            },
+            "risk": {
+              "expected": 100,
+              "found": 100
+            }
+          },
+          "telemetry": {
+            "candidateSqlCalls": 2,
+            "candidateSqlNanos": 3945092,
+            "pictureSqlCalls": 1000,
+            "pictureSqlNanos": 1298964799,
+            "evidenceSqlCalls": 43,
+            "evidenceSqlNanos": 62954916,
+            "candidateNanos": 1525262277,
+            "fullANanos": 11130486734,
+            "fullBNanos": 8788383330,
+            "candidateScanNanos": 691852485,
+            "batchNanos": 32829032430,
+            "breakdown": [
+              {
+                "reason": "COMPACT",
+                "field": "title",
+                "count": 100
+              }
+            ]
+          }
+        },
+        "metrics": {
+          "candidateRecall": {
+            "n": 100,
+            "d": 100,
+            "value": 1.0,
+            "wilson95": [
+              0.9630065017930143,
+              1
+            ]
+          },
+          "candidatePrecision": {
+            "n": 100,
+            "d": 100,
+            "value": 1.0,
+            "wilson95": [
+              0.9630065017930143,
+              1
+            ]
+          },
+          "findingRecall": {
+            "n": 100,
+            "d": 100,
+            "value": 1.0,
+            "wilson95": [
+              0.9630065017930143,
+              1
+            ]
+          },
+          "criticalRecall": {
+            "n": 100,
+            "d": 100,
+            "value": 1.0,
+            "wilson95": [
+              0.9630065017930143,
+              1
+            ]
+          },
+          "potentialScanReduction": {
+            "n": 900,
+            "d": 1000,
+            "value": 0.9,
+            "wilson95": [
+              0.8798480368046516,
+              0.9170905564069044
+            ]
+          },
+          "missedListings": 0,
+          "missedFindings": 0,
+          "missedHigh": 0,
+          "shadowRowsPerSecond": 29.911975952175283
+        },
+        "extendedMetrics": {
+          "candidateRecall": {
+            "n": 100,
+            "d": 100,
+            "value": 1.0,
+            "wilson95": [
+              0.9630065017930143,
+              1
+            ]
+          },
+          "evidenceRecall": {
+            "n": 100,
+            "d": 100,
+            "value": 1.0,
+            "wilson95": [
+              0.9630065017930143,
+              1
+            ]
+          },
+          "metadataRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "riskRecall": {
+            "n": 100,
+            "d": 100,
+            "value": 1.0,
+            "wilson95": [
+              0.9630065017930143,
+              1
+            ]
+          }
+        },
+        "checkpointNanos": [
+          33383660886,
+          47764761
+        ],
+        "replayNanos": 16516844,
+        "journalTupleBytes": 311200,
+        "journalIndexBytes": 65536,
+        "walInsertedBytes": 2417232,
+        "jvmPoolPeakBytes": {
+          "CodeHeap 'non-nmethods'": 2463616,
+          "Metaspace": 144376256,
+          "CodeHeap 'profiled nmethods'": 25965824,
+          "Compressed Class Space": 19827920,
+          "G1 Eden Space": 104857600,
+          "G1 Old Gen": 118954336,
+          "G1 Survivor Space": 8388608,
+          "CodeHeap 'non-profiled nmethods'": 13435904
+        },
+        "queryPlans": {
+          "keyset": [
+            "Limit",
+            "  ->  Index Scan using trademark_shadow_listing_pkey on trademark_shadow_listing",
+            "        Index Cond: ((run_id = '6'::bigint) AND (listing_id > '00000000-0000-0000-0000-000000000000'::uuid))"
+          ],
+          "events": [
+            "Limit",
+            "  ->  Index Scan using trademark_catalog_change_preview_pkey on trademark_catalog_change_preview",
+            "        Index Cond: (comparison_id = '6'::bigint)"
+          ]
+        }
+      }
+    ]
+  }
+}
