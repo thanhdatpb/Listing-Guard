@@ -576,6 +576,8 @@ class GoldenHarnessTest {
         List<FairOutcome> baseV1 = compare(oldScanner, step5, heldoutV1);
         List<FairOutcome> baseV2 = compare(oldScanner, step5, heldoutV2);
         Map<String, Object> report = new TreeMap<>();
+        boolean research = Boolean.getBoolean("tm.opt01a");
+        Map<String, Object> researchRows = new TreeMap<>();
         report.put("v2Sha256", fingerprint(DIR + "heldout-2027-01.v2.jsonl"));
         report.put("hybridSwitchDefault", HybridPolicy.Mode.OFF.name());
         for (HybridPolicy.Mode mode : HybridPolicy.Mode.values()) {
@@ -606,6 +608,13 @@ class GoldenHarnessTest {
             row.put("passingKnownGaps", must.stream().filter(outcome -> gaps.contains(outcome.id())
                     && outcome.expected().equals(outcome.newLevel())).map(FairOutcome::id).toList());
             report.put(mode.name(), row);
+            if (research) {
+                researchRows.put(mode.name(), Map.of("golden", shared, "regression_subset", must,
+                        "frozenDecember", v1, "frozenJanuary", v2));
+            }
+        }
+        if (research) {
+            json.writeValue(Path.of("target/tm-opt01a-hybrid-cases.json").toFile(), researchRows);
         }
         Files.writeString(Path.of("target/hybrid-trials.json"),
                 json.writerWithDefaultPrettyPrinter().writeValueAsString(report) + "\n", StandardCharsets.UTF_8);

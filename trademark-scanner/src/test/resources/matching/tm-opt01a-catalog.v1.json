@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "tm-opt01a-invented-catalog-v1",
+  "provenance": "Invented strings and metadata for controlled matching probes. Independent of frozen and golden labels.",
+  "limitations": "Complete only for the declared probes. Serials are local identifiers and represent no trademark filings.",
+  "records": [
+    {"serial":"TMOPT01A-001","mark":"Velqorin","status":"REGISTERED","niceClasses":[25]},
+    {"serial":"TMOPT01A-002","mark":"Zevra Nulvek Sorqam","status":"PENDING","niceClasses":[25]},
+    {"serial":"TMOPT01A-003","mark":"Talven Qorvi Jexul Brena","status":"REGISTERED","niceClasses":[21]},
+    {"serial":"TMOPT01A-004","mark":"Keldavo","status":"REGISTERED","niceClasses":[25]}
+  ]
+}

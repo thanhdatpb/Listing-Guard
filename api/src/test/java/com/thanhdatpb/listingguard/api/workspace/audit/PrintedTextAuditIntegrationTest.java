@@ -174,6 +174,29 @@ class PrintedTextAuditIntegrationTest extends AuditIntegrationBase {
     }
 
     @Test
+    void researchAuditsEachStoredReadingAndReportsMissingDesignEvidence() {
+        Team team = team();
+        serve("printed-research", "Velqorin", "Keldavo");
+        Listing listing = aListing(team, "TM-OPT01A");
+        design(team, listing, Color.RED, "Velqorin");
+        design(team, listing, Color.BLUE, "Keldavo");
+        assets.add(access.actor(team.admin()).orElseThrow(), listing.id(), ListingAssets.Kind.DESIGN, ImageTextFixtures.picture(Color.GREEN));
+        audit();
+
+        List<Map<String, Object>> hits = jdbc.queryForList("""
+                SELECT lower(mark) AS mark, asset_id FROM workspace_listing_finding
+                WHERE listing_id = ? AND field = 'image_ocr' AND mark IS NOT NULL ORDER BY lower(mark)
+                """, listing.id());
+        assertThat(hits).extracting(row -> row.get("mark")).containsExactly("keldavo", "velqorin");
+        assertThat(hits).extracting(row -> row.get("asset_id")).doesNotContainNull().doesNotHaveDuplicates();
+        assertThat(findings(listing, "design_text")).isEmpty();
+
+        ListingAuditor.Env env = auditor.designEnv(team.client().getId(), Marketplace.ETSY, contexts.of(team.client().getId(), "ETSY", null));
+        assertThat(auditor.checkDesign(env, null, UUID.randomUUID(), null, null).complete()).isFalse();
+        assertThat(auditor.checkDesign(env, null, UUID.randomUUID(), "INCOMPLETE", null).complete()).isFalse();
+    }
+
+    @Test
     void theDefaultOfTheSettingIsTheRulesetOfTheCode() throws IOException {
         String yaml = new DefaultResourceLoader().getResource("classpath:application.yml").getContentAsString(StandardCharsets.UTF_8);
         assertThat(yaml).contains("${LISTING_GUARD_TRADEMARK_NOISE_REDUCTION_RULESET:" + TrademarkNoiseProperties.RULESET + "}");
