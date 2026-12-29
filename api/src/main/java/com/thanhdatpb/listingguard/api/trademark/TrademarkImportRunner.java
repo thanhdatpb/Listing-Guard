@@ -28,6 +28,7 @@ import org.springframework.stereotype.Component;
 public class TrademarkImportRunner implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(TrademarkImportRunner.class);
+    private static final int REVIEWED_IMPORT_TIMEOUT_SECONDS = 900;
 
     private final TrademarkProperties properties;
     private final TrademarkRulesets rulesets;
@@ -46,6 +47,16 @@ public class TrademarkImportRunner implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
+        if (args.containsOption("hf-review")) {
+            try (var catalog = lock.tryAcquire().orElseThrow(() -> new IllegalStateException("Catalog operation is busy."))) {
+                importWithHeavySlot(args);
+            }
+            return;
+        }
+        importWithHeavySlot(args);
+    }
+
+    private void importWithHeavySlot(ApplicationArguments args) {
         try (var slot = lock.tryAcquireHeavy(TrademarkCatalogLock.Job.IMPORT).orElseThrow(
                 () -> new IllegalStateException("Heavy job slot busy; retry later."))) {
             importRequested(args);
@@ -56,6 +67,11 @@ public class TrademarkImportRunner implements ApplicationRunner {
         Path dir = Path.of(properties.catalogsDir());
         List<String> labels = args.getOptionValues("catalog");
         List<String> bundles = args.getOptionValues("bundle");
+        List<String> review = args.getOptionValues("hf-review");
+        if (args.containsOption("hf-review") && (review == null || review.size() != 1
+                || labels == null || labels.size() != 1 || args.containsOption("bundle"))) {
+            throw new IllegalArgumentException("Use --catalog=<label> --hf-review=<review file inside catalogs/raw>.");
+        }
         if ((labels == null || labels.isEmpty()) && (bundles == null || bundles.isEmpty())) {
             CatalogManifest manifest = CatalogManifest.load(dir);
             throw new IllegalArgumentException("Pass the catalog to import as --catalog=<version>; the manifest has "
@@ -69,9 +85,17 @@ public class TrademarkImportRunner implements ApplicationRunner {
             }
             CatalogManifest manifest = CatalogManifest.load(dir);
             log.info("Importing trademark catalog '{}' from {}", labels.get(0), dir.toAbsolutePath());
-            TrademarkCatalogImporter.Result result = importer.importCatalog(manifest.entry(labels.get(0)),
-                    dir.resolve("raw"), new TextNormalizer(rulesets.ruleset().normalization()),
-                    NormalizationIdentity.of(rulesets.ruleset()));
+            var entry = manifest.entry(labels.getFirst());
+            var raw = dir.resolve("raw");
+            var normalizer = new TextNormalizer(rulesets.ruleset().normalization());
+            var identity = NormalizationIdentity.of(rulesets.ruleset());
+            TrademarkCatalogImporter.Result result = review == null ? importer.importCatalog(entry, raw, normalizer, identity)
+                    : importer.importReviewedSnapshot(entry, raw, normalizer, identity,
+                            HfSnapshotReview.verify(raw, review.getFirst(), entry), () -> {}, REVIEWED_IMPORT_TIMEOUT_SECONDS);
+            if (review != null) {
+                log.info("Trademark catalog version {} ({}). Reviewed third-party candidate.", result.catalog().version(), result.outcome());
+                return;
+            }
             log.info("Trademark catalog version {} ({}). To serve it set LISTING_GUARD_TRADEMARK_CATALOG_VERSION "
                     + "(listing-guard.trademark.catalog-version) to that version.", result.catalog().version(),
                     result.outcome());

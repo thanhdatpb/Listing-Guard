@@ -132,6 +132,10 @@ public class CatalogAdminCommands {
         out.printf("comparison=%d schema=%d previous=%s candidate=%s status=%s reason=%s%n",
                 report.id(), report.schemaVersion(), previous, candidate, report.status(),
                 report.reason() == null ? "NONE" : report.reason());
+        out.println("compatibility=" + ("BLOCKED".equals(report.status()) ? "BLOCKED" : "COMPATIBLE_AT_START"));
+        if ("COMPLETE".equals(report.status())) {
+            out.println("preview_inputs=" + (changes.previewPair(report.id()).isPresent() ? "AVAILABLE" : "STALE_OR_REMOVED"));
+        }
         out.printf("attempts=%d last_serial=%s duration_ms=%d work_ms=%d compared=%d new=%d changed=%d removed=%d duplicates_prevented=%d%n",
                 report.attempts(), report.cursor(), java.time.Duration.between(report.createdAt(), report.updatedAt()).toMillis(),
                 report.workingMillis(), report.compared(), report.added(), report.changed(), report.removed(), report.duplicates());

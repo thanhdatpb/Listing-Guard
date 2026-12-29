@@ -1,6 +1,7 @@
 package com.thanhdatpb.listingguard.api.workspace.audit;
 
 import com.thanhdatpb.listingguard.api.check.NormalizerRegistry;
+import com.thanhdatpb.listingguard.api.trademark.CatalogChanges;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCatalogLock;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCatalogRuntime;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkRulesets;
@@ -37,14 +38,14 @@ class CatalogShadowRunner implements ApplicationRunner {
     private final JdbcTemplate jdbc;
     private final Environment environment;
 
-    CatalogShadowRunner(JdbcTemplate jdbc, PlatformTransactionManager transactions, TrademarkCatalogLock lock,
+    CatalogShadowRunner(JdbcTemplate jdbc, PlatformTransactionManager transactions, TrademarkCatalogLock lock, CatalogChanges comparisons,
                         TrademarkCatalogRuntime runtime, ListingAuditor auditor, AuditContexts contexts, WorkspaceAccounts accounts,
                         WorkspaceListings listings, WorkspaceTemplates templates, AuditStore store, TrademarkRulesets rulesets,
                         NormalizerRegistry normalizers, Environment environment) {
         String configuration = AuditHasher.analysis(List.of("assets.enabled", "template-requirements.enabled",
                 "takedowns.enabled", "audit.clone-leftover").stream()
                 .map(key -> key + "=" + environment.getProperty("listing-guard.workspace." + key, "false")).toList());
-        this.shadow = new CatalogShadow(jdbc, transactions, lock, runtime, auditor, contexts, accounts, listings, templates,
+        this.shadow = new CatalogShadow(jdbc, transactions, lock, comparisons, runtime, auditor, contexts, accounts, listings, templates,
                 store, rulesets, normalizers, configuration);
         this.jdbc = jdbc;
         this.environment = environment;

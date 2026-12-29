@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "provenance": "Invented data simulating a reviewed local Hugging Face conversion. No upstream records.",
+  "previous": [
+    {"serial": "90000001", "mark": "Varnolisk"},
+    {"serial": "90000002", "mark": "Rimora", "status": "PENDING"},
+    {"serial": "90000003", "mark": "Montavask"},
+    {"serial": "90000004", "mark": "Halobirch", "classes": [25], "register": "SUPPLEMENTAL"},
+    {"serial": "90000005", "mark": "Halobirch", "classes": [25]},
+    {"serial": "90000006", "mark": "Talvesk"}
+  ],
+  "candidate": [
+    {"serial": "90000001", "mark": "Varnolisk"},
+    {"serial": "90000002", "mark": "Rimora"},
+    {"serial": "90000004", "mark": "Halobirch", "classes": [21], "register": "PRINCIPAL"},
+    {"serial": "90000005", "mark": "Halobirch", "classes": [25]},
+    {"serial": "90000006", "mark": "Talvorn"},
+    {"serial": "90000007", "mark": "Luvex"},
+    {"serial": "90000008", "mark": "Zephyr Quince"},
+    {"serial": "90000009", "mark": "Krelvonatrix"},
+    {"serial": "90000010", "mark": "River"}
+  ],
+  "listings": [
+    {"id": "exact", "title": "Luvex mug"},
+    {"id": "phrase", "title": "Zephyr Quince apron"},
+    {"id": "joined", "title": "ZephyrQuince apron"},
+    {"id": "split", "title": "Lu vex notebook"},
+    {"id": "substitution", "title": "Lunex mug"},
+    {"id": "insertion", "title": "Luvvex mug"},
+    {"id": "deletion", "title": "Krelvontrix cap"},
+    {"id": "status", "title": "Rimora plaque"},
+    {"id": "removed", "title": "Montavask plate"},
+    {"id": "metadata", "title": "Halobirch keepsake"},
+    {"id": "mark-before", "title": "Talvesk mug"},
+    {"id": "mark-after", "title": "Talvorn mug"},
+    {"id": "printed", "title": "Ochre mug", "design": "Zephyr Quince"},
+    {"id": "ocr", "title": "Ceramic mug", "ocr": ["Lunex", "ZephyrQuince"]},
+    {"id": "ordinary", "title": "River stones coaster"},
+    {"id": "ordinary-fuzzy", "title": "Driver license holder"},
+    {"id": "stable", "title": "Varnolisk frame"},
+    {"id": "control", "title": "Wicker lantern"}
+  ]
+}

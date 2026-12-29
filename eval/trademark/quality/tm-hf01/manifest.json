@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "provenance": "Synthetic serials and listing text. No Hugging Face, USPTO or company records.",
+  "shadowCases": {
+    "file": "shadow-cases.json",
+    "sha256": "8e0a18f58e8fad0d8387ad3c04eaa1d57a73f8a233f4887eb7f898de4014d65a"
+  },
+  "ruleset": "trademark-risk-2026-11b",
+  "expectedCompatibility": {
+    "A-to-B": "COMPLETE",
+    "B-to-C": "COMPLETE_NO_SEMANTIC_CHANGE",
+    "B-to-D": "PROCESSING_SCOPE_MISMATCH",
+    "HF-to-XML": "SOURCE_NAMESPACE_MISMATCH"
+  },
+  "expectedFallback": {
+    "restoredOcr": "OCR_RESTORATION",
+    "unreviewedScanner": "UNREVIEWED_SCANNER_FULL_SCOPE"
+  },
+  "expectedChangeCounts": {
+    "added": 4,
+    "changed": 3,
+    "removed": 1
+  }
+}

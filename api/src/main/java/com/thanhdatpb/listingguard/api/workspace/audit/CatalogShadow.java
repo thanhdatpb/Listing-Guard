@@ -1,6 +1,8 @@
 package com.thanhdatpb.listingguard.api.workspace.audit;
 
 import com.thanhdatpb.listingguard.api.check.NormalizerRegistry;
+import com.thanhdatpb.listingguard.api.trademark.CatalogChanges;
+import com.thanhdatpb.listingguard.api.trademark.CatalogChanges.PreviewPair;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCatalogLock;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCatalogRuntime;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCheckService;
@@ -90,7 +92,6 @@ final class CatalogShadow {
                      long candidateNanos, long fullANanos, long fullBNanos, long candidateScanNanos, long batchNanos,
                      List<Breakdown> breakdown) {}
 
-    private record Pair(String previous, String candidate, long previousId, long candidateId) {}
     private record Run(long id, String state, String key, int failures) {}
     private enum PreviewKind { CHANGED_EVIDENCE, NEW_RELEVANT, NEW_CRITICAL }
     private record Subject(UUID id, String expected, String current, boolean hasCustomization) {}
@@ -102,6 +103,7 @@ final class CatalogShadow {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
     private final TrademarkCatalogLock lock;
+    private final CatalogChanges comparisons;
     private final TrademarkCatalogRuntime runtime;
     private final ListingAuditor auditor;
     private final AuditContexts contexts;
@@ -113,7 +115,7 @@ final class CatalogShadow {
     private final NormalizerRegistry normalizers;
     private final String configuration;
 
-    CatalogShadow(JdbcTemplate jdbc, PlatformTransactionManager transactions, TrademarkCatalogLock lock,
+    CatalogShadow(JdbcTemplate jdbc, PlatformTransactionManager transactions, TrademarkCatalogLock lock, CatalogChanges comparisons,
                   TrademarkCatalogRuntime runtime, ListingAuditor auditor, AuditContexts contexts, WorkspaceAccounts accounts,
                   WorkspaceListings listings, WorkspaceTemplates templates, AuditStore auditStore, TrademarkRulesets rulesets,
                   NormalizerRegistry normalizers, String configuration) {
@@ -122,6 +124,7 @@ final class CatalogShadow {
         this.tx.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
         this.tx.setTimeout(90);
         this.lock = lock;
+        this.comparisons = comparisons;
         this.runtime = runtime;
         this.auditor = auditor;
         this.contexts = contexts;
@@ -152,14 +155,14 @@ final class CatalogShadow {
             return report(request, existing.id());
         }
         SellerAccount seller = seller(request);
-        Pair pair = pair(request.comparisonId());
+        PreviewPair pair = comparisons.previewPair(request.comparisonId()).orElse(null);
         if (pair == null) {
             if (!Boolean.TRUE.equals(jdbc.queryForObject(
                     "SELECT EXISTS (SELECT 1 FROM trademark_catalog_comparison WHERE id = ?)",
                     Boolean.class, request.comparisonId()))) {
                 throw new IllegalArgumentException("Comparison unavailable. Keep the existing full audit.");
             }
-            String reason = jdbc.queryForObject("SELECT reason FROM trademark_catalog_comparison WHERE id = ?", String.class,
+            String reason = jdbc.queryForObject("SELECT CASE WHEN status = 'COMPLETE' THEN 'COMPARISON_EVIDENCE_STALE' ELSE reason END FROM trademark_catalog_comparison WHERE id = ?", String.class,
                     request.comparisonId());
             String code = reason != null && reason.matches("[A-Z_]{1,64}") ? reason : "COMPARISON_UNAVAILABLE";
             long id = existing == null ? insert(request, seller, "NO_COMPARISON", "BLOCKED", code, observation())
@@ -211,7 +214,7 @@ final class CatalogShadow {
         return report(request, run.id());
     }
 
-    private Run initialize(Request request, SellerAccount seller, Pair pair, ShadowCandidates hints) {
+    private Run initialize(Request request, SellerAccount seller, PreviewPair pair, ShadowCandidates hints) {
         String observation = observation();
         long id = insert(request, seller, contextKey(seller, pair), "CHECKPOINTED",
                 hints.scopeFallback(), observation);
@@ -229,7 +232,7 @@ final class CatalogShadow {
         return find(request);
     }
 
-    private boolean batch(Request request, Run run, Pair pair, ShadowCandidates hints) {
+    private boolean batch(Request request, Run run, PreviewPair pair, ShadowCandidates hints) {
         SellerAccount seller = seller(request);
         if (!run.key().equals(contextKey(seller, pair))) {
             mark(run.id(), "STALE", "CONTEXT_OR_ACTIVATION_CHANGED");
@@ -279,7 +282,7 @@ final class CatalogShadow {
                 rs.getString(3), rs.getBoolean(4)), run, cursor, cursor, PAGE, request.client(), request.account());
     }
 
-    private void evaluatePage(Request request, long run, SellerAccount seller, Pair pair, ShadowCandidates hints, List<Subject> page) {
+    private void evaluatePage(Request request, long run, SellerAccount seller, PreviewPair pair, ShadowCandidates hints, List<Subject> page) {
         AuditContexts.Context previous = context(seller, pair.previous(), pair.previousId());
         var before = new ArrayList<Before>(page.size());
         for (Subject subject : page) {
@@ -432,7 +435,7 @@ final class CatalogShadow {
         return context;
     }
 
-    private String contextKey(SellerAccount seller, Pair pair) {
+    private String contextKey(SellerAccount seller, PreviewPair pair) {
         var a = context(seller, pair.previous(), pair.previousId());
         String left = runtime.serving(seller.marketplace().name()).fingerprint().value();
         var b = context(seller, pair.candidate(), pair.candidateId());
@@ -448,20 +451,6 @@ final class CatalogShadow {
     private SellerAccount seller(Request request) {
         return accounts.find(request.client(), request.account()).filter(SellerAccount::enabled)
                 .orElseThrow(() -> new IllegalArgumentException("The enabled account was not found in the selected tenant."));
-    }
-
-    private Pair pair(long comparison) {
-        return jdbc.query("""
-                SELECT c.previous_version, c.candidate_version, a.catalog_id, b.catalog_id
-                FROM trademark_catalog_comparison c
-                JOIN trademark_catalog_snapshot a ON a.catalog_id = (c.previous_evidence->>'catalog_id')::bigint
-                JOIN trademark_catalog_snapshot b ON b.catalog_id = (c.candidate_evidence->>'catalog_id')::bigint
-                WHERE c.id = ? AND c.status = 'COMPLETE' AND c.schema_version = 1
-                  AND a.complete AND b.complete AND a.source_identity = 'USPTO_XML' AND b.source_identity = a.source_identity
-                  AND a.comparison_scope = b.comparison_scope AND b.watermark >= a.watermark
-                  AND a.coverage_prefix->>a.watermark::text = b.coverage_prefix->>a.watermark::text
-                """, (rs, row) -> new Pair(rs.getString(1), rs.getString(2), rs.getLong(3), rs.getLong(4)), comparison)
-                .stream().findFirst().orElse(null);
     }
 
     private Run find(Request request) {

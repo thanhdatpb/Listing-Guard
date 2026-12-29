@@ -20,13 +20,15 @@ public class CatalogChanges {
 
     private static final String GENERATION = """
             SELECT v.id, v.version, s.source_identity, s.source_revision, s.watermark, s.comparison_scope, s.complete,
+                   s.hf_evidence->>'dataset' AS hf_dataset, s.hf_evidence->>'projection_schema' AS hf_projection,
+                   s.hf_evidence->>'inventory_sha256' AS hf_inventory, s.hf_evidence->>'content_sha256' AS hf_content,
                    s.coverage_prefix ->> ? AS compared_prefix, s.coverage_prefix ->> s.watermark::text AS own_prefix,
                    v.normalization_version, v.normalization_hash, v.pack_id,
                    jsonb_strip_nulls(jsonb_build_object('catalog_id', v.id, 'version', v.version,
                        'source_identity', s.source_identity, 'source_revision', s.source_revision,
                        'watermark', s.watermark, 'manifest_sha256', s.manifest_sha256, 'scope', s.comparison_scope,
                        'records', s.records, 'snapshot_complete', s.complete, 'normalization_version', v.normalization_version,
-                       'normalization_hash', v.normalization_hash, 'pack_id', v.pack_id))::text AS evidence
+                       'normalization_hash', v.normalization_hash, 'pack_id', v.pack_id, 'hf', s.hf_evidence))::text AS evidence
             FROM trademark_catalog_version v LEFT JOIN trademark_catalog_snapshot s ON s.catalog_id = v.id
             WHERE v.version = ?
             """;
@@ -122,9 +124,17 @@ public class CatalogChanges {
         }
     }
 
-    private record Generation(long id, String version, String source, LocalDate watermark, String scope, boolean complete,
+    private record Generation(long id, String version, String source, String revision, LocalDate watermark, String scope, boolean complete,
                               String comparedPrefix, String ownPrefix, String normalizationVersion,
-                              String normalizationHash, String pack, String evidence) {}
+                              String normalizationHash, String pack, String evidence, String hfDataset, String hfProjection,
+                              String hfInventory, String hfContent) {
+        String eventGeneration() {
+            return "HF_RECONSTRUCTED".equals(source) ? source + ":" + version : version;
+        }
+    }
+
+    /** A completed preview whose evidence still identifies the two compatible, available generations. */
+    public record PreviewPair(String previous, String candidate, long previousId, long candidateId) {}
 
     private record Batch(long compared, String cursor, long added, long changed, long removed, long duplicates, String transitions) {}
 
@@ -167,6 +177,23 @@ public class CatalogChanges {
                 """, REPORT, SCHEMA, previous, candidate).stream().findFirst();
     }
 
+    public Optional<PreviewPair> previewPair(long comparison) {
+        var stored = jdbc.query("""
+                SELECT *, (candidate_evidence->>'catalog_id')::bigint AS candidate_catalog_id
+                FROM trademark_catalog_comparison WHERE id = ? AND schema_version = ? AND status = 'COMPLETE'
+                """, REPORT, comparison, SCHEMA).stream().findFirst().orElse(null);
+        if (stored == null) {
+            return Optional.empty();
+        }
+        Generation before = generation(stored.previous(), null);
+        Generation after = generation(stored.candidate(), before == null ? null : before.watermark());
+        if (incompatibility(before, after) != null || !Objects.equals(stored.previousEvidence(), before.evidence())
+                || !Objects.equals(stored.candidateEvidence(), after.evidence())) {
+            return Optional.empty();
+        }
+        return Optional.of(new PreviewPair(before.version(), after.version(), before.id(), after.id()));
+    }
+
     private Report compareLocked(String previous, String candidate, int maxBatches, Runnable afterCommit) {
         Optional<Report> prior = status(previous, candidate);
         if (prior.filter(report -> "COMPLETE".equals(report.status())).isPresent()) {
@@ -176,8 +203,8 @@ public class CatalogChanges {
         Generation before = generation(previous, null);
         Generation after = generation(candidate, before == null ? null : before.watermark());
         String reason = incompatibility(before, after);
-        if (reason == null && prior.filter(report -> report.compared() > 0)
-                .filter(report -> !Objects.equals(report.previousEvidence(), before.evidence())
+        if (prior.filter(report -> report.compared() > 0)
+                .filter(report -> before == null || after == null || !Objects.equals(report.previousEvidence(), before.evidence())
                         || !Objects.equals(report.candidateEvidence(), after.evidence())).isPresent()) {
             reason = "GENERATION_REPLACED";
         }
@@ -225,7 +252,7 @@ public class CatalogChanges {
         Batch batch = jdbc.queryForObject(COMPARE, (rs, row) -> new Batch(rs.getLong("compared"), rs.getString("cursor"),
                         rs.getLong("added"), rs.getLong("changed"), rs.getLong("removed"), rs.getLong("duplicates"), rs.getString("transitions")),
                 before.id(), from, BATCH, after.id(), from, BATCH, BATCH, before.id(), after.id(), id, SCHEMA,
-                before.version(), after.version());
+                before.eventGeneration(), after.eventGeneration());
         jdbc.update("""
                 UPDATE trademark_catalog_comparison SET cursor_serial = coalesce(?, cursor_serial), compared = compared + ?,
                     added = added + ?, changed = changed + ?, removed = removed + ?, duplicates = duplicates + ?,
@@ -253,10 +280,12 @@ public class CatalogChanges {
 
     private Generation generation(String version, LocalDate prefixDate) {
         return jdbc.query(GENERATION, (rs, row) -> new Generation(rs.getLong("id"), rs.getString("version"),
-                rs.getString("source_identity"), rs.getObject("watermark", LocalDate.class), rs.getString("comparison_scope"),
+                rs.getString("source_identity"), rs.getString("source_revision"), rs.getObject("watermark", LocalDate.class),
+                rs.getString("comparison_scope"),
                 rs.getBoolean("complete"), rs.getString("compared_prefix"), rs.getString("own_prefix"),
                 rs.getString("normalization_version"), rs.getString("normalization_hash"), rs.getString("pack_id"),
-                rs.getString("evidence")), Objects.toString(prefixDate, ""), version).stream().findFirst().orElse(null);
+                rs.getString("evidence"), rs.getString("hf_dataset"), rs.getString("hf_projection"),
+                rs.getString("hf_inventory"), rs.getString("hf_content")), Objects.toString(prefixDate, ""), version).stream().findFirst().orElse(null);
     }
 
     private static String incompatibility(Generation before, Generation after) {
@@ -282,9 +311,32 @@ public class CatalogChanges {
         if (!Objects.equals(before.scope(), after.scope())) {
             return "PROCESSING_SCOPE_MISMATCH";
         }
+        if ("HF_RECONSTRUCTED".equals(before.source())) {
+            return hfIncompatibility(before, after);
+        }
+        if (!"USPTO_XML".equals(before.source())) {
+            return "SOURCE_NAMESPACE_UNSUPPORTED";
+        }
         if (after.watermark().isBefore(before.watermark()) || before.ownPrefix() == null
                 || !before.ownPrefix().equals(after.comparedPrefix())) {
             return "COVERAGE_MISMATCH";
+        }
+        return null;
+    }
+
+    private static String hfIncompatibility(Generation before, Generation after) {
+        if (!HfSnapshotReview.DATASET.equals(before.hfDataset()) || !before.hfDataset().equals(after.hfDataset())
+                || !"1".equals(before.hfProjection()) || !before.hfProjection().equals(after.hfProjection())
+                || before.hfInventory() == null || after.hfInventory() == null
+                || before.hfContent() == null || after.hfContent() == null) {
+            return "HF_PROJECTION_EVIDENCE_UNAVAILABLE";
+        }
+        if (after.watermark().isBefore(before.watermark())) {
+            return "COVERAGE_MISMATCH";
+        }
+        if (before.revision().equals(after.revision()) && (!before.watermark().equals(after.watermark())
+                || !before.hfInventory().equals(after.hfInventory()) || !before.hfContent().equals(after.hfContent()))) {
+            return "HF_REVISION_CONTENT_MISMATCH";
         }
         return null;
     }
