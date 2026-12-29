@@ -52,7 +52,11 @@ final class CatalogShadow {
                 'UTF8')), 'hex')
             """;
 
-    record Request(long comparisonId, UUID client, UUID account, String experiment, int batches) {
+    record Request(long comparisonId, UUID client, UUID account, String experiment, int batches, boolean longExact) {
+        Request(long comparisonId, UUID client, UUID account, String experiment, int batches) {
+            this(comparisonId, client, account, experiment, batches, false);
+        }
+
         Request {
             if (comparisonId <= 0 || client == null || account == null || experiment == null
                     || !experiment.matches("[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}") || batches < 1 || batches > 50) {
@@ -178,7 +182,7 @@ final class CatalogShadow {
                 """, (rs, row) -> new ShadowCandidates.Event(rs.getString(1), rs.getString(2), rs.getString(3),
                 rs.getString(4)), request.comparisonId(), ShadowCandidates.MAX_EVENTS + 1);
         long sqlNanos = System.nanoTime() - sqlStart;
-        var hints = new ShadowCandidates(ruleset, runtime.scorerEnabled(), events);
+        var hints = new ShadowCandidates(ruleset, runtime.scorerEnabled(), events, request.longExact());
 
         Run run = existing == null ? tx.execute(status -> initialize(request, seller, pair, hints)) : existing;
         if ("BLOCKED".equals(run.state()) || run.failures() >= MAX_FAILURES) {
@@ -216,7 +220,7 @@ final class CatalogShadow {
 
     private Run initialize(Request request, SellerAccount seller, PreviewPair pair, ShadowCandidates hints) {
         String observation = observation();
-        long id = insert(request, seller, contextKey(seller, pair), "CHECKPOINTED",
+        long id = insert(request, seller, contextKey(seller, pair, request.longExact()), "CHECKPOINTED",
                 hints.scopeFallback(), observation);
         int count = jdbc.update("""
                 INSERT INTO trademark_shadow_listing (run_id, listing_id, input_stamp, previous_audit_run, seller_id)
@@ -234,7 +238,7 @@ final class CatalogShadow {
 
     private boolean batch(Request request, Run run, PreviewPair pair, ShadowCandidates hints) {
         SellerAccount seller = seller(request);
-        if (!run.key().equals(contextKey(seller, pair))) {
+        if (!run.key().equals(contextKey(seller, pair, request.longExact()))) {
             mark(run.id(), "STALE", "CONTEXT_OR_ACTIVATION_CHANGED");
             return true;
         }
@@ -435,12 +439,12 @@ final class CatalogShadow {
         return context;
     }
 
-    private String contextKey(SellerAccount seller, PreviewPair pair) {
+    private String contextKey(SellerAccount seller, PreviewPair pair, boolean longExact) {
         var a = context(seller, pair.previous(), pair.previousId());
         String left = runtime.serving(seller.marketplace().name()).fingerprint().value();
         var b = context(seller, pair.candidate(), pair.candidateId());
         String right = runtime.serving(seller.marketplace().name()).fingerprint().value();
-        return AuditHasher.analysis(List.of("shadow-v2", a.key(), left, b.key(), right, Objects.toString(seller.projectId(), ""),
+        return AuditHasher.analysis(List.of(longExact ? "shadow-v2-certified-long-exact" : "shadow-v2", a.key(), left, b.key(), right, Objects.toString(seller.projectId(), ""),
                 Long.toString(head()), configuration));
     }
 

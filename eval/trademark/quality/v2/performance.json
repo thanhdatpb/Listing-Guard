@@ -1,0 +1,662 @@
+{
+  "schemaVersion": 2,
+  "baselineSha": "d3835f2bc8d640ac354cf335f47adca68d5cdd51",
+  "environment": {
+    "java": "21.0.13.1.1",
+    "postgresql": "16.16",
+    "cpuQuota": 4,
+    "memoryLimitBytes": 17179869184,
+    "testJvmHighWaterSampleKiB": 2022824,
+    "vpsBenchmark": false
+  },
+  "reproducedRulesetComparison": {
+    "samplesPerTrack": 20,
+    "server": "16.16 (Debian 16.16-1.pgdg13+1)",
+    "catalogVersion": "long-exact-96dda6d9-6a2f629a8bad",
+    "marks": 4004,
+    "java": "21.0.13.1.1",
+    "nearLimitTextBytes": 261554,
+    "workloads": [
+      {
+        "baseline": {
+          "allocationP50Bytes": 28672,
+          "fuzzySql": 2,
+          "exactSql": 1,
+          "exactP50Ms": 1.404295,
+          "scanP50Ms": 26.154725,
+          "exactKeys": 3,
+          "fuzzyKeys": 2,
+          "exactP95Ms": 3.799175,
+          "scanP95Ms": 32.051352
+        },
+        "candidate": {
+          "allocationP50Bytes": 28672,
+          "fuzzySql": 2,
+          "exactSql": 1,
+          "exactP50Ms": 1.22352,
+          "scanP50Ms": 25.803929,
+          "exactKeys": 3,
+          "fuzzyKeys": 2,
+          "exactP95Ms": 3.451086,
+          "scanP95Ms": 30.994628
+        },
+        "name": "short"
+      },
+      {
+        "baseline": {
+          "allocationP50Bytes": 75168,
+          "fuzzySql": 2,
+          "exactSql": 1,
+          "exactP50Ms": 2.683559,
+          "scanP50Ms": 261.878833,
+          "exactKeys": 36,
+          "fuzzyKeys": 28,
+          "exactP95Ms": 6.188237,
+          "scanP95Ms": 303.977533
+        },
+        "candidate": {
+          "allocationP50Bytes": 76624,
+          "fuzzySql": 2,
+          "exactSql": 1,
+          "exactP50Ms": 2.214265,
+          "scanP50Ms": 276.033568,
+          "exactKeys": 40,
+          "fuzzyKeys": 28,
+          "exactP95Ms": 6.224691,
+          "scanP95Ms": 345.154048
+        },
+        "name": "amazon"
+      },
+      {
+        "baseline": {
+          "allocationP50Bytes": 4677496,
+          "fuzzySql": 2,
+          "exactSql": 1,
+          "exactP50Ms": 1.873682,
+          "scanP50Ms": 10.24722,
+          "exactKeys": 24,
+          "fuzzyKeys": 21,
+          "exactP95Ms": 4.094175,
+          "scanP95Ms": 231.584849
+        },
+        "candidate": {
+          "allocationP50Bytes": 5088496,
+          "fuzzySql": 2,
+          "exactSql": 1,
+          "exactP50Ms": 1.753634,
+          "scanP50Ms": 9.024981,
+          "exactKeys": 32,
+          "fuzzyKeys": 21,
+          "exactP95Ms": 4.774152,
+          "scanP95Ms": 230.869191
+        },
+        "name": "long-description"
+      },
+      {
+        "baseline": {
+          "allocationP50Bytes": 77994528,
+          "fuzzySql": 2,
+          "exactSql": 1,
+          "exactP50Ms": 337.24941,
+          "scanP50Ms": 448.929801,
+          "exactKeys": 16089,
+          "fuzzyKeys": 9,
+          "exactP95Ms": 455.171956,
+          "scanP95Ms": 642.230371
+        },
+        "candidate": {
+          "allocationP50Bytes": 88864240,
+          "fuzzySql": 2,
+          "exactSql": 1,
+          "exactP50Ms": 559.401714,
+          "scanP50Ms": 699.745351,
+          "exactKeys": 21450,
+          "fuzzyKeys": 9,
+          "exactP95Ms": 717.372459,
+          "scanP95Ms": 1012.955659
+        },
+        "name": "near-body-limit"
+      },
+      {
+        "baseline": {
+          "allocationP50Bytes": 106352,
+          "fuzzySql": 2,
+          "exactSql": 1,
+          "exactP50Ms": 0.536574,
+          "scanP50Ms": 3.938177,
+          "exactKeys": 9,
+          "fuzzyKeys": 9,
+          "exactP95Ms": 2.083106,
+          "scanP95Ms": 8.026476
+        },
+        "candidate": {
+          "allocationP50Bytes": 136008,
+          "fuzzySql": 2,
+          "exactSql": 1,
+          "exactP50Ms": 0.712651,
+          "scanP50Ms": 4.077336,
+          "exactKeys": 10,
+          "fuzzyKeys": 9,
+          "exactP95Ms": 2.957529,
+          "scanP95Ms": 10.392063
+        },
+        "name": "multi-field"
+      },
+      {
+        "baseline": {
+          "allocationP50Bytes": 62904,
+          "fuzzySql": 2,
+          "exactSql": 1,
+          "exactP50Ms": 0.47621,
+          "scanP50Ms": 3.46686,
+          "exactKeys": 12,
+          "fuzzyKeys": 12,
+          "exactP95Ms": 1.642395,
+          "scanP95Ms": 6.675049
+        },
+        "candidate": {
+          "allocationP50Bytes": 70176,
+          "fuzzySql": 2,
+          "exactSql": 1,
+          "exactP50Ms": 0.577952,
+          "scanP50Ms": 3.747689,
+          "exactKeys": 14,
+          "fuzzyKeys": 12,
+          "exactP95Ms": 1.889013,
+          "scanP95Ms": 5.835738
+        },
+        "name": "printed"
+      },
+      {
+        "baseline": {
+          "allocationP50Bytes": 90976,
+          "fuzzySql": 4,
+          "exactSql": 2,
+          "exactP50Ms": 1.697838,
+          "scanP50Ms": 9.548276,
+          "exactKeys": 12,
+          "fuzzyKeys": 12,
+          "exactP95Ms": 4.359772,
+          "scanP95Ms": 13.232948
+        },
+        "candidate": {
+          "allocationP50Bytes": 97600,
+          "fuzzySql": 4,
+          "exactSql": 2,
+          "exactP50Ms": 1.582409,
+          "scanP50Ms": 7.95743,
+          "exactKeys": 13,
+          "fuzzyKeys": 12,
+          "exactP95Ms": 3.726104,
+          "scanP95Ms": 12.37991
+        },
+        "name": "multi-design"
+      },
+      {
+        "baseline": {
+          "allocationP50Bytes": 1376752,
+          "fuzzySql": 2,
+          "exactSql": 1,
+          "exactP50Ms": 1.191243,
+          "scanP50Ms": 8.376996,
+          "exactKeys": 21,
+          "fuzzyKeys": 19,
+          "exactP95Ms": 4.138542,
+          "scanP95Ms": 13.902611
+        },
+        "candidate": {
+          "allocationP50Bytes": 1656520,
+          "fuzzySql": 2,
+          "exactSql": 1,
+          "exactP50Ms": 1.379287,
+          "scanP50Ms": 9.144892,
+          "exactKeys": 28,
+          "fuzzyKeys": 19,
+          "exactP95Ms": 3.555886,
+          "scanP95Ms": 17.985151
+        },
+        "name": "exact-heavy"
+      },
+      {
+        "baseline": {
+          "allocationP50Bytes": 1419616,
+          "fuzzySql": 2,
+          "exactSql": 1,
+          "exactP50Ms": 0.93707,
+          "scanP50Ms": 19.831754,
+          "exactKeys": 15,
+          "fuzzyKeys": 14,
+          "exactP95Ms": 3.72274,
+          "scanP95Ms": 26.183898
+        },
+        "candidate": {
+          "allocationP50Bytes": 1474704,
+          "fuzzySql": 2,
+          "exactSql": 1,
+          "exactP50Ms": 1.365207,
+          "scanP50Ms": 20.639667,
+          "exactKeys": 20,
+          "fuzzyKeys": 14,
+          "exactP95Ms": 4.802892,
+          "scanP95Ms": 31.099123
+        },
+        "name": "fuzzy-heavy"
+      },
+      {
+        "baseline": {
+          "allocationP50Bytes": 2367528,
+          "fuzzySql": 2,
+          "exactSql": 1,
+          "exactP50Ms": 0.968951,
+          "scanP50Ms": 22.333151,
+          "exactKeys": 27,
+          "fuzzyKeys": 21,
+          "exactP95Ms": 3.512317,
+          "scanP95Ms": 28.248189
+        },
+        "candidate": {
+          "allocationP50Bytes": 2579992,
+          "fuzzySql": 2,
+          "exactSql": 1,
+          "exactP50Ms": 1.06496,
+          "scanP50Ms": 22.730424,
+          "exactKeys": 36,
+          "fuzzyKeys": 21,
+          "exactP95Ms": 1.545016,
+          "scanP95Ms": 26.631804
+        },
+        "name": "common-word-heavy"
+      }
+    ],
+    "plan": [
+      "Sort (actual time=0.037..0.038 rows=1 loops=1)",
+      "  Sort Key: normalized COLLATE \"C\"",
+      "  Sort Method: quicksort  Memory: 25kB",
+      "  Buffers: shared hit=5",
+      "  ->  Index Scan using uq_trademark_entry on trademark_entry (actual time=0.029..0.029 rows=1 loops=1)",
+      "        Index Cond: ((catalog_version_id = '3'::bigint) AND (normalized = ANY ('{\"talven qorvi jexul brena\",absent}'::text[])))",
+      "        Buffers: shared hit=5",
+      "Planning:",
+      "  Buffers: shared hit=1",
+      "Planning Time: 0.836 ms",
+      "Execution Time: 0.062 ms"
+    ],
+    "warmupPerTrack": 5
+  },
+  "paired12n": {
+    "samplesPerPlan": 20,
+    "workloads": [
+      {
+        "dispatch": {
+          "exactKeys": 21450,
+          "fuzzyKeys": 9,
+          "exactSql": 1,
+          "fuzzySql": 2,
+          "exactP50Ms": 768.157079,
+          "exactP95Ms": 1574.151824,
+          "fuzzyP50Ms": 39.544156,
+          "fuzzyP95Ms": 540.46809,
+          "scanP50Ms": 1492.665893,
+          "scanP95Ms": 3362.045014,
+          "allocationP50Bytes": 88865400
+        },
+        "array": {
+          "exactKeys": 21450,
+          "fuzzyKeys": 9,
+          "exactSql": 1,
+          "fuzzySql": 2,
+          "exactP50Ms": 2311.74885,
+          "exactP95Ms": 4534.044843,
+          "fuzzyP50Ms": 52.027206,
+          "fuzzyP95Ms": 298.100619,
+          "scanP50Ms": 3192.910379,
+          "scanP95Ms": 6097.121036,
+          "allocationP50Bytes": 88865400
+        },
+        "name": "near-body-limit"
+      },
+      {
+        "dispatch": {
+          "exactKeys": 20,
+          "fuzzyKeys": 14,
+          "exactSql": 1,
+          "fuzzySql": 2,
+          "exactP50Ms": 6.419706,
+          "exactP95Ms": 31.003433,
+          "fuzzyP50Ms": 32.020114,
+          "fuzzyP95Ms": 59.789471,
+          "scanP50Ms": 81.817797,
+          "scanP95Ms": 144.07936,
+          "allocationP50Bytes": 4786240
+        },
+        "array": {
+          "exactKeys": 20,
+          "fuzzyKeys": 14,
+          "exactSql": 1,
+          "fuzzySql": 2,
+          "exactP50Ms": 5.354069,
+          "exactP95Ms": 36.825701,
+          "fuzzyP50Ms": 34.090941,
+          "fuzzyP95Ms": 94.182483,
+          "scanP50Ms": 80.793686,
+          "scanP95Ms": 277.789895,
+          "allocationP50Bytes": 4791840
+        },
+        "name": "long-exact-heavy"
+      },
+      {
+        "dispatch": {
+          "exactKeys": 23,
+          "fuzzyKeys": 15,
+          "exactSql": 1,
+          "fuzzySql": 2,
+          "exactP50Ms": 1.896051,
+          "exactP95Ms": 7.144335,
+          "fuzzyP50Ms": 7.054082,
+          "fuzzyP95Ms": 17.568884,
+          "scanP50Ms": 10.5425,
+          "scanP95Ms": 25.171343,
+          "allocationP50Bytes": 55616
+        },
+        "array": {
+          "exactKeys": 23,
+          "fuzzyKeys": 15,
+          "exactSql": 1,
+          "fuzzySql": 2,
+          "exactP50Ms": 2.037862,
+          "exactP95Ms": 7.061256,
+          "fuzzyP50Ms": 5.854391,
+          "fuzzyP95Ms": 52.847667,
+          "scanP50Ms": 8.29426,
+          "scanP95Ms": 66.830132,
+          "allocationP50Bytes": 55616
+        },
+        "name": "etsy"
+      }
+    ],
+    "independentStages": [
+      {
+        "canonicalNanos": 10622310,
+        "exactDedupNanos": 11397600,
+        "fuzzyGenerationNanos": 12252148,
+        "fuzzyForms": 9,
+        "exactKeys": 21450,
+        "exactGenerationNanos": 34576771,
+        "tokenizationNanos": 112408815
+      },
+      {
+        "canonicalNanos": 8511658,
+        "exactDedupNanos": 10211476,
+        "fuzzyGenerationNanos": 6464191,
+        "fuzzyForms": 9,
+        "exactKeys": 21450,
+        "exactGenerationNanos": 14826146,
+        "tokenizationNanos": 215921574
+      },
+      {
+        "canonicalNanos": 5073014,
+        "exactDedupNanos": 9039354,
+        "fuzzyGenerationNanos": 6918604,
+        "fuzzyForms": 9,
+        "exactKeys": 21450,
+        "exactGenerationNanos": 15773355,
+        "tokenizationNanos": 108748424
+      },
+      {
+        "canonicalNanos": 2312442,
+        "exactDedupNanos": 8947864,
+        "fuzzyGenerationNanos": 7819155,
+        "fuzzyForms": 9,
+        "exactKeys": 21450,
+        "exactGenerationNanos": 15806322,
+        "tokenizationNanos": 91606986
+      },
+      {
+        "canonicalNanos": 1083945,
+        "exactDedupNanos": 11527367,
+        "fuzzyGenerationNanos": 9962434,
+        "fuzzyForms": 9,
+        "exactKeys": 21450,
+        "exactGenerationNanos": 16981578,
+        "tokenizationNanos": 366598000
+      },
+      {
+        "canonicalNanos": 1221388,
+        "exactDedupNanos": 15845220,
+        "fuzzyGenerationNanos": 6733231,
+        "fuzzyForms": 9,
+        "exactKeys": 21450,
+        "exactGenerationNanos": 13251007,
+        "tokenizationNanos": 105438168
+      },
+      {
+        "canonicalNanos": 5617663,
+        "exactDedupNanos": 11714949,
+        "fuzzyGenerationNanos": 8686562,
+        "fuzzyForms": 9,
+        "exactKeys": 21450,
+        "exactGenerationNanos": 13714321,
+        "tokenizationNanos": 347887466
+      },
+      {
+        "canonicalNanos": 3614801,
+        "exactDedupNanos": 19024201,
+        "fuzzyGenerationNanos": 98646066,
+        "fuzzyForms": 9,
+        "exactKeys": 21450,
+        "exactGenerationNanos": 437580432,
+        "tokenizationNanos": 210506329
+      },
+      {
+        "canonicalNanos": 23862594,
+        "exactDedupNanos": 18494711,
+        "fuzzyGenerationNanos": 92370962,
+        "fuzzyForms": 9,
+        "exactKeys": 21450,
+        "exactGenerationNanos": 148194812,
+        "tokenizationNanos": 723784803
+      },
+      {
+        "canonicalNanos": 29916136,
+        "exactDedupNanos": 11691976,
+        "fuzzyGenerationNanos": 9547656,
+        "fuzzyForms": 9,
+        "exactKeys": 21450,
+        "exactGenerationNanos": 332559159,
+        "tokenizationNanos": 704101971
+      },
+      {
+        "canonicalNanos": 3394678,
+        "exactDedupNanos": 14899932,
+        "fuzzyGenerationNanos": 16463934,
+        "fuzzyForms": 9,
+        "exactKeys": 21450,
+        "exactGenerationNanos": 17940554,
+        "tokenizationNanos": 117425584
+      },
+      {
+        "canonicalNanos": 2041768,
+        "exactDedupNanos": 31630698,
+        "fuzzyGenerationNanos": 6657526,
+        "fuzzyForms": 9,
+        "exactKeys": 21450,
+        "exactGenerationNanos": 42677461,
+        "tokenizationNanos": 487766654
+      },
+      {
+        "canonicalNanos": 8261606,
+        "exactDedupNanos": 5367689,
+        "fuzzyGenerationNanos": 8925477,
+        "fuzzyForms": 9,
+        "exactKeys": 21450,
+        "exactGenerationNanos": 13670726,
+        "tokenizationNanos": 307752272
+      },
+      {
+        "canonicalNanos": 16199558,
+        "exactDedupNanos": 9483136,
+        "fuzzyGenerationNanos": 6400947,
+        "fuzzyForms": 9,
+        "exactKeys": 21450,
+        "exactGenerationNanos": 19898050,
+        "tokenizationNanos": 252136741
+      },
+      {
+        "canonicalNanos": 2735978,
+        "exactDedupNanos": 11581616,
+        "fuzzyGenerationNanos": 11646518,
+        "fuzzyForms": 9,
+        "exactKeys": 21450,
+        "exactGenerationNanos": 12132534,
+        "tokenizationNanos": 113028047
+      },
+      {
+        "canonicalNanos": 5523077,
+        "exactDedupNanos": 32292828,
+        "fuzzyGenerationNanos": 114766878,
+        "fuzzyForms": 9,
+        "exactKeys": 21450,
+        "exactGenerationNanos": 165780998,
+        "tokenizationNanos": 427528660
+      },
+      {
+        "canonicalNanos": 19508574,
+        "exactDedupNanos": 24397194,
+        "fuzzyGenerationNanos": 103498862,
+        "fuzzyForms": 9,
+        "exactKeys": 21450,
+        "exactGenerationNanos": 176049674,
+        "tokenizationNanos": 828749961
+      },
+      {
+        "canonicalNanos": 24136815,
+        "exactDedupNanos": 10982791,
+        "fuzzyGenerationNanos": 7800428,
+        "fuzzyForms": 9,
+        "exactKeys": 21450,
+        "exactGenerationNanos": 112048590,
+        "tokenizationNanos": 818279976
+      },
+      {
+        "canonicalNanos": 3409976,
+        "exactDedupNanos": 9963892,
+        "fuzzyGenerationNanos": 9248216,
+        "fuzzyForms": 9,
+        "exactKeys": 21450,
+        "exactGenerationNanos": 17902992,
+        "tokenizationNanos": 92674549
+      },
+      {
+        "canonicalNanos": 1469952,
+        "exactDedupNanos": 27459115,
+        "fuzzyGenerationNanos": 579410841,
+        "fuzzyForms": 9,
+        "exactKeys": 21450,
+        "exactGenerationNanos": 28830365,
+        "tokenizationNanos": 126004919
+      }
+    ],
+    "catalogVersion": "long-exact-6bd431cd-aa56c4c29e10",
+    "server": "16.16 (Debian 16.16-1.pgdg13+1)",
+    "java": "21.0.13.1.1"
+  },
+  "unmeasured": [
+    "PostgreSQL peak RSS",
+    "whole-run JVM RSS peak",
+    "heap peak",
+    "standalone finding reconstruction and aggregation",
+    "WAL",
+    "temporary storage",
+    "catalog-scale deployments",
+    "tier 2",
+    "tier 3"
+  ],
+  "lookupImplementationSha": "75b405a6faa933ec7acb0e7131adec529aba05de",
+  "syntheticPlanProbe": {
+    "postgresql": "16.16",
+    "planningMode": "force_generic_plan",
+    "generations": 5,
+    "rowsPerGeneration": 4004,
+    "distinctRequestedForms": 21450,
+    "arrayExecutionMsApprox": 627,
+    "unnestedJoinExecutionMsApprox": 187
+  },
+  "pairedRuleset": {
+    "sha256": "9c0c942c64f62949f23bcc4a535b35c41a2b70d4f1ec22741e33baf9e2a3dd3f",
+    "version": "trademark-risk-2026-12n"
+  },
+  "initialV2Tier1": {
+    "source": "XML",
+    "performanceOnly": true,
+    "wallNanos": 110152193383,
+    "replayNanos": 30607265,
+    "report": {
+      "id": 9,
+      "state": "COMPLETE",
+      "reason": null,
+      "population": 1000,
+      "processed": 1000,
+      "candidates": 100,
+      "incomplete": 0,
+      "affected": 100,
+      "foundCandidates": 100,
+      "findings": 100,
+      "foundFindings": 100,
+      "critical": 100,
+      "foundCritical": 100,
+      "unexpectedFindings": 0,
+      "alertPreviews": 100,
+      "attempts": 2,
+      "failures": 0,
+      "durationMillis": 109974,
+      "servingVerification": "ISOLATED_SCANNER_ONLY",
+      "activationObservation": "DB_HEAD_OR_LOCAL_SCANNER_UNOBSERVED",
+      "fallback": "KEEP_EXISTING_FULL_AUDIT",
+      "extended": {
+        "affected": 100,
+        "foundCandidates": 100,
+        "evidence": {
+          "expected": 100,
+          "found": 100
+        },
+        "metadata": {
+          "expected": 0,
+          "found": 0
+        },
+        "risk": {
+          "expected": 100,
+          "found": 100
+        }
+      },
+      "telemetry": {
+        "candidateSqlCalls": 2,
+        "candidateSqlNanos": 11101760,
+        "pictureSqlCalls": 1000,
+        "pictureSqlNanos": 4571394762,
+        "evidenceSqlCalls": 42,
+        "evidenceSqlNanos": 167925800,
+        "candidateNanos": 5403908926,
+        "fullANanos": 32390650993,
+        "fullBNanos": 22548269496,
+        "candidateScanNanos": 2859470477,
+        "batchNanos": 108531176945,
+        "breakdown": [
+          {
+            "reason": "COMPACT",
+            "field": "title",
+            "count": 100
+          }
+        ]
+      }
+    }
+  },
+  "historicalXmlTier1": {
+    "scenario": "perf-1000",
+    "journalTupleBytes": 311200,
+    "checkpointNanos": [
+      46402423189,
+      131246415
+    ],
+    "replayNanos": 24549732
+  }
+}

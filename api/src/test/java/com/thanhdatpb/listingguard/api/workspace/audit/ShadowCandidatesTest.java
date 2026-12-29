@@ -60,6 +60,27 @@ class ShadowCandidatesTest {
                 .isEqualTo(ShadowCandidates.Reason.UNREVIEWED_SCANNER_FULL_SCOPE);
     }
 
+    @Test
+    void longExactNarrowingRequiresOptInAndExactRulesetWithNoScorer() throws IOException {
+        try (var contents = ShadowCandidatesTest.class.getResourceAsStream("/rulesets/trademark-risk-2026-12n.yaml")) {
+            String yaml = new String(contents.readAllBytes(), StandardCharsets.UTF_8);
+            var candidate = TrademarkRulesetLoader.parse(yaml);
+            var modified = TrademarkRulesetLoader.parse(yaml + "\n# same version, different fingerprint\n");
+            assertThat(modified.version()).isEqualTo(candidate.version());
+            assertThat(modified.contentHash()).isNotEqualTo(candidate.contentHash());
+            var events = List.of(new ShadowCandidates.Event("add", "90000001", null, "marveil torsic velmin pralix"));
+            var certified = new ShadowCandidates(candidate, false, events, true);
+            assertThat(certified.scopeFallback()).isNull();
+            assertThat(select(certified, "Marveil Torsic Velmin Pralix", null, NO_PICTURES).reason())
+                    .isEqualTo(ShadowCandidates.Reason.COMPACT);
+            assertThat(List.of(new ShadowCandidates(candidate, false, List.of()),
+                    new ShadowCandidates(candidate, true, List.of(), true),
+                    new ShadowCandidates(modified, false, List.of(), true)))
+                    .extracting(ShadowCandidates::scopeFallback)
+                    .containsOnly(ShadowCandidates.Reason.UNREVIEWED_SCANNER_FULL_SCOPE.name());
+        }
+    }
+
     private static ShadowCandidates.Selection select(ShadowCandidates selector, String title, String design, AuditStore.Pictures pictures) {
         return selector.select(List.of(new ShadowCandidates.Field("title", title)), design, pictures, false);
     }

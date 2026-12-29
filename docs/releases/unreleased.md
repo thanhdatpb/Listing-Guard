@@ -1,5 +1,7 @@
 # Unreleased changes
 
+- Thêm đối chứng PostgreSQL XML/HF cho ruleset 11b và 12n. Runner shadow cô lập hỗ trợ opt-in 12n theo fingerprint đã kiểm tra. Batch exact dài tra theo khóa trên cùng generation và giữ thứ tự trả về. Không cần migration hoặc đổi API. [TM-QA02](../quality/trademark/combined-quality-v2.md)
+
 - Added the opt-in trademark candidate `trademark-risk-2026-12n` for four-token exact catalog phrases, with the same fuzzy budget and priority for existing HIGH findings. [TM-OPT01B evaluation and rollback](../quality/trademark/long-phrase-matching.md)
 
 - Added optional `advisory.knowledgeReading` to `POST /api/v1/listing-reviews` for allowlisted test tenants. Migration V123 extends the policy corpus with scoped, versioned synthetic fixtures. ADR-022 reports the listing-review operation as additive against v0.10.0. [AI-KB01](../architecture/internal-ip-knowledge-base.md)

@@ -22,6 +22,10 @@ final class ShadowCandidates {
     // consult a catalog without looking up a span (aliases, phonetics, corpus-wide word counts).
     private static final String REVIEWED_RULESET = "5e2dbfc50b0f08f9a3382fd47ecd53b37c0ef3058231df146e83d4a79b496fe8";
 
+    // TM-QA02, explicit detached shadow only. This is the 11b rule graph and normalization
+    // with a four-token exact window and extended HIGH overlap handling.
+    private static final String REVIEWED_LONG_EXACT = "9c0c942c64f62949f23bcc4a535b35c41a2b70d4f1ec22741e33baf9e2a3dd3f";
+
     enum Reason {
         NONE, COMPACT, FUZZY, EVENT_LIMIT_FULL_SCOPE, UNREVIEWED_SCANNER_FULL_SCOPE,
         CUSTOMIZATION, UNREAD_OCR, OCR_RESTORATION, FUZZY_BUDGET;
@@ -49,10 +53,16 @@ final class ShadowCandidates {
     private final Reason scopeFallback;
 
     ShadowCandidates(TrademarkRuleset ruleset, boolean scorerEnabled, List<Event> events) {
+        this(ruleset, scorerEnabled, events, false);
+    }
+
+    ShadowCandidates(TrademarkRuleset ruleset, boolean scorerEnabled, List<Event> events, boolean longExact) {
         this.normalizer = new TextNormalizer(ruleset.normalization());
         this.matching = ruleset.matching();
+        boolean reviewed = REVIEWED_RULESET.equals(ruleset.contentHash()) || longExact
+                && REVIEWED_LONG_EXACT.equals(ruleset.contentHash()) && "normalization-1".equals(TextNormalizer.VERSION);
         this.scopeFallback = events.size() > MAX_EVENTS ? Reason.EVENT_LIMIT_FULL_SCOPE
-                : scorerEnabled || !REVIEWED_RULESET.equals(ruleset.contentHash())
+                : scorerEnabled || !reviewed
                         ? Reason.UNREVIEWED_SCANNER_FULL_SCOPE : Reason.NONE;
         for (Event event : events.subList(0, Math.min(events.size(), MAX_EVENTS))) {
             bySerial.put(event.serial(), event.id());

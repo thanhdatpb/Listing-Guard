@@ -1,0 +1,4028 @@
+{
+  "schemaVersion": 2,
+  "evaluationRevision": "3417ef9577d472151760839f159941237e2d2da0",
+  "scanner": {
+    "candidateRuleset": {
+      "sha256": "9c0c942c64f62949f23bcc4a535b35c41a2b70d4f1ec22741e33baf9e2a3dd3f",
+      "version": "trademark-risk-2026-12n"
+    },
+    "catalog": {
+      "count": 102,
+      "sha256": "a1ba52903d48a527e9d1e058a2240b7cb58bb91dc806b8e78834013505dd6b5e",
+      "version": 1
+    },
+    "cohorts": {
+      "frozen_public": {
+        "baseline": {
+          "binaryF1": 0.4077669902912621,
+          "binaryPrecision": {
+            "d": 109,
+            "n": 63,
+            "value": 0.5779816513761468,
+            "wilson95": [
+              0.48416349392318087,
+              0.6664903542073464
+            ]
+          },
+          "binaryRecall": {
+            "d": 200,
+            "n": 63,
+            "value": 0.315,
+            "wilson95": [
+              0.2546232099022851,
+              0.3823495608573036
+            ]
+          },
+          "falseNegativeRate": {
+            "d": 200,
+            "n": 137,
+            "value": 0.685,
+            "wilson95": [
+              0.6176504391426966,
+              0.745376790097715
+            ]
+          },
+          "falsePositiveRate": {
+            "d": 200,
+            "n": 46,
+            "value": 0.23,
+            "wilson95": [
+              0.17709343259068805,
+              0.2930830436530359
+            ]
+          },
+          "fn": 137,
+          "fp": 46,
+          "highPrecision": {
+            "d": 54,
+            "n": 30,
+            "value": 0.5555555555555556,
+            "wilson95": [
+              0.42375646526775257,
+              0.6799753582777035
+            ]
+          },
+          "highRecall": {
+            "d": 160,
+            "n": 30,
+            "value": 0.1875,
+            "wilson95": [
+              0.1346142688298028,
+              0.25503960315238794
+            ]
+          },
+          "highToOk": 107,
+          "highToReview": 23,
+          "incomplete": {
+            "d": 400,
+            "n": 0,
+            "value": 0.0,
+            "wilson95": [
+              8.673617379884035e-19,
+              0.009512294334296508
+            ]
+          },
+          "matrix": {
+            "Cần sửa ngay": {
+              "ABSTAINED": 0,
+              "Cần sửa ngay": 30,
+              "Nên xem": 23,
+              "Ổn": 107
+            },
+            "Nên xem": {
+              "ABSTAINED": 0,
+              "Cần sửa ngay": 6,
+              "Nên xem": 4,
+              "Ổn": 30
+            },
+            "Ổn": {
+              "ABSTAINED": 0,
+              "Cần sửa ngay": 18,
+              "Nên xem": 28,
+              "Ổn": 154
+            }
+          },
+          "rows": 400,
+          "tn": 154,
+          "tp": 63
+        },
+        "candidate": {
+          "binaryF1": 0.4077669902912621,
+          "binaryPrecision": {
+            "d": 109,
+            "n": 63,
+            "value": 0.5779816513761468,
+            "wilson95": [
+              0.48416349392318087,
+              0.6664903542073464
+            ]
+          },
+          "binaryRecall": {
+            "d": 200,
+            "n": 63,
+            "value": 0.315,
+            "wilson95": [
+              0.2546232099022851,
+              0.3823495608573036
+            ]
+          },
+          "falseNegativeRate": {
+            "d": 200,
+            "n": 137,
+            "value": 0.685,
+            "wilson95": [
+              0.6176504391426966,
+              0.745376790097715
+            ]
+          },
+          "falsePositiveRate": {
+            "d": 200,
+            "n": 46,
+            "value": 0.23,
+            "wilson95": [
+              0.17709343259068805,
+              0.2930830436530359
+            ]
+          },
+          "fn": 137,
+          "fp": 46,
+          "highPrecision": {
+            "d": 54,
+            "n": 30,
+            "value": 0.5555555555555556,
+            "wilson95": [
+              0.42375646526775257,
+              0.6799753582777035
+            ]
+          },
+          "highRecall": {
+            "d": 160,
+            "n": 30,
+            "value": 0.1875,
+            "wilson95": [
+              0.1346142688298028,
+              0.25503960315238794
+            ]
+          },
+          "highToOk": 107,
+          "highToReview": 23,
+          "incomplete": {
+            "d": 400,
+            "n": 0,
+            "value": 0.0,
+            "wilson95": [
+              8.673617379884035e-19,
+              0.009512294334296508
+            ]
+          },
+          "matrix": {
+            "Cần sửa ngay": {
+              "ABSTAINED": 0,
+              "Cần sửa ngay": 30,
+              "Nên xem": 23,
+              "Ổn": 107
+            },
+            "Nên xem": {
+              "ABSTAINED": 0,
+              "Cần sửa ngay": 6,
+              "Nên xem": 4,
+              "Ổn": 30
+            },
+            "Ổn": {
+              "ABSTAINED": 0,
+              "Cần sửa ngay": 18,
+              "Nên xem": 28,
+              "Ổn": 154
+            }
+          },
+          "rows": 400,
+          "tn": 154,
+          "tp": 63
+        },
+        "changes": [],
+        "correctToWrong": 0,
+        "newFalseHigh": 0,
+        "newFalsePositives": 0,
+        "newHighToOk": 0,
+        "previousHigh": 54,
+        "previousHighFindings": 58,
+        "retainedHigh": 54,
+        "retainedHighFindings": 58,
+        "wrongToCorrect": 0
+      },
+      "golden": {
+        "baseline": {
+          "binaryF1": 0.6752988047808764,
+          "binaryPrecision": {
+            "d": 455,
+            "n": 339,
+            "value": 0.7450549450549451,
+            "wilson95": [
+              0.7030725069621712,
+              0.7829341424220203
+            ]
+          },
+          "binaryRecall": {
+            "d": 549,
+            "n": 339,
+            "value": 0.6174863387978142,
+            "wilson95": [
+              0.5761496347884306,
+              0.6571903181796034
+            ]
+          },
+          "falseNegativeRate": {
+            "d": 549,
+            "n": 210,
+            "value": 0.3825136612021858,
+            "wilson95": [
+              0.34280968182039673,
+              0.4238503652115695
+            ]
+          },
+          "falsePositiveRate": {
+            "d": 301,
+            "n": 116,
+            "value": 0.3853820598006645,
+            "wilson95": [
+              0.3321737762289917,
+              0.4414790587005729
+            ]
+          },
+          "fn": 210,
+          "fp": 116,
+          "highPrecision": {
+            "d": 397,
+            "n": 183,
+            "value": 0.4609571788413098,
+            "wilson95": [
+              0.4125317224092483,
+              0.5101309679940738
+            ]
+          },
+          "highRecall": {
+            "d": 339,
+            "n": 183,
+            "value": 0.5398230088495575,
+            "wilson95": [
+              0.48661676302770657,
+              0.5921368395642161
+            ]
+          },
+          "highToOk": 119,
+          "highToReview": 37,
+          "incomplete": {
+            "d": 850,
+            "n": 0,
+            "value": 0.0,
+            "wilson95": [
+              0,
+              0.004499030564760651
+            ]
+          },
+          "matrix": {
+            "Cần sửa ngay": {
+              "ABSTAINED": 0,
+              "Cần sửa ngay": 183,
+              "Nên xem": 37,
+              "Ổn": 119
+            },
+            "Nên xem": {
+              "ABSTAINED": 0,
+              "Cần sửa ngay": 111,
+              "Nên xem": 8,
+              "Ổn": 91
+            },
+            "Ổn": {
+              "ABSTAINED": 0,
+              "Cần sửa ngay": 103,
+              "Nên xem": 13,
+              "Ổn": 185
+            }
+          },
+          "rows": 850,
+          "tn": 185,
+          "tp": 339
+        },
+        "candidate": {
+          "binaryF1": 0.6766169154228856,
+          "binaryPrecision": {
+            "d": 456,
+            "n": 340,
+            "value": 0.7456140350877193,
+            "wilson95": [
+              0.7037034416127093,
+              0.7834209698626471
+            ]
+          },
+          "binaryRecall": {
+            "d": 549,
+            "n": 340,
+            "value": 0.6193078324225865,
+            "wilson95": [
+              0.5779952133824149,
+              0.6589624132750458
+            ]
+          },
+          "falseNegativeRate": {
+            "d": 549,
+            "n": 209,
+            "value": 0.3806921675774135,
+            "wilson95": [
+              0.34103758672495427,
+              0.42200478661758506
+            ]
+          },
+          "falsePositiveRate": {
+            "d": 301,
+            "n": 116,
+            "value": 0.3853820598006645,
+            "wilson95": [
+              0.3321737762289917,
+              0.4414790587005729
+            ]
+          },
+          "fn": 209,
+          "fp": 116,
+          "highPrecision": {
+            "d": 398,
+            "n": 184,
+            "value": 0.4623115577889447,
+            "wilson95": [
+              0.4139228909668835,
+              0.5114208003285777
+            ]
+          },
+          "highRecall": {
+            "d": 339,
+            "n": 184,
+            "value": 0.5427728613569321,
+            "wilson95": [
+              0.4895591512258602,
+              0.5950280515580567
+            ]
+          },
+          "highToOk": 118,
+          "highToReview": 37,
+          "incomplete": {
+            "d": 850,
+            "n": 0,
+            "value": 0.0,
+            "wilson95": [
+              0,
+              0.004499030564760651
+            ]
+          },
+          "matrix": {
+            "Cần sửa ngay": {
+              "ABSTAINED": 0,
+              "Cần sửa ngay": 184,
+              "Nên xem": 37,
+              "Ổn": 118
+            },
+            "Nên xem": {
+              "ABSTAINED": 0,
+              "Cần sửa ngay": 111,
+              "Nên xem": 8,
+              "Ổn": 91
+            },
+            "Ổn": {
+              "ABSTAINED": 0,
+              "Cần sửa ngay": 103,
+              "Nên xem": 13,
+              "Ổn": 185
+            }
+          },
+          "rows": 850,
+          "tn": 185,
+          "tp": 340
+        },
+        "changes": [
+          {
+            "added": [
+              [
+                "catalog_phrase",
+                "HIGH",
+                "title",
+                "PHRASE",
+                "Penn State Nittany Lions",
+                "penn state nittany lions",
+                41,
+                65
+              ],
+              [
+                "catalog_phrase",
+                "HIGH",
+                "bullet_points[2]",
+                "PHRASE",
+                "Penn State Nittany Lions",
+                "penn state nittany lions",
+                13,
+                37
+              ],
+              [
+                "catalog_phrase",
+                "HIGH",
+                "description",
+                "PHRASE",
+                "Penn State Nittany Lions",
+                "penn state nittany lions",
+                5,
+                29
+              ],
+              [
+                "catalog_phrase",
+                "HIGH",
+                "search_terms",
+                "PHRASE",
+                "Penn State Nittany Lions",
+                "penn state nittany lions",
+                0,
+                24
+              ]
+            ],
+            "after": "Cần sửa ngay",
+            "before": "Ổn",
+            "dataset": "amazon-us-pod-400.v4.jsonl",
+            "expected": "Cần sửa ngay",
+            "id": "TM-0150",
+            "removed": [],
+            "reviewRequired": false
+          }
+        ],
+        "correctToWrong": 0,
+        "newFalseHigh": 0,
+        "newFalsePositives": 0,
+        "newHighToOk": 0,
+        "previousHigh": 397,
+        "previousHighFindings": 1468,
+        "retainedHigh": 397,
+        "retainedHighFindings": 1468,
+        "wrongToCorrect": 1
+      },
+      "regression_subset": {
+        "baseline": {
+          "binaryF1": 0.9116809116809117,
+          "binaryPrecision": {
+            "d": 160,
+            "n": 160,
+            "value": 1.0,
+            "wilson95": [
+              0.9765538048284949,
+              1
+            ]
+          },
+          "binaryRecall": {
+            "d": 191,
+            "n": 160,
+            "value": 0.837696335078534,
+            "wilson95": [
+              0.778837662188897,
+              0.8832390887284436
+            ]
+          },
+          "falseNegativeRate": {
+            "d": 191,
+            "n": 31,
+            "value": 0.16230366492146597,
+            "wilson95": [
+              0.11676091127155641,
+              0.22116233781110295
+            ]
+          },
+          "falsePositiveRate": {
+            "d": 0,
+            "n": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "fn": 31,
+          "fp": 0,
+          "highPrecision": {
+            "d": 136,
+            "n": 136,
+            "value": 1.0,
+            "wilson95": [
+              0.9725299002664176,
+              1
+            ]
+          },
+          "highRecall": {
+            "d": 191,
+            "n": 136,
+            "value": 0.7120418848167539,
+            "wilson95": [
+              0.6441433807900485,
+              0.7715792302510724
+            ]
+          },
+          "highToOk": 31,
+          "highToReview": 24,
+          "incomplete": {
+            "d": 191,
+            "n": 0,
+            "value": 0.0,
+            "wilson95": [
+              0,
+              0.019715818409208725
+            ]
+          },
+          "matrix": {
+            "Cần sửa ngay": {
+              "ABSTAINED": 0,
+              "Cần sửa ngay": 136,
+              "Nên xem": 24,
+              "Ổn": 31
+            },
+            "Nên xem": {
+              "ABSTAINED": 0,
+              "Cần sửa ngay": 0,
+              "Nên xem": 0,
+              "Ổn": 0
+            },
+            "Ổn": {
+              "ABSTAINED": 0,
+              "Cần sửa ngay": 0,
+              "Nên xem": 0,
+              "Ổn": 0
+            }
+          },
+          "rows": 191,
+          "tn": 0,
+          "tp": 160
+        },
+        "candidate": {
+          "binaryF1": 0.9116809116809117,
+          "binaryPrecision": {
+            "d": 160,
+            "n": 160,
+            "value": 1.0,
+            "wilson95": [
+              0.9765538048284949,
+              1
+            ]
+          },
+          "binaryRecall": {
+            "d": 191,
+            "n": 160,
+            "value": 0.837696335078534,
+            "wilson95": [
+              0.778837662188897,
+              0.8832390887284436
+            ]
+          },
+          "falseNegativeRate": {
+            "d": 191,
+            "n": 31,
+            "value": 0.16230366492146597,
+            "wilson95": [
+              0.11676091127155641,
+              0.22116233781110295
+            ]
+          },
+          "falsePositiveRate": {
+            "d": 0,
+            "n": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "fn": 31,
+          "fp": 0,
+          "highPrecision": {
+            "d": 136,
+            "n": 136,
+            "value": 1.0,
+            "wilson95": [
+              0.9725299002664176,
+              1
+            ]
+          },
+          "highRecall": {
+            "d": 191,
+            "n": 136,
+            "value": 0.7120418848167539,
+            "wilson95": [
+              0.6441433807900485,
+              0.7715792302510724
+            ]
+          },
+          "highToOk": 31,
+          "highToReview": 24,
+          "incomplete": {
+            "d": 191,
+            "n": 0,
+            "value": 0.0,
+            "wilson95": [
+              0,
+              0.019715818409208725
+            ]
+          },
+          "matrix": {
+            "Cần sửa ngay": {
+              "ABSTAINED": 0,
+              "Cần sửa ngay": 136,
+              "Nên xem": 24,
+              "Ổn": 31
+            },
+            "Nên xem": {
+              "ABSTAINED": 0,
+              "Cần sửa ngay": 0,
+              "Nên xem": 0,
+              "Ổn": 0
+            },
+            "Ổn": {
+              "ABSTAINED": 0,
+              "Cần sửa ngay": 0,
+              "Nên xem": 0,
+              "Ổn": 0
+            }
+          },
+          "rows": 191,
+          "tn": 0,
+          "tp": 160
+        },
+        "changes": [],
+        "correctToWrong": 0,
+        "newFalseHigh": 0,
+        "newFalsePositives": 0,
+        "newHighToOk": 0,
+        "previousHigh": 136,
+        "previousHighFindings": 469,
+        "retainedHigh": 136,
+        "retainedHighFindings": 469,
+        "wrongToCorrect": 0
+      }
+    },
+    "datasetSha256": {
+      "amazon-us-pod-300-precision.v4.jsonl": "b4d3156536db6121a5074301a6338c4eb55537aba82640a5fc1ea6bce8266938",
+      "amazon-us-pod-400.v4.jsonl": "384af6d4ed4d554c3a32a3dee9769545eb166792f73e7cc31d81a524ee52bf50",
+      "amazon-us-pod-hard-150.v1.1.jsonl": "772934b83c9d2642fd34624e41f309338b5baad4891d62c46981feef9607d71e",
+      "heldout-2026-12.v1.jsonl": "86adc5da9e83bf416877514a587f93bfde36a0491db5b7e60ce674e75001e463",
+      "heldout-2027-01.v2.jsonl": "a49d13bb32103aeb4f7eebd1931251ef2220c8a9aa43215456220042096357f7",
+      "must-catch.jsonl": "6f4c4eadea1f81162a5c01415f52eeed8b753b0455202cb9b77105075e6699ef"
+    },
+    "findingIdentityFields": [
+      "rule",
+      "risk",
+      "field",
+      "matchType",
+      "mark",
+      "normalizedToken",
+      "start",
+      "end"
+    ],
+    "historicalIdenticalGoldenRows": 850,
+    "historicalIdenticalRows": 1441,
+    "historicalRuleset": {
+      "sha256": "5e2dbfc50b0f08f9a3382fd47ecd53b37c0ef3058231df146e83d4a79b496fe8",
+      "version": "trademark-risk-2026-11b"
+    },
+    "schemaVersion": 1
+  },
+  "shadow": [
+    {
+      "fixtureSha256": "8e074fc88e40ddf63294cbd9267dac1862c9a310610a9ad6c4aec750732f75c3",
+      "catalogSha256": [
+        "1da302150eea519b332e78eae719d53c44a5f945511da9238e77c2a338547d59",
+        "45946dc17f445d42e2f25c75607203960897a8194a9e6ea67aaf8295a99b9a7a"
+      ],
+      "postgresql": "16.16 (Debian 16.16-1.pgdg13+1)",
+      "results": [
+        {
+          "source": "XML",
+          "marketplace": "ETSY",
+          "performanceOnly": false,
+          "generation": [
+            "shadow-b2594e15-61480ab1faef",
+            "shadow-31ec3a67-1d400c18ed57"
+          ],
+          "events": {
+            "changed": 4,
+            "added": 15,
+            "removed": 7,
+            "duplicates": 0
+          },
+          "population": 43,
+          "candidates": 39,
+          "incomplete": 1,
+          "legacyCandidateRecall": {
+            "n": 20,
+            "d": 20,
+            "value": 1.0,
+            "wilson95": [
+              0.8388748419471806,
+              1
+            ]
+          },
+          "candidateRecall": {
+            "n": 21,
+            "d": 21,
+            "value": 1.0,
+            "wilson95": [
+              0.8453609810751531,
+              1
+            ]
+          },
+          "candidatePrecision": {
+            "n": 21,
+            "d": 39,
+            "value": 0.5384615384615384,
+            "wilson95": [
+              0.3856944827051576,
+              0.6843311439327215
+            ]
+          },
+          "findingRecall": {
+            "n": 20,
+            "d": 20,
+            "value": 1.0,
+            "wilson95": [
+              0.8388748419471806,
+              1
+            ]
+          },
+          "highRecall": {
+            "n": 8,
+            "d": 8,
+            "value": 1.0,
+            "wilson95": [
+              0.6755924351161198,
+              1
+            ]
+          },
+          "evidenceRecall": {
+            "n": 21,
+            "d": 21,
+            "value": 1.0,
+            "wilson95": [
+              0.8453609810751531,
+              1
+            ]
+          },
+          "metadataRecall": {
+            "n": 1,
+            "d": 1,
+            "value": 1.0,
+            "wilson95": [
+              0.20654931437723745,
+              1
+            ]
+          },
+          "riskRecall": {
+            "n": 19,
+            "d": 19,
+            "value": 1.0,
+            "wilson95": [
+              0.8318207759473837,
+              1
+            ]
+          },
+          "missedCases": [],
+          "missedFindings": 0,
+          "missedHigh": 0,
+          "unexpectedFindings": 0,
+          "potentialScanReduction": {
+            "n": 4,
+            "d": 43,
+            "value": 0.09302325581395349,
+            "wilson95": [
+              0.03677164063171276,
+              0.21602703641253587
+            ]
+          },
+          "fallbackRate": {
+            "n": 2,
+            "d": 43,
+            "value": 0.046511627906976744,
+            "wilson95": [
+              0.012849260094380227,
+              0.15455498004063967
+            ]
+          },
+          "fallbackReasons": [
+            {
+              "reason": "OCR_RESTORATION",
+              "field": "image_ocr",
+              "count": 1
+            },
+            {
+              "reason": "UNREAD_OCR",
+              "field": "image_ocr",
+              "count": 1
+            }
+          ],
+          "fullFallback": null,
+          "alertPreviews": 17,
+          "caseOutcomes": {
+            "class-four": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "clean": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": false,
+              "candidate_reason": "NONE",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "common": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "deletion": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "FUZZY",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "description": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "exact": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "field-split": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": false,
+              "candidate_reason": "NONE",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "five": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "four": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-0": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-1": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-10": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-11": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-2": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-3": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-4": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-5": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-6": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-7": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-8": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-9": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "insertion": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "FUZZY",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "joined": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "long-overlap": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "mark-after": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "mark-before": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "metadata": {
+              "affected": false,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 1,
+              "metadata_found": 1
+            },
+            "ocr": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "OCR_RESTORATION",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "partial": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": false,
+              "candidate_reason": "NONE",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "printed": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "removed-four": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "repeated": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "short-overlap": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "split": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "stable": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": false,
+              "candidate_reason": "NONE",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "status-four": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "substitution": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "FUZZY",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "tags": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "three": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "transposition": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "FUZZY",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "two": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "unicode": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "unread": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "UNREAD_OCR",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            }
+          },
+          "timing": {
+            "wallNanos": 4989489354,
+            "terminalReplayNanos": 41316582,
+            "telemetry": {
+              "candidateSqlCalls": 1,
+              "candidateSqlNanos": 7934485,
+              "pictureSqlCalls": 43,
+              "pictureSqlNanos": 110564363,
+              "evidenceSqlCalls": 3,
+              "evidenceSqlNanos": 8888777,
+              "candidateNanos": 138290822,
+              "fullANanos": 1478072423,
+              "fullBNanos": 1378699655,
+              "candidateScanNanos": 663100244,
+              "batchNanos": 4724976391,
+              "breakdown": [
+                {
+                  "reason": "COMPACT",
+                  "field": "description",
+                  "count": 7
+                },
+                {
+                  "reason": "COMPACT",
+                  "field": "design_text",
+                  "count": 1
+                },
+                {
+                  "reason": "COMPACT",
+                  "field": "tags",
+                  "count": 1
+                },
+                {
+                  "reason": "COMPACT",
+                  "field": "title",
+                  "count": 24
+                },
+                {
+                  "reason": "FUZZY",
+                  "field": "title",
+                  "count": 4
+                },
+                {
+                  "reason": "OCR_RESTORATION",
+                  "field": "image_ocr",
+                  "count": 1
+                },
+                {
+                  "reason": "UNREAD_OCR",
+                  "field": "image_ocr",
+                  "count": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "source": "XML",
+          "marketplace": "AMAZON",
+          "performanceOnly": false,
+          "generation": [
+            "shadow-b2594e15-61480ab1faef",
+            "shadow-31ec3a67-1d400c18ed57"
+          ],
+          "events": {
+            "changed": 4,
+            "added": 15,
+            "removed": 7,
+            "duplicates": 0
+          },
+          "population": 4,
+          "candidates": 3,
+          "incomplete": 0,
+          "legacyCandidateRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "candidateRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "candidatePrecision": {
+            "n": 0,
+            "d": 3,
+            "value": 0.0,
+            "wilson95": [
+              5.551115123125783e-17,
+              0.5614970317550454
+            ]
+          },
+          "findingRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "highRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "evidenceRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "metadataRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "riskRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "missedCases": [],
+          "missedFindings": 0,
+          "missedHigh": 0,
+          "unexpectedFindings": 0,
+          "potentialScanReduction": {
+            "n": 1,
+            "d": 4,
+            "value": 0.25,
+            "wilson95": [
+              0.04558726080970055,
+              0.6993581574175981
+            ]
+          },
+          "fallbackRate": {
+            "n": 0,
+            "d": 4,
+            "value": 0.0,
+            "wilson95": [
+              0,
+              0.4898908364545973
+            ]
+          },
+          "fallbackReasons": [],
+          "fullFallback": null,
+          "alertPreviews": 0,
+          "caseOutcomes": {
+            "amazon-clean": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": false,
+              "candidate_reason": "NONE",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "brand": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "bullets": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "search": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            }
+          },
+          "timing": {
+            "wallNanos": 601417773,
+            "terminalReplayNanos": 31003229,
+            "telemetry": {
+              "candidateSqlCalls": 1,
+              "candidateSqlNanos": 1796739,
+              "pictureSqlCalls": 4,
+              "pictureSqlNanos": 16317824,
+              "evidenceSqlCalls": 0,
+              "evidenceSqlNanos": 0,
+              "candidateNanos": 17440326,
+              "fullANanos": 201245274,
+              "fullBNanos": 57263000,
+              "candidateScanNanos": 33169643,
+              "batchNanos": 480390739,
+              "breakdown": [
+                {
+                  "reason": "COMPACT",
+                  "field": "brand",
+                  "count": 1
+                },
+                {
+                  "reason": "COMPACT",
+                  "field": "bullet_points",
+                  "count": 1
+                },
+                {
+                  "reason": "COMPACT",
+                  "field": "search_terms",
+                  "count": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "source": "HF",
+          "marketplace": "ETSY",
+          "performanceOnly": false,
+          "generation": [
+            "hf-fixture-4d4a73cc-b1ecd775584f",
+            "hf-fixture-52b313d2-8a0fa44048ba"
+          ],
+          "events": {
+            "changed": 4,
+            "added": 15,
+            "removed": 7,
+            "duplicates": 0
+          },
+          "population": 43,
+          "candidates": 39,
+          "incomplete": 1,
+          "legacyCandidateRecall": {
+            "n": 20,
+            "d": 20,
+            "value": 1.0,
+            "wilson95": [
+              0.8388748419471806,
+              1
+            ]
+          },
+          "candidateRecall": {
+            "n": 21,
+            "d": 21,
+            "value": 1.0,
+            "wilson95": [
+              0.8453609810751531,
+              1
+            ]
+          },
+          "candidatePrecision": {
+            "n": 21,
+            "d": 39,
+            "value": 0.5384615384615384,
+            "wilson95": [
+              0.3856944827051576,
+              0.6843311439327215
+            ]
+          },
+          "findingRecall": {
+            "n": 20,
+            "d": 20,
+            "value": 1.0,
+            "wilson95": [
+              0.8388748419471806,
+              1
+            ]
+          },
+          "highRecall": {
+            "n": 8,
+            "d": 8,
+            "value": 1.0,
+            "wilson95": [
+              0.6755924351161198,
+              1
+            ]
+          },
+          "evidenceRecall": {
+            "n": 21,
+            "d": 21,
+            "value": 1.0,
+            "wilson95": [
+              0.8453609810751531,
+              1
+            ]
+          },
+          "metadataRecall": {
+            "n": 1,
+            "d": 1,
+            "value": 1.0,
+            "wilson95": [
+              0.20654931437723745,
+              1
+            ]
+          },
+          "riskRecall": {
+            "n": 19,
+            "d": 19,
+            "value": 1.0,
+            "wilson95": [
+              0.8318207759473837,
+              1
+            ]
+          },
+          "missedCases": [],
+          "missedFindings": 0,
+          "missedHigh": 0,
+          "unexpectedFindings": 0,
+          "potentialScanReduction": {
+            "n": 4,
+            "d": 43,
+            "value": 0.09302325581395349,
+            "wilson95": [
+              0.03677164063171276,
+              0.21602703641253587
+            ]
+          },
+          "fallbackRate": {
+            "n": 2,
+            "d": 43,
+            "value": 0.046511627906976744,
+            "wilson95": [
+              0.012849260094380227,
+              0.15455498004063967
+            ]
+          },
+          "fallbackReasons": [
+            {
+              "reason": "OCR_RESTORATION",
+              "field": "image_ocr",
+              "count": 1
+            },
+            {
+              "reason": "UNREAD_OCR",
+              "field": "image_ocr",
+              "count": 1
+            }
+          ],
+          "fullFallback": null,
+          "alertPreviews": 17,
+          "caseOutcomes": {
+            "class-four": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "clean": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": false,
+              "candidate_reason": "NONE",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "common": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "deletion": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "FUZZY",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "description": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "exact": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "field-split": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": false,
+              "candidate_reason": "NONE",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "five": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "four": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-0": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-1": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-10": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-11": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-2": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-3": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-4": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-5": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-6": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-7": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-8": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-9": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "insertion": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "FUZZY",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "joined": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "long-overlap": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "mark-after": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "mark-before": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "metadata": {
+              "affected": false,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 1,
+              "metadata_found": 1
+            },
+            "ocr": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "OCR_RESTORATION",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "partial": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": false,
+              "candidate_reason": "NONE",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "printed": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "removed-four": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "repeated": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "short-overlap": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "split": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "stable": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": false,
+              "candidate_reason": "NONE",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "status-four": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "substitution": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "FUZZY",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "tags": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "three": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "transposition": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "FUZZY",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "two": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "unicode": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "unread": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "UNREAD_OCR",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            }
+          },
+          "timing": {
+            "wallNanos": 9896654130,
+            "terminalReplayNanos": 116055126,
+            "telemetry": {
+              "candidateSqlCalls": 1,
+              "candidateSqlNanos": 1098336,
+              "pictureSqlCalls": 43,
+              "pictureSqlNanos": 273589971,
+              "evidenceSqlCalls": 3,
+              "evidenceSqlNanos": 12568357,
+              "candidateNanos": 316852359,
+              "fullANanos": 3141343290,
+              "fullBNanos": 2060378200,
+              "candidateScanNanos": 1474642484,
+              "batchNanos": 9557906228,
+              "breakdown": [
+                {
+                  "reason": "COMPACT",
+                  "field": "description",
+                  "count": 7
+                },
+                {
+                  "reason": "COMPACT",
+                  "field": "design_text",
+                  "count": 1
+                },
+                {
+                  "reason": "COMPACT",
+                  "field": "tags",
+                  "count": 1
+                },
+                {
+                  "reason": "COMPACT",
+                  "field": "title",
+                  "count": 24
+                },
+                {
+                  "reason": "FUZZY",
+                  "field": "title",
+                  "count": 4
+                },
+                {
+                  "reason": "OCR_RESTORATION",
+                  "field": "image_ocr",
+                  "count": 1
+                },
+                {
+                  "reason": "UNREAD_OCR",
+                  "field": "image_ocr",
+                  "count": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "source": "HF",
+          "marketplace": "AMAZON",
+          "performanceOnly": false,
+          "generation": [
+            "hf-fixture-4d4a73cc-b1ecd775584f",
+            "hf-fixture-52b313d2-8a0fa44048ba"
+          ],
+          "events": {
+            "changed": 4,
+            "added": 15,
+            "removed": 7,
+            "duplicates": 0
+          },
+          "population": 4,
+          "candidates": 3,
+          "incomplete": 0,
+          "legacyCandidateRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "candidateRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "candidatePrecision": {
+            "n": 0,
+            "d": 3,
+            "value": 0.0,
+            "wilson95": [
+              5.551115123125783e-17,
+              0.5614970317550454
+            ]
+          },
+          "findingRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "highRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "evidenceRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "metadataRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "riskRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "missedCases": [],
+          "missedFindings": 0,
+          "missedHigh": 0,
+          "unexpectedFindings": 0,
+          "potentialScanReduction": {
+            "n": 1,
+            "d": 4,
+            "value": 0.25,
+            "wilson95": [
+              0.04558726080970055,
+              0.6993581574175981
+            ]
+          },
+          "fallbackRate": {
+            "n": 0,
+            "d": 4,
+            "value": 0.0,
+            "wilson95": [
+              0,
+              0.4898908364545973
+            ]
+          },
+          "fallbackReasons": [],
+          "fullFallback": null,
+          "alertPreviews": 0,
+          "caseOutcomes": {
+            "amazon-clean": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": false,
+              "candidate_reason": "NONE",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "brand": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "bullets": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "search": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            }
+          },
+          "timing": {
+            "wallNanos": 1192607807,
+            "terminalReplayNanos": 67574701,
+            "telemetry": {
+              "candidateSqlCalls": 1,
+              "candidateSqlNanos": 2082169,
+              "pictureSqlCalls": 4,
+              "pictureSqlNanos": 27522648,
+              "evidenceSqlCalls": 0,
+              "evidenceSqlNanos": 0,
+              "candidateNanos": 28886365,
+              "fullANanos": 153804630,
+              "fullBNanos": 345763744,
+              "candidateScanNanos": 97148155,
+              "batchNanos": 919725545,
+              "breakdown": [
+                {
+                  "reason": "COMPACT",
+                  "field": "brand",
+                  "count": 1
+                },
+                {
+                  "reason": "COMPACT",
+                  "field": "bullet_points",
+                  "count": 1
+                },
+                {
+                  "reason": "COMPACT",
+                  "field": "search_terms",
+                  "count": 1
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "normalization": "normalization-1",
+      "seed": 240612,
+      "ruleset": "trademark-risk-2026-11b",
+      "java": "21.0.13.1.1",
+      "rulesetSha256": "5e2dbfc50b0f08f9a3382fd47ecd53b37c0ef3058231df146e83d4a79b496fe8"
+    },
+    {
+      "fixtureSha256": "8e074fc88e40ddf63294cbd9267dac1862c9a310610a9ad6c4aec750732f75c3",
+      "catalogSha256": [
+        "1da302150eea519b332e78eae719d53c44a5f945511da9238e77c2a338547d59",
+        "45946dc17f445d42e2f25c75607203960897a8194a9e6ea67aaf8295a99b9a7a"
+      ],
+      "postgresql": "16.16 (Debian 16.16-1.pgdg13+1)",
+      "results": [
+        {
+          "source": "XML",
+          "marketplace": "ETSY",
+          "performanceOnly": false,
+          "generation": [
+            "shadow-4c3737bb-77fd0da64d18",
+            "shadow-f79c88e8-c53cde5e18a0"
+          ],
+          "events": {
+            "changed": 4,
+            "added": 15,
+            "removed": 7,
+            "duplicates": 0
+          },
+          "population": 43,
+          "candidates": 39,
+          "incomplete": 1,
+          "legacyCandidateRecall": {
+            "n": 33,
+            "d": 33,
+            "value": 1.0,
+            "wilson95": [
+              0.895730002457548,
+              1
+            ]
+          },
+          "candidateRecall": {
+            "n": 36,
+            "d": 36,
+            "value": 1.0,
+            "wilson95": [
+              0.9035813714055363,
+              1
+            ]
+          },
+          "candidatePrecision": {
+            "n": 36,
+            "d": 39,
+            "value": 0.9230769230769231,
+            "wilson95": [
+              0.7967892883204503,
+              0.9734926046962203
+            ]
+          },
+          "findingRecall": {
+            "n": 35,
+            "d": 35,
+            "value": 1.0,
+            "wilson95": [
+              0.9010990076755959,
+              0.9999999999999999
+            ]
+          },
+          "highRecall": {
+            "n": 19,
+            "d": 19,
+            "value": 1.0,
+            "wilson95": [
+              0.8318207759473837,
+              1
+            ]
+          },
+          "evidenceRecall": {
+            "n": 38,
+            "d": 38,
+            "value": 1.0,
+            "wilson95": [
+              0.908190131774416,
+              0.9999999999999999
+            ]
+          },
+          "metadataRecall": {
+            "n": 3,
+            "d": 3,
+            "value": 1.0,
+            "wilson95": [
+              0.4385029682449546,
+              1
+            ]
+          },
+          "riskRecall": {
+            "n": 32,
+            "d": 32,
+            "value": 1.0,
+            "wilson95": [
+              0.8928208017449293,
+              1
+            ]
+          },
+          "missedCases": [],
+          "missedFindings": 0,
+          "missedHigh": 0,
+          "unexpectedFindings": 0,
+          "potentialScanReduction": {
+            "n": 4,
+            "d": 43,
+            "value": 0.09302325581395349,
+            "wilson95": [
+              0.03677164063171276,
+              0.21602703641253587
+            ]
+          },
+          "fallbackRate": {
+            "n": 2,
+            "d": 43,
+            "value": 0.046511627906976744,
+            "wilson95": [
+              0.012849260094380227,
+              0.15455498004063967
+            ]
+          },
+          "fallbackReasons": [
+            {
+              "reason": "OCR_RESTORATION",
+              "field": "image_ocr",
+              "count": 1
+            },
+            {
+              "reason": "UNREAD_OCR",
+              "field": "image_ocr",
+              "count": 1
+            }
+          ],
+          "fullFallback": {
+            "reason": "UNREVIEWED_SCANNER_FULL_SCOPE",
+            "population": 43,
+            "candidates": 43
+          },
+          "alertPreviews": 28,
+          "caseOutcomes": {
+            "class-four": {
+              "affected": false,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 1,
+              "metadata_found": 1
+            },
+            "clean": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": false,
+              "candidate_reason": "NONE",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "common": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "deletion": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "FUZZY",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "description": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "exact": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "field-split": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": false,
+              "candidate_reason": "NONE",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "five": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "four": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-0": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-1": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-10": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-11": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-2": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-3": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-4": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-5": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-6": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-7": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-8": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-9": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "insertion": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "FUZZY",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "joined": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "long-overlap": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "mark-after": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "mark-before": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "metadata": {
+              "affected": false,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 1,
+              "metadata_found": 1
+            },
+            "ocr": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "OCR_RESTORATION",
+              "reference_findings": 2,
+              "matched_findings": 2,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "partial": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": false,
+              "candidate_reason": "NONE",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "printed": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "removed-four": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "repeated": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 2,
+              "matched_findings": 2,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "short-overlap": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "split": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "stable": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": false,
+              "candidate_reason": "NONE",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "status-four": {
+              "affected": false,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 1,
+              "metadata_found": 1
+            },
+            "substitution": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "FUZZY",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "tags": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "three": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "transposition": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "FUZZY",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "two": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "unicode": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "unread": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "UNREAD_OCR",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            }
+          },
+          "timing": {
+            "wallNanos": 4517092965,
+            "terminalReplayNanos": 30557664,
+            "telemetry": {
+              "candidateSqlCalls": 1,
+              "candidateSqlNanos": 3584171,
+              "pictureSqlCalls": 43,
+              "pictureSqlNanos": 97550780,
+              "evidenceSqlCalls": 3,
+              "evidenceSqlNanos": 10837933,
+              "candidateNanos": 123582210,
+              "fullANanos": 1446914793,
+              "fullBNanos": 768542338,
+              "candidateScanNanos": 524845828,
+              "batchNanos": 3919002560,
+              "breakdown": [
+                {
+                  "reason": "COMPACT",
+                  "field": "description",
+                  "count": 7
+                },
+                {
+                  "reason": "COMPACT",
+                  "field": "design_text",
+                  "count": 1
+                },
+                {
+                  "reason": "COMPACT",
+                  "field": "tags",
+                  "count": 1
+                },
+                {
+                  "reason": "COMPACT",
+                  "field": "title",
+                  "count": 24
+                },
+                {
+                  "reason": "FUZZY",
+                  "field": "title",
+                  "count": 4
+                },
+                {
+                  "reason": "OCR_RESTORATION",
+                  "field": "image_ocr",
+                  "count": 1
+                },
+                {
+                  "reason": "UNREAD_OCR",
+                  "field": "image_ocr",
+                  "count": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "source": "XML",
+          "marketplace": "AMAZON",
+          "performanceOnly": false,
+          "generation": [
+            "shadow-4c3737bb-77fd0da64d18",
+            "shadow-f79c88e8-c53cde5e18a0"
+          ],
+          "events": {
+            "changed": 4,
+            "added": 15,
+            "removed": 7,
+            "duplicates": 0
+          },
+          "population": 4,
+          "candidates": 3,
+          "incomplete": 0,
+          "legacyCandidateRecall": {
+            "n": 3,
+            "d": 3,
+            "value": 1.0,
+            "wilson95": [
+              0.4385029682449546,
+              1
+            ]
+          },
+          "candidateRecall": {
+            "n": 3,
+            "d": 3,
+            "value": 1.0,
+            "wilson95": [
+              0.4385029682449546,
+              1
+            ]
+          },
+          "candidatePrecision": {
+            "n": 3,
+            "d": 3,
+            "value": 1.0,
+            "wilson95": [
+              0.4385029682449546,
+              1
+            ]
+          },
+          "findingRecall": {
+            "n": 3,
+            "d": 3,
+            "value": 1.0,
+            "wilson95": [
+              0.4385029682449546,
+              1
+            ]
+          },
+          "highRecall": {
+            "n": 3,
+            "d": 3,
+            "value": 1.0,
+            "wilson95": [
+              0.4385029682449546,
+              1
+            ]
+          },
+          "evidenceRecall": {
+            "n": 3,
+            "d": 3,
+            "value": 1.0,
+            "wilson95": [
+              0.4385029682449546,
+              1
+            ]
+          },
+          "metadataRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "riskRecall": {
+            "n": 3,
+            "d": 3,
+            "value": 1.0,
+            "wilson95": [
+              0.4385029682449546,
+              1
+            ]
+          },
+          "missedCases": [],
+          "missedFindings": 0,
+          "missedHigh": 0,
+          "unexpectedFindings": 0,
+          "potentialScanReduction": {
+            "n": 1,
+            "d": 4,
+            "value": 0.25,
+            "wilson95": [
+              0.04558726080970055,
+              0.6993581574175981
+            ]
+          },
+          "fallbackRate": {
+            "n": 0,
+            "d": 4,
+            "value": 0.0,
+            "wilson95": [
+              0,
+              0.4898908364545973
+            ]
+          },
+          "fallbackReasons": [],
+          "fullFallback": {
+            "reason": "UNREVIEWED_SCANNER_FULL_SCOPE",
+            "population": 4,
+            "candidates": 4
+          },
+          "alertPreviews": 3,
+          "caseOutcomes": {
+            "amazon-clean": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": false,
+              "candidate_reason": "NONE",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "brand": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "bullets": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "search": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            }
+          },
+          "timing": {
+            "wallNanos": 685587989,
+            "terminalReplayNanos": 21519023,
+            "telemetry": {
+              "candidateSqlCalls": 1,
+              "candidateSqlNanos": 703199,
+              "pictureSqlCalls": 4,
+              "pictureSqlNanos": 16228015,
+              "evidenceSqlCalls": 1,
+              "evidenceSqlNanos": 4316962,
+              "candidateNanos": 22736992,
+              "fullANanos": 236041269,
+              "fullBNanos": 48994877,
+              "candidateScanNanos": 27127908,
+              "batchNanos": 550205138,
+              "breakdown": [
+                {
+                  "reason": "COMPACT",
+                  "field": "brand",
+                  "count": 1
+                },
+                {
+                  "reason": "COMPACT",
+                  "field": "bullet_points",
+                  "count": 1
+                },
+                {
+                  "reason": "COMPACT",
+                  "field": "search_terms",
+                  "count": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "source": "HF",
+          "marketplace": "ETSY",
+          "performanceOnly": false,
+          "generation": [
+            "hf-fixture-6c4300e9-22ade07c53c4",
+            "hf-fixture-424ecd19-c00e539ab3f8"
+          ],
+          "events": {
+            "changed": 4,
+            "added": 15,
+            "removed": 7,
+            "duplicates": 0
+          },
+          "population": 43,
+          "candidates": 39,
+          "incomplete": 1,
+          "legacyCandidateRecall": {
+            "n": 33,
+            "d": 33,
+            "value": 1.0,
+            "wilson95": [
+              0.895730002457548,
+              1
+            ]
+          },
+          "candidateRecall": {
+            "n": 36,
+            "d": 36,
+            "value": 1.0,
+            "wilson95": [
+              0.9035813714055363,
+              1
+            ]
+          },
+          "candidatePrecision": {
+            "n": 36,
+            "d": 39,
+            "value": 0.9230769230769231,
+            "wilson95": [
+              0.7967892883204503,
+              0.9734926046962203
+            ]
+          },
+          "findingRecall": {
+            "n": 35,
+            "d": 35,
+            "value": 1.0,
+            "wilson95": [
+              0.9010990076755959,
+              0.9999999999999999
+            ]
+          },
+          "highRecall": {
+            "n": 19,
+            "d": 19,
+            "value": 1.0,
+            "wilson95": [
+              0.8318207759473837,
+              1
+            ]
+          },
+          "evidenceRecall": {
+            "n": 38,
+            "d": 38,
+            "value": 1.0,
+            "wilson95": [
+              0.908190131774416,
+              0.9999999999999999
+            ]
+          },
+          "metadataRecall": {
+            "n": 3,
+            "d": 3,
+            "value": 1.0,
+            "wilson95": [
+              0.4385029682449546,
+              1
+            ]
+          },
+          "riskRecall": {
+            "n": 32,
+            "d": 32,
+            "value": 1.0,
+            "wilson95": [
+              0.8928208017449293,
+              1
+            ]
+          },
+          "missedCases": [],
+          "missedFindings": 0,
+          "missedHigh": 0,
+          "unexpectedFindings": 0,
+          "potentialScanReduction": {
+            "n": 4,
+            "d": 43,
+            "value": 0.09302325581395349,
+            "wilson95": [
+              0.03677164063171276,
+              0.21602703641253587
+            ]
+          },
+          "fallbackRate": {
+            "n": 2,
+            "d": 43,
+            "value": 0.046511627906976744,
+            "wilson95": [
+              0.012849260094380227,
+              0.15455498004063967
+            ]
+          },
+          "fallbackReasons": [
+            {
+              "reason": "OCR_RESTORATION",
+              "field": "image_ocr",
+              "count": 1
+            },
+            {
+              "reason": "UNREAD_OCR",
+              "field": "image_ocr",
+              "count": 1
+            }
+          ],
+          "fullFallback": {
+            "reason": "UNREVIEWED_SCANNER_FULL_SCOPE",
+            "population": 43,
+            "candidates": 43
+          },
+          "alertPreviews": 28,
+          "caseOutcomes": {
+            "class-four": {
+              "affected": false,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 1,
+              "metadata_found": 1
+            },
+            "clean": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": false,
+              "candidate_reason": "NONE",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "common": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "deletion": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "FUZZY",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "description": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "exact": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "field-split": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": false,
+              "candidate_reason": "NONE",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "five": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "four": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-0": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-1": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-10": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-11": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-2": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-3": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-4": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-5": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-6": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-7": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-8": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "generated-9": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "insertion": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "FUZZY",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "joined": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "long-overlap": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "mark-after": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "mark-before": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "metadata": {
+              "affected": false,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 1,
+              "metadata_found": 1
+            },
+            "ocr": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "OCR_RESTORATION",
+              "reference_findings": 2,
+              "matched_findings": 2,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "partial": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": false,
+              "candidate_reason": "NONE",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "printed": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "removed-four": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "repeated": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 2,
+              "matched_findings": 2,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "short-overlap": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "split": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "stable": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": false,
+              "candidate_reason": "NONE",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "status-four": {
+              "affected": false,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 1,
+              "metadata_found": 1
+            },
+            "substitution": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "FUZZY",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "tags": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "three": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "transposition": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "FUZZY",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "two": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "unicode": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "unread": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": true,
+              "candidate_reason": "UNREAD_OCR",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            }
+          },
+          "timing": {
+            "wallNanos": 3962825762,
+            "terminalReplayNanos": 23135714,
+            "telemetry": {
+              "candidateSqlCalls": 1,
+              "candidateSqlNanos": 1949916,
+              "pictureSqlCalls": 43,
+              "pictureSqlNanos": 109580730,
+              "evidenceSqlCalls": 3,
+              "evidenceSqlNanos": 5588059,
+              "candidateNanos": 131882652,
+              "fullANanos": 977947034,
+              "fullBNanos": 862447123,
+              "candidateScanNanos": 592478372,
+              "batchNanos": 3840614530,
+              "breakdown": [
+                {
+                  "reason": "COMPACT",
+                  "field": "description",
+                  "count": 7
+                },
+                {
+                  "reason": "COMPACT",
+                  "field": "design_text",
+                  "count": 1
+                },
+                {
+                  "reason": "COMPACT",
+                  "field": "tags",
+                  "count": 1
+                },
+                {
+                  "reason": "COMPACT",
+                  "field": "title",
+                  "count": 24
+                },
+                {
+                  "reason": "FUZZY",
+                  "field": "title",
+                  "count": 4
+                },
+                {
+                  "reason": "OCR_RESTORATION",
+                  "field": "image_ocr",
+                  "count": 1
+                },
+                {
+                  "reason": "UNREAD_OCR",
+                  "field": "image_ocr",
+                  "count": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "source": "HF",
+          "marketplace": "AMAZON",
+          "performanceOnly": false,
+          "generation": [
+            "hf-fixture-6c4300e9-22ade07c53c4",
+            "hf-fixture-424ecd19-c00e539ab3f8"
+          ],
+          "events": {
+            "changed": 4,
+            "added": 15,
+            "removed": 7,
+            "duplicates": 0
+          },
+          "population": 4,
+          "candidates": 3,
+          "incomplete": 0,
+          "legacyCandidateRecall": {
+            "n": 3,
+            "d": 3,
+            "value": 1.0,
+            "wilson95": [
+              0.4385029682449546,
+              1
+            ]
+          },
+          "candidateRecall": {
+            "n": 3,
+            "d": 3,
+            "value": 1.0,
+            "wilson95": [
+              0.4385029682449546,
+              1
+            ]
+          },
+          "candidatePrecision": {
+            "n": 3,
+            "d": 3,
+            "value": 1.0,
+            "wilson95": [
+              0.4385029682449546,
+              1
+            ]
+          },
+          "findingRecall": {
+            "n": 3,
+            "d": 3,
+            "value": 1.0,
+            "wilson95": [
+              0.4385029682449546,
+              1
+            ]
+          },
+          "highRecall": {
+            "n": 3,
+            "d": 3,
+            "value": 1.0,
+            "wilson95": [
+              0.4385029682449546,
+              1
+            ]
+          },
+          "evidenceRecall": {
+            "n": 3,
+            "d": 3,
+            "value": 1.0,
+            "wilson95": [
+              0.4385029682449546,
+              1
+            ]
+          },
+          "metadataRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "riskRecall": {
+            "n": 3,
+            "d": 3,
+            "value": 1.0,
+            "wilson95": [
+              0.4385029682449546,
+              1
+            ]
+          },
+          "missedCases": [],
+          "missedFindings": 0,
+          "missedHigh": 0,
+          "unexpectedFindings": 0,
+          "potentialScanReduction": {
+            "n": 1,
+            "d": 4,
+            "value": 0.25,
+            "wilson95": [
+              0.04558726080970055,
+              0.6993581574175981
+            ]
+          },
+          "fallbackRate": {
+            "n": 0,
+            "d": 4,
+            "value": 0.0,
+            "wilson95": [
+              0,
+              0.4898908364545973
+            ]
+          },
+          "fallbackReasons": [],
+          "fullFallback": {
+            "reason": "UNREVIEWED_SCANNER_FULL_SCOPE",
+            "population": 4,
+            "candidates": 4
+          },
+          "alertPreviews": 3,
+          "caseOutcomes": {
+            "amazon-clean": {
+              "affected": false,
+              "extended_affected": false,
+              "selected": false,
+              "candidate_reason": "NONE",
+              "reference_findings": 0,
+              "matched_findings": 0,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "brand": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "bullets": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            },
+            "search": {
+              "affected": true,
+              "extended_affected": true,
+              "selected": true,
+              "candidate_reason": "COMPACT",
+              "reference_findings": 1,
+              "matched_findings": 1,
+              "metadata_expected": 0,
+              "metadata_found": 0
+            }
+          },
+          "timing": {
+            "wallNanos": 398686766,
+            "terminalReplayNanos": 13162154,
+            "telemetry": {
+              "candidateSqlCalls": 1,
+              "candidateSqlNanos": 2012040,
+              "pictureSqlCalls": 4,
+              "pictureSqlNanos": 4498017,
+              "evidenceSqlCalls": 1,
+              "evidenceSqlNanos": 4545579,
+              "candidateNanos": 15214722,
+              "fullANanos": 59484493,
+              "fullBNanos": 72445959,
+              "candidateScanNanos": 39136113,
+              "batchNanos": 306118451,
+              "breakdown": [
+                {
+                  "reason": "COMPACT",
+                  "field": "brand",
+                  "count": 1
+                },
+                {
+                  "reason": "COMPACT",
+                  "field": "bullet_points",
+                  "count": 1
+                },
+                {
+                  "reason": "COMPACT",
+                  "field": "search_terms",
+                  "count": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "source": "XML",
+          "marketplace": null,
+          "performanceOnly": true,
+          "generation": null,
+          "events": null,
+          "population": 1000,
+          "candidates": 100,
+          "incomplete": 0,
+          "legacyCandidateRecall": {
+            "n": 100,
+            "d": 100,
+            "value": 1.0,
+            "wilson95": [
+              0.9630065017930143,
+              1
+            ]
+          },
+          "candidateRecall": {
+            "n": 100,
+            "d": 100,
+            "value": 1.0,
+            "wilson95": [
+              0.9630065017930143,
+              1
+            ]
+          },
+          "candidatePrecision": {
+            "n": 100,
+            "d": 100,
+            "value": 1.0,
+            "wilson95": [
+              0.9630065017930143,
+              1
+            ]
+          },
+          "findingRecall": {
+            "n": 100,
+            "d": 100,
+            "value": 1.0,
+            "wilson95": [
+              0.9630065017930143,
+              1
+            ]
+          },
+          "highRecall": {
+            "n": 100,
+            "d": 100,
+            "value": 1.0,
+            "wilson95": [
+              0.9630065017930143,
+              1
+            ]
+          },
+          "evidenceRecall": {
+            "n": 100,
+            "d": 100,
+            "value": 1.0,
+            "wilson95": [
+              0.9630065017930143,
+              1
+            ]
+          },
+          "metadataRecall": {
+            "n": 0,
+            "d": 0,
+            "value": null,
+            "wilson95": null
+          },
+          "riskRecall": {
+            "n": 100,
+            "d": 100,
+            "value": 1.0,
+            "wilson95": [
+              0.9630065017930143,
+              1
+            ]
+          },
+          "missedCases": [],
+          "missedFindings": 0,
+          "missedHigh": 0,
+          "unexpectedFindings": 0,
+          "potentialScanReduction": {
+            "n": 900,
+            "d": 1000,
+            "value": 0.9,
+            "wilson95": [
+              0.8798480368046516,
+              0.9170905564069044
+            ]
+          },
+          "fallbackRate": {
+            "n": 0,
+            "d": 1000,
+            "value": 0.0,
+            "wilson95": [
+              2.168404344971009e-19,
+              0.0038267584855551234
+            ]
+          },
+          "fallbackReasons": [],
+          "fullFallback": null,
+          "alertPreviews": 100,
+          "caseOutcomes": null,
+          "timing": {
+            "wallNanos": 63737589044,
+            "terminalReplayNanos": 19657077,
+            "telemetry": {
+              "candidateSqlCalls": 2,
+              "candidateSqlNanos": 4522608,
+              "pictureSqlCalls": 1000,
+              "pictureSqlNanos": 2950310749,
+              "evidenceSqlCalls": 44,
+              "evidenceSqlNanos": 132810533,
+              "candidateNanos": 3550981710,
+              "fullANanos": 21135072610,
+              "fullBNanos": 15487052719,
+              "candidateScanNanos": 1392072046,
+              "batchNanos": 62288915890,
+              "breakdown": [
+                {
+                  "reason": "COMPACT",
+                  "field": "title",
+                  "count": 100
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "normalization": "normalization-1",
+      "seed": 240612,
+      "ruleset": "trademark-risk-2026-12n",
+      "java": "21.0.13.1.1",
+      "rulesetSha256": "9c0c942c64f62949f23bcc4a535b35c41a2b70d4f1ec22741e33baf9e2a3dd3f"
+    }
+  ],
+  "limitations": [
+    "Synthetic repeated cases across sources and rulesets share the same denominator design.",
+    "Wilson intervals describe these fixtures only. Zero denominators produce null.",
+    "Potential reduction measures fewer B scans. Full A/B costs remain in shadow."
+  ]
+}

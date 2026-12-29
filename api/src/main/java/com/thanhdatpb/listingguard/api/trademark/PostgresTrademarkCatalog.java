@@ -36,6 +36,21 @@ import org.springframework.transaction.support.TransactionTemplate;
 public final class PostgresTrademarkCatalog implements TrademarkCatalog {
 
     private static final String COLUMNS = "e.normalized, e.display, e.nice_classes, e.status, e.common_word, e.source_ids, e.distinctiveness, e.drawing_code, e.register";
+    private static final int LARGE_EXACT_BATCH = 1024;
+    private static final String ARRAY_EXACT = "SELECT " + COLUMNS + " FROM trademark_entry e WHERE e.catalog_version_id = ? "
+            + "AND e.normalized = ANY (?) ORDER BY e.normalized COLLATE \"C\"";
+    // PostgreSQL 16's generic ANY plan spends substantially more time on large key arrays.
+    // Give the planner a point lookup on the generation/normalized index for each distinct form.
+    // OFFSET 0 prevents flattening into a join that can scan the entire generation.
+    private static final String INDEXED_EXACT = """
+            WITH requested AS (SELECT ?::bigint AS generation, ?::text[] AS forms)
+            SELECT hit.* FROM requested
+            CROSS JOIN LATERAL (SELECT DISTINCT form FROM unnest(requested.forms) AS forms(form)) f
+            CROSS JOIN LATERAL (
+                SELECT %s FROM trademark_entry e
+                WHERE e.catalog_version_id = requested.generation AND e.normalized = f.form OFFSET 0
+            ) hit ORDER BY hit.normalized COLLATE "C"
+            """.formatted(COLUMNS);
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
@@ -87,12 +102,20 @@ public final class PostgresTrademarkCatalog implements TrademarkCatalog {
 
     @Override
     public Map<String, CatalogMark> findExact(Collection<String> normalizedForms) {
+        return normalizedForms.size() >= LARGE_EXACT_BATCH
+                ? exact(normalizedForms, INDEXED_EXACT) : findExactUsingArray(normalizedForms);
+    }
+
+    Map<String, CatalogMark> findExactUsingArray(Collection<String> normalizedForms) {
+        return exact(normalizedForms, ARRAY_EXACT);
+    }
+
+    private Map<String, CatalogMark> exact(Collection<String> normalizedForms, String statement) {
         Map<String, CatalogMark> found = new LinkedHashMap<>();
         if (normalizedForms.isEmpty()) {
             return found;
         }
-        jdbc.query("SELECT " + COLUMNS + " FROM trademark_entry e WHERE e.catalog_version_id = ? "
-                        + "AND e.normalized = ANY (?) ORDER BY e.normalized COLLATE \"C\"",
+        jdbc.query(statement,
                 ps -> {
                     ps.setLong(1, catalogVersionId);
                     ps.setArray(2, ps.getConnection().createArrayOf("text", normalizedForms.toArray()));
