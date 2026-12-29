@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 2,
+  "purpose": "Blank template for an authorized private holdout, before predictions are opened",
+  "dataset": {
+    "id": null,
+    "version": null,
+    "split": "private_holdout",
+    "groupingKeyPolicy": "Separate related listings, design families and marks across splits",
+    "frozenAnnotationsSha256": null,
+    "frozenAt": null
+  },
+  "case": {
+    "pseudonymousId": null,
+    "groupId": null,
+    "marketplace": null,
+    "category": null,
+    "requiredFieldsSupplied": [],
+    "approvedListingFields": {},
+    "designEvidenceRef": null,
+    "ocrEvidenceRef": null,
+    "ocrReadState": null,
+    "generation": null,
+    "catalogEvidence": [],
+    "reviews": [],
+    "adjudication": null
+  },
+  "catalogEvidenceItem": {
+    "serial": null,
+    "sourceStatus": null,
+    "niceClasses": [],
+    "sourceReference": null
+  },
+  "reviewItem": {
+    "pseudonymousReviewerId": null,
+    "risk": null,
+    "completeness": null,
+    "uncertaintyReason": null,
+    "rationale": null,
+    "findings": []
+  },
+  "findingItem": {
+    "field": null,
+    "approvedEvidenceReference": null,
+    "catalogSerial": null,
+    "risk": null
+  },
+  "adjudicationItem": {
+    "pseudonymousAdjudicatorId": null,
+    "disagreementReason": null,
+    "canonicalReview": null,
+    "resolvedAt": null
+  },
+  "allowedRiskLabels": {
+    "HIGH": "Cần sửa ngay",
+    "MEDIUM": "Nên xem",
+    "LOW": "Ổn"
+  },
+  "privacy": "Store populated data only in an approved private environment. Keep real listing text, images and reviewer identities out of git."
+}

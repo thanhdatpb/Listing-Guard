@@ -12,3 +12,14 @@ Phạm vi phát hiện là fixture và source ở thời điểm benchmark. Khô
 | **TMQA-P2-01** · Đo chi phí và tính độc lập | Shadow chưa tách duration từng bước hay số query, RSS PostgreSQL, WAL và temp. Một case có nhiều finding và nhiều case dùng chung thay đổi. | Thêm telemetry aggregate opt-in có phạm vi thử nghiệm, theo dõi 1k/10k/50k trên môi trường mô phỏng. Nghiệm thu tái lập được theo catalog size, warm/cold cache, RSS và query count, giữ dữ liệu nội bộ ở môi trường được duyệt. Dependency thiết kế resource admission và corpus. Complexity M. |
 
 [Phép tái lập](benchmark-design.md) [Ma trận rule](matching-rule-coverage.md) [Chất lượng scanner](scanner-quality-report.md)
+
+## Cập nhật TM-QA02
+
+| ID | Trạng thái hiện tại và tiêu chí tiếp theo |
+| --- | --- |
+| TMQA-P0-01 | **BLOCKED** · 12n cải thiện một case vàng và 118/339 HIGH vẫn xuống Ổn. Phân loại miss trên holdout đã phân xử, catalog nguồn đã xác minh và evidence OCR đủ trước quyết định phát hành. |
+| TMQA-P1-01 và TMQA-P1-04 | **VERIFIED_ON_FIXTURE** · Đối chứng hiện tại giữ cú pháp fuzzy bảo thủ và delta evidence/metadata độc lập. Mở rộng kiểm tra ở biên chuẩn hóa, nhiều serial, fanout và status trên fixture được làm đa dạng. Không đổi ngưỡng để cải thiện số đo. |
+| TMQA-P1-02 và TMQA-P1-03 | **OPEN** · Workload thưa đạt giảm lượt B lớn nhưng cohort dày thu hẹp ít. FP golden không đổi. Tách ghi nhận miss recall và chi phí fanout trước thử nghiệm heuristic mới. |
+| TMQA-P2-01 | **PARTIAL** · Có phase telemetry shadow và phép đo exact SQL theo cặp. Peak RSS từng tiến trình, heap, WAL, temporary storage và tải Tier 2/3 còn thiếu. Đo lại trong môi trường cô lập được giới hạn gần VPS trước khi đề xuất ngân sách. |
+
+[Báo cáo v2](combined-quality-v2.md) · [Holdout và điều kiện phát hành](release-readiness.md)
