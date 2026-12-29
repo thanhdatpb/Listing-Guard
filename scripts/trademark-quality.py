@@ -212,6 +212,13 @@ def shadow_report(raw, manifest):
             "missedHigh": run["critical"] - run["foundCritical"],
             "shadowRowsPerSecond": (processed * 1e9 / sum(scenario["checkpointNanos"])) if processed else None,
         }
+        extended = run.get("extended")
+        if extended is not None:
+            scenario["extendedMetrics"] = {
+                "candidateRecall": rate(extended["foundCandidates"], extended["affected"]),
+                **{f"{kind}Recall": rate(extended[kind]["found"], extended[kind]["expected"])
+                   for kind in ("evidence", "metadata", "risk")},
+            }
         cases = scenario.get("cases", [])
         if not scenario["performanceOnly"] and processed != len(cases):
             raise ValueError("shadow case journal does not cover the roster")
@@ -240,7 +247,38 @@ def shadow_report(raw, manifest):
         "criticalRecall": rate(totals["foundCritical"], totals["critical"]),
         "potentialScanReduction": rate(totals["processed"] - totals["candidates"], totals["processed"]),
     }
+    measured = [run["extended"] for run in complete if run.get("extended") is not None]
+    if measured:
+        if len(measured) != len(complete):
+            raise ValueError("cannot combine completed runs with different evidence oracles")
+        raw["extendedQualitySummary"] = {
+            "candidateRecall": rate(sum(r["foundCandidates"] for r in measured), sum(r["affected"] for r in measured)),
+            **{f"{kind}Recall": rate(sum(r[kind]["found"] for r in measured), sum(r[kind]["expected"] for r in measured))
+               for kind in ("evidence", "metadata", "risk")},
+        }
     return raw
+
+
+def compare_shadow(before, after):
+    if before["ruleset"] != after["ruleset"] or before["fixtureSha256"] != after["fixtureSha256"]:
+        raise ValueError("baseline ruleset or shadow fixture differs")
+    left = {scenario["scenario"]: scenario for scenario in before["scenarios"]}
+    right = {scenario["scenario"]: scenario for scenario in after["scenarios"]}
+    if left.keys() != right.keys():
+        raise ValueError("baseline and current shadow scenarios differ")
+    reference_keys = ("affected", "incomplete", "reference_findings", "reference_critical", "referenceB")
+    for name, old in left.items():
+        new = right[name]
+        for key in ("catalogFixtureSha256", "performanceOnly"):
+            if old[key] != new[key]:
+                raise ValueError(f"{name}: fixture mismatch in {key}")
+        for key in ("population", "processed", "state", "affected", "findings", "critical", "incomplete"):
+            if old["run"][key] != new["run"][key]:
+                raise ValueError(f"{name}: original oracle differs on {key}")
+        old_refs = {row["id"]: [row[key] for key in reference_keys] for row in old.get("cases", [])}
+        new_refs = {row["id"]: [row[key] for key in reference_keys] for row in new.get("cases", [])}
+        if old_refs != new_refs:
+            raise ValueError(f"{name}: original case-level reference differs")
 
 
 def show(ratio):
@@ -251,7 +289,8 @@ def show(ratio):
 
 
 def markdown(report):
-    lines = ["# Kết quả TM-QA01", "", f"Commit chạy: `{report['gitSha']}`.", "",
+    task = "TM-OPT02A" if "shadowBefore" in report else "TM-QA01"
+    lines = [f"# Kết quả {task}", "", f"Commit tạo báo cáo `{report['gitSha']}`.", "",
              "Khoảng Wilson chỉ mô tả cohort tổng hợp dưới giả định nhị thức. Dữ liệu không đại diện production.", "",
              "## A. Scanner so với nhãn", "", "| Tập | Precision | Recall | HIGH recall | HIGH → Ổn | FP trên Ổn |",
              "| --- | --- | --- | --- | ---: | --- |"]
@@ -265,6 +304,18 @@ def markdown(report):
         run, m = scenario["run"], scenario["metrics"]
         lines.append(f"| {scenario['scenario']} | {run['processed']} | {show(m['candidateRecall'])}"
                      f" | {show(m['findingRecall'])} | {show(m['criticalRecall'])} | {show(m['potentialScanReduction'])} |")
+    if "shadowBefore" in report:
+        lines += ["", "## Đối chiếu oracle giữ nguyên", "",
+                  "| Chỉ số | Trước | Sau |", "| --- | --- | --- |"]
+        for label, key in (("Candidate recall", "candidateRecall"), ("Candidate precision", "candidatePrecision"),
+                           ("Finding recall", "findingRecall"), ("HIGH recall", "criticalRecall"),
+                           ("Giảm lượt B dự kiến", "potentialScanReduction")):
+            lines.append(f"| {label} | {show(report['shadowBefore']['qualitySummary'][key])} "
+                         f"| {show(report['shadow']['qualitySummary'][key])} |")
+    extended = report.get("shadow", {}).get("extendedQualitySummary")
+    if extended is not None:
+        lines += ["", "## Oracle mở rộng", ""]
+        lines.extend(f"- {kind}: {show(value)}" for kind, value in extended.items())
     return "\n".join(lines) + "\n"
 
 
@@ -273,6 +324,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--scanner", type=Path)
     parser.add_argument("--shadow", type=Path)
+    parser.add_argument("--shadow-before", type=Path, help="Raw Track B measurements from the unchanged base")
     parser.add_argument("--golden-reference", type=Path,
                         help="Existing production-equivalent-synthetic.json from a pinned baseline run")
     args = parser.parse_args()
@@ -305,9 +357,19 @@ def main():
             }
     if args.shadow:
         report["shadow"] = shadow_report(read_json(args.shadow), manifest)
+    if args.shadow_before:
+        if not args.shadow:
+            parser.error("--shadow-before requires --shadow")
+        report["shadowBefore"] = shadow_report(read_json(args.shadow_before), manifest)
+        compare_shadow(report["shadowBefore"], report["shadow"])
+        report["shadowMeasurementSha256"] = {
+            "before": sha256(args.shadow_before.read_bytes()).hexdigest(),
+            "after": sha256(args.shadow.read_bytes()).hexdigest(),
+        }
+    filename = "tm-opt02a" if args.shadow_before else "tm-qa01"
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "tm-qa01.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    (args.out / "tm-qa01.md").write_text(markdown(report), encoding="utf-8")
+    (args.out / f"{filename}.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (args.out / f"{filename}.md").write_text(markdown(report), encoding="utf-8")
 
 
 if __name__ == "__main__":

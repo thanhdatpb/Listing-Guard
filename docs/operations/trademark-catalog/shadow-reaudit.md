@@ -4,7 +4,7 @@ PR 06 dùng projection theo serial của PR 05 và scanner, normalization, watch
 
 ## Chạy thí nghiệm
 
-Chạy bằng dữ liệu tổng hợp hoặc tập thử nghiệm cô lập được phép và schema đã áp V124. Role PostgreSQL của thí nghiệm cần quyền đọc dữ liệu fixture, quyền ghi ba bảng shadow và sử dụng sequence của run ID. Runner từ chối role có quyền ghi bảng nghiệp vụ. Profile tắt web, Flyway, background worker và email. Truyền DB URL và credential cô lập từ môi trường. Giữ cấu hình audit của fixture. Nếu dùng rule profile, tạo sẵn profile hợp lệ bằng quy trình fixture trước khi chạy bằng role shadow.
+Chạy bằng dữ liệu tổng hợp hoặc tập thử nghiệm cô lập được phép và schema đã áp V125. Role PostgreSQL của thí nghiệm cần quyền đọc dữ liệu fixture, quyền ghi ba bảng shadow và sử dụng sequence của run ID. Runner từ chối role có quyền ghi bảng nghiệp vụ. Profile tắt web, Flyway, background worker và email. Truyền DB URL và credential cô lập từ môi trường. Giữ cấu hình audit của fixture. Nếu dùng rule profile, tạo sẵn profile hợp lệ bằng quy trình fixture trước khi chạy bằng role shadow.
 
 ```bash
 java -jar api/target/listing-guard-api.jar \
@@ -21,11 +21,11 @@ Thêm `--status` để đọc tổng hợp. Dùng lại cùng comparison, tenant
 | Đường scanner | Candidate và fixture | Giới hạn |
 | --- | --- | --- |
 | `catalog_exact`, `catalog_phrase` | Dùng input của normalizer marketplace, token scanner và dạng bỏ khoảng trắng, với mark cũ/mới. Fixture exact, phrase, joined/split và removal. | Ngữ cảnh và biến thể vẫn cần full reference. |
-| `catalog_fuzzy` | Trigram rộng, không lọc theo class. Fixture typo, dạng gần âm. | Hai dạng gần âm có thể không trùng trigram. Chưa chứng minh recall cho fuzzy/phonetic. |
-| `famous_name` và alias | Match các mark đã biết qua token/substring. Full reference vẫn chạy danh sách famous của ruleset. | Chưa có reverse index hoàn chỉnh cho alias, sound-alike hoặc tín hiệu danh tiếng từ catalog. |
+| `catalog_fuzzy` | Dùng OSA và cận trên theo độ dài cho ruleset đã đối chứng. Fixture PostgreSQL có typo chỉ qua shortlist nhờ trigram biên từ. | Giữ full scope khi ruleset, scorer hoặc số event vượt phạm vi đã chứng minh. Vượt ngân sách so sánh chọn đầy đủ listing đó. |
+| `famous_name` và alias | Full reference chạy danh sách famous của ruleset nếu có. | Khi cấu hình chưa được đối chứng, chọn toàn scope để giữ độ phủ cho alias, sound-alike và tín hiệu toàn catalog. |
 | `geo_sport_combination`, `color_name_contains_mark`, `pure_color_description` và common words | Full reference vẫn dùng các rule ngữ cảnh và số đếm từ của từng catalog. | Hiệu ứng có thể lan sang listing không chứa mark đổi. |
 | Watchlist, profile, product relevance và Nice | Giữ context project chính thức trong scanner. Hint không loại theo class, thiếu product context hay từ thông dụng. | Đổi context làm checkpoint stale. |
-| Printed text và OCR | Dùng `design_text` và OCR đã lưu. Ảnh chưa đọc hoặc đọc lỗi làm rộng candidate và được tính incomplete. | Không khởi động OCR mới. |
+| Printed text và OCR | Dùng `design_text` và OCR đã lưu. OCR có chữ giữ full path vì scanner có thể khôi phục dấu cách nhờ catalog. Ảnh chưa đọc hoặc đọc lỗi được tính incomplete. | Không khởi động OCR mới. |
 | Customization và phân tích production | Đối chứng bằng đường deterministic `evaluate` cho listing chuẩn. | Dòng có Amazon Custom được đưa vào candidate nhưng tính incomplete. Các bước chỉ có trong `audit` chính thức nằm ngoài scope đối chứng. |
 
 Danh sách rule ở [RuleIds](../../../trademark-scanner/src/main/java/com/thanhdatpb/listingguard/trademark/config/RuleIds.java). Mọi đường chưa chứng minh độ phủ đều giữ full audit. `REMOVED_FROM_SNAPSHOT` không xác nhận tình trạng pháp lý. Shadow preview không đóng alert hiện có. Strict giữ audit evidence cũ và vẫn coi listing stale nếu generation thay đổi.
@@ -36,15 +36,15 @@ Slot PR 04 và khóa catalog điều phối runner với sync, diff và worker t
 
 Run giữ fingerprint nội dung, OCR, template, context và activation head. Tiếp tục với đúng khóa hoặc tạo experiment mới để thay scope. Drift làm kết quả dở dang stale. Alert preview gắn event với serial/mark đã quan sát. Run giữ tenant, project và account. Roster giữ seller được giao cùng ref audit tại lúc đóng băng. Khóa run/listing/event chặn preview trùng khi replay. Không lưu text listing, OCR, buyer hoặc raw findings. Schema chỉ tạo bảng và index khóa mới, có thể rollback binary bằng cách ngừng profile và giữ các bảng lịch sử.
 
-[Migration V124](../../../api/src/main/resources/db/migration/V124__trademark_shadow_audit.sql) [Slot PR 04](auto-sync-recovery.md) [Ngân sách VPS](../../architecture/vps-resource-budget.md)
+[Migration V124](../../../api/src/main/resources/db/migration/V124__trademark_shadow_audit.sql) [Metric V125 và so sánh trước/sau](../../quality/trademark/incremental-correctness.md) [Slot PR 04](auto-sync-recovery.md) [Ngân sách VPS](../../architecture/vps-resource-budget.md)
 
 ## Định nghĩa số đo
 
-Candidate recall là listing thực sự thay đổi theo full A/B đã được chọn chia số listing thay đổi. Finding recall so phần delta trước/sau tìm lại trong lượt candidate với delta full. Báo cáo đếm riêng thay đổi bất ngờ chỉ có trong lượt candidate. Critical recall chỉ tính HIGH mới hoặc đổi ở B. Mẫu số rỗng trả về null và dòng chưa đủ dữ liệu làm GO thất bại. Scan reduction là tỷ lệ lượt B có thể tiết kiệm nếu chỉ quét candidate. Chi phí thật của shadow gồm A, B và lượt B cho candidate. Peak RSS, spill, query count và tải VPS cần đo riêng.
+Candidate recall là listing thực sự thay đổi theo full A/B đã được chọn chia số listing thay đổi. Finding recall so phần delta trước/sau tìm lại trong lượt candidate với delta full. Báo cáo đếm riêng thay đổi bất ngờ chỉ có trong lượt candidate. Critical recall chỉ tính HIGH mới hoặc đổi ở B. V125 đo thêm delta evidence, metadata và risk cùng thời gian từng pha. Mẫu số rỗng trả về null và dòng chưa đủ dữ liệu làm GO thất bại. Scan reduction là tỷ lệ lượt B có thể tiết kiệm nếu chỉ quét candidate. Chi phí thật của shadow gồm A, B và lượt B cho candidate. Peak RSS của các tiến trình, spill và tải VPS cần đo riêng.
 
 Mục tiêu đề xuất là candidate recall ≥99,5%, zero missed critical HIGH, zero duplicate preview, zero cross-tenant leak, zero thay đổi audit hoặc strict gate và giảm ≥70% lượt B trên workload phù hợp. GO cho phép thử fixture. NO-GO cho production hoặc carry-forward evidence đến khi xác minh nguồn, serving, holdout và tài nguyên VPS.
 
-## Kết quả trên fixture
+## Kết quả lịch sử PR 06 trên fixture
 
 Fixture gồm 26 listing trong một account Etsy và hai listing đối chứng ngoài scope. Trong lượt PostgreSQL 16.16 tại Codex Cloud, full A/B thấy 4 listing thay đổi. Candidate chọn 4/26 và tìm lại cả 4 listing, 4/4 finding và 2/2 finding HIGH. Dự kiến giảm 22/26 lượt quét B (84,6%). Journal có 4 alert preview; mở lại cùng experiment giữ nguyên tổng. Không có audit, job audit hoặc project alert chính thức mới. Hai lượt cho cùng tổng hợp mất 1.540–3.235 ms từ lúc tạo tới checkpoint hoàn tất, gồm thời gian giữa hai lần gọi. Chỉ số này không dùng để định cỡ VPS.
 
