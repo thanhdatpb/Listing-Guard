@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "baseSha": "d5a5c791cf5f0b07713e7ded7cf8db93f03e48ec",
+  "environment": {
+    "kind": "Codex Cloud synthetic fixtures",
+    "jvm": "Java 21",
+    "cpuQuota": 4,
+    "memoryLimitGiB": 16
+  },
+  "quality": {
+    "run": {
+      "state": "COMPLETE",
+      "reason": null,
+      "population": 18,
+      "processed": 18,
+      "candidates": 16,
+      "incomplete": 0,
+      "affected": 14,
+      "foundCandidates": 14,
+      "findings": 15,
+      "foundFindings": 15,
+      "critical": 6,
+      "foundCritical": 6,
+      "unexpectedFindings": 0,
+      "alertPreviews": 15,
+      "attempts": 1,
+      "failures": 0,
+      "durationMillis": 50,
+      "servingVerification": "ISOLATED_SCANNER_ONLY",
+      "activationObservation": "DB_HEAD_OR_LOCAL_SCANNER_UNOBSERVED",
+      "fallback": "KEEP_EXISTING_FULL_AUDIT",
+      "extended": {
+        "affected": 16,
+        "foundCandidates": 16,
+        "evidence": {
+          "expected": 17,
+          "found": 17
+        },
+        "metadata": {
+          "expected": 2,
+          "found": 2
+        },
+        "risk": {
+          "expected": 14,
+          "found": 14
+        }
+      },
+      "telemetry": {
+        "candidateSqlCalls": 1,
+        "candidateSqlNanos": 813687,
+        "pictureSqlCalls": 18,
+        "pictureSqlNanos": 51993887,
+        "evidenceSqlCalls": 1,
+        "evidenceSqlNanos": 2491999,
+        "candidateNanos": 59969406,
+        "fullANanos": 471461898,
+        "fullBNanos": 533368859,
+        "candidateScanNanos": 322877151,
+        "batchNanos": 1837547777,
+        "breakdown": [
+          {
+            "reason": "COMPACT",
+            "field": "design_text",
+            "count": 1
+          },
+          {
+            "reason": "COMPACT",
+            "field": "title",
+            "count": 11
+          },
+          {
+            "reason": "FUZZY",
+            "field": "title",
+            "count": 3
+          },
+          {
+            "reason": "OCR_RESTORATION",
+            "field": "image_ocr",
+            "count": 1
+          }
+        ]
+      }
+    },
+    "fixtureSha256": "8e0a18f58e8fad0d8387ad3c04eaa1d57a73f8a233f4887eb7f898de4014d65a",
+    "added": 4,
+    "removed": 1,
+    "postgresql": "16.16 (Debian 16.16-1.pgdg13+1)",
+    "changed": 3,
+    "ruleset": "trademark-risk-2026-11b",
+    "duplicates": 0
+  },
+  "tier1SourceRecords": {
+    "import_ms": 1775,
+    "compare_work_ms": 228,
+    "resume_ms": 131,
+    "replay_ms": 38,
+    "event_bytes": 584584,
+    "projection_bytes": 344344,
+    "projection_index_bytes": 98304,
+    "wal_inserted_bytes": 1482304,
+    "recordsPerSnapshot": 1001,
+    "batchSize": 1000,
+    "projectionStageMillis": [
+      364,
+      326
+    ],
+    "jvmHeapPoolPeakBytes": {
+      "G1 Old Gen": 129039288,
+      "G1 Survivor Space": 10573720,
+      "G1 Eden Space": 44040192
+    }
+  }
+}

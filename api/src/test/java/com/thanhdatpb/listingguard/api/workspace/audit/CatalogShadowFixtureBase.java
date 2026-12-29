@@ -40,7 +40,7 @@ abstract class CatalogShadowFixtureBase extends ProjectAlertsBase {
     }
 
     CatalogShadow shadow() {
-        return new CatalogShadow(jdbc, transactions, lock, runtime, auditor, contexts, accounts, listings, templates, store, trademarkRulesets, normalizers, "test");
+        return new CatalogShadow(jdbc, transactions, lock, comparisons, runtime, auditor, contexts, accounts, listings, templates, store, trademarkRulesets, normalizers, "test");
     }
 
     CatalogShadow.Request request(long pair, World w, String name, int batches) {

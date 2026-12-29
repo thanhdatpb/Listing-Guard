@@ -5,12 +5,14 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.thanhdatpb.listingguard.api.trademark.AuditCatalogFixtures;
+import com.thanhdatpb.listingguard.api.trademark.HfSnapshotFixtures;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,6 +30,66 @@ class CatalogShadowQualityTest extends CatalogShadowFixtureBase {
     @DynamicPropertySource
     static void assetDirectory(DynamicPropertyRegistry registry) {
         registry.add("listing-guard.workspace.assets.directory", () -> ASSET_DIRECTORY);
+    }
+
+    @Test
+    void comparesReviewedHfSnapshotsWithFullPostgresReferenceAndNoOfficialWrites() throws Exception {
+        Path fixtures = Path.of("../eval/trademark/quality/tm-hf01");
+        var manifest = mapper.readTree(Files.readAllBytes(fixtures.resolve("manifest.json")));
+        byte[] bytes = Files.readAllBytes(fixtures.resolve("shadow-cases.json"));
+        assertThat(sha(bytes)).isEqualTo(manifest.path("shadowCases").path("sha256").asText());
+        var fixture = mapper.readTree(bytes);
+        assertThat(fixture.path("schemaVersion").asInt()).isOne();
+        World w = world();
+        var previous = HfSnapshotFixtures.write(directory, "a".repeat(40), LocalDate.of(2026, 1, 1),
+                HfSnapshotFixtures.COVERAGE, fixtureRecords(fixture.path("previous"))).importWith(importer, trademarkRulesets);
+        var candidate = HfSnapshotFixtures.write(directory, "b".repeat(40), LocalDate.of(2026, 1, 2),
+                HfSnapshotFixtures.COVERAGE, fixtureRecords(fixture.path("candidate"))).importWith(importer, trademarkRulesets);
+        var pair = comparisons.compare(previous, candidate, 1);
+        assertThat(pair.status()).isEqualTo("COMPLETE");
+        assertThat(pair.duplicates()).isZero();
+        var changeCounts = manifest.path("expectedChangeCounts");
+        assertThat(pair.added()).isEqualTo(changeCounts.path("added").asLong());
+        assertThat(pair.changed()).isEqualTo(changeCounts.path("changed").asLong());
+        assertThat(pair.removed()).isEqualTo(changeCounts.path("removed").asLong());
+        for (JsonNode sample : fixture.path("listings")) {
+            var listing = listing(w, sample.path("id").asText(), sample.path("title").asText());
+            if (sample.has("design")) {
+                jdbc.update("UPDATE workspace_listing SET design_text = ? WHERE client_id = ? AND id = ?",
+                        sample.path("design").asText(), w.client(), listing.id());
+            }
+            int position = 0;
+            for (JsonNode text : sample.path("ocr")) {
+                addQualityPicture(w, listing, position++, "DONE", text.asText());
+            }
+        }
+        insert(w.team(), w.shopB(), w.templateB(), "hf-cross-account", fields("Lunex", "fixture"), w.sellerB().getId());
+        var foreign = team();
+        var foreignShop = etsyShop(foreign, "Another HF fixture tenant");
+        insert(foreign, foreignShop, etsyTemplate(foreign, foreignShop), "hf-cross-tenant", fields("Lunex", "fixture"), null);
+        int audits = count("workspace_listing_audit");
+        int alerts = count("workspace_alert");
+        int jobs = count("workspace_audit_run");
+        var active = activations.current();
+        var request = request(pair.id(), w, "hf-quality", 2);
+        var result = shadow().run(request);
+        assertThat(result.state()).isEqualTo("COMPLETE");
+        assertThat(result.population()).isEqualTo(fixture.path("listings").size());
+        assertThat(result.foundCandidates()).isEqualTo(result.affected()).isPositive();
+        assertThat(result.foundFindings()).isEqualTo(result.findings()).isPositive();
+        assertThat(result.foundCritical()).isEqualTo(result.critical()).isPositive();
+        assertThat(result.extended().metadata().found()).isEqualTo(result.extended().metadata().expected()).isPositive();
+        assertThat(result.incomplete()).isZero();
+        assertThat(shadow().run(request)).isEqualTo(result);
+        assertThat(count("workspace_listing_audit")).isEqualTo(audits);
+        assertThat(count("workspace_alert")).isEqualTo(alerts);
+        assertThat(count("workspace_audit_run")).isEqualTo(jobs);
+        assertThat(activations.current()).isEqualTo(active);
+        verifyNoInteractions(mailer, mailSender);
+        mapper.writerWithDefaultPrettyPrinter().writeValue(Path.of("target/tm-hf01-shadow.json").toFile(),
+                Map.of("fixtureSha256", sha(bytes), "run", result,
+                        "ruleset", trademarkRulesets.ruleset().version(), "postgresql", jdbc.queryForObject("SHOW server_version", String.class),
+                        "added", pair.added(), "changed", pair.changed(), "removed", pair.removed(), "duplicates", pair.duplicates()));
     }
 
     @Test
@@ -289,6 +351,9 @@ class CatalogShadowQualityTest extends CatalogShadowFixtureBase {
                 row.set("nice_classes", record.path("classes"));
             } else {
                 row.putArray("nice_classes").add(25);
+            }
+            if (record.has("register")) {
+                row.set("register", record.path("register"));
             }
             lines.add(mapper.writeValueAsString(row));
         }

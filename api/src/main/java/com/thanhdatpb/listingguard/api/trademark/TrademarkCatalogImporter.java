@@ -9,6 +9,7 @@ import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import java.nio.file.Path;
 import java.sql.Date;
 import java.sql.Types;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -185,6 +186,12 @@ public class TrademarkCatalogImporter {
                 throw new IllegalStateException("Catalog version " + header.version() + " exists with other "
                         + "content; versions are never changed. Change the label in the manifest.");
             }
+            if (evidence != null && evidence.huggingFace() && !Boolean.TRUE.equals(jdbc.queryForObject("""
+                    SELECT EXISTS (SELECT 1 FROM trademark_catalog_snapshot
+                        WHERE catalog_id = ? AND source_identity = 'HF_RECONSTRUCTED' AND complete AND manifest_sha256 = ?)
+                    """, Boolean.class, ((Number) row.get("id")).longValue(), evidence.manifestSha256()))) {
+                throw HfSnapshotReview.refused("EXISTING_GENERATION_REQUIRES_NEW_LABEL");
+            }
             // an earlier import that did not count the words of the version (ADR-134) is counted now
             CatalogWordCounts.count(jdbc, ((Number) row.get("id")).longValue());
             return new Result(Outcome.ALREADY_IMPORTED, ((Number) row.get("id")).longValue(), header,
@@ -199,6 +206,10 @@ public class TrademarkCatalogImporter {
             stage.add(record);
         });
         stage.flush();
+        if (evidence != null && evidence.huggingFace()
+                && (scan.recordsRead() != evidence.expectedHfRecords() || scan.recordsRead() != scan.recordsKept())) {
+            throw HfSnapshotReview.refused("HF_RECORD_COUNT_OR_IMPORT_FILTER_MISMATCH");
+        }
         if (scan.recordsKept() == 0) {
             throw CatalogImport.nothingLeft(header.label());
         }
@@ -227,13 +238,18 @@ public class TrademarkCatalogImporter {
                     VALUES (?, ?, ?, ?, ?, ?, ?)""", id, source.key(), source.sourceName(), source.url(),
                     source.license(), Date.valueOf(source.sourceDate()), source.sha256());
         }
+        if (evidence != null) {
+            long started = System.nanoTime();
+            captureSnapshot(id, evidence, scan.recordsKept());
+            if (evidence.huggingFace()) {
+                log.info("Staged reviewed HF projection: {} serials, stage_ms={}", scan.recordsKept(),
+                        Duration.ofNanos(System.nanoTime() - started).toMillis());
+            }
+        }
         int inserted = jdbc.update(INSERT_ENTRIES, id);
         if (inserted != loaded) {
             throw new IllegalStateException("Catalog " + header.version() + ": " + inserted + " entries were written "
                     + "but " + loaded + " distinct marks were staged");
-        }
-        if (evidence != null) {
-            captureSnapshot(id, evidence, scan.recordsKept());
         }
         CatalogWordCounts.count(jdbc, id);
         return new Result(Outcome.IMPORTED, id, header, counts);
@@ -243,9 +259,9 @@ public class TrademarkCatalogImporter {
     private void captureSnapshot(long catalogId, CatalogSnapshotEvidence evidence, int kept) {
         jdbc.update("""
                 INSERT INTO trademark_catalog_snapshot
-                    (catalog_id, source_identity, source_revision, watermark, manifest_sha256, comparison_scope, coverage_prefix)
-                VALUES (?, 'USPTO_XML', ?, ?, ?, ?, ?::jsonb)""", catalogId, evidence.revision(), evidence.watermark(),
-                evidence.manifestSha256(), evidence.scopeSha256(), evidence.coveragePrefixJson());
+                    (catalog_id, source_identity, source_revision, watermark, manifest_sha256, comparison_scope, coverage_prefix, hf_evidence)
+                VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb)""", catalogId, evidence.sourceIdentity(), evidence.revision(), evidence.watermark(),
+                evidence.manifestSha256(), evidence.scopeSha256(), evidence.coveragePrefixJson(), evidence.hfEvidenceJson());
         int records = jdbc.update("""
                 INSERT INTO trademark_catalog_snapshot_record (catalog_id, serial, evidence)
                 SELECT ?, substr(g.source_id, 7), jsonb_strip_nulls(jsonb_build_object(
@@ -259,6 +275,9 @@ public class TrademarkCatalogImporter {
                 """.formatted(statusCase()), catalogId);
         // An invalid or duplicate serial cannot be compared, even if the existing scanner import can merge it.
         if (records != kept) {
+            if (evidence.huggingFace()) {
+                throw HfSnapshotReview.refused("HF_CONFLICTING_OR_INVALID_SERIAL");
+            }
             jdbc.update("DELETE FROM trademark_catalog_snapshot_record WHERE catalog_id = ?", catalogId);
         } else {
             jdbc.update("UPDATE trademark_catalog_snapshot SET records = ?, complete = true WHERE catalog_id = ?", records, catalogId);

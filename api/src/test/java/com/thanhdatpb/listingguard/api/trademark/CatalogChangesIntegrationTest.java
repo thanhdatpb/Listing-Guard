@@ -10,6 +10,7 @@ import com.thanhdatpb.listingguard.trademark.catalog.load.CatalogManifest;
 import com.thanhdatpb.listingguard.trademark.catalog.load.NormalizationIdentity;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -44,12 +45,159 @@ class CatalogChangesIntegrationTest {
 
     @Autowired JdbcTemplate jdbc;
     @Autowired TrademarkCatalogImporter importer;
+    @Autowired DataBundleImporter bundleImporter;
     @Autowired CatalogChanges changes;
     @Autowired CatalogActivations activations;
     @Autowired TrademarkRulesets rulesets;
     @Autowired TrademarkCatalogLock lock;
     @Autowired PlatformTransactionManager transactions;
     @TempDir Path dir;
+
+    @Test
+    void reviewedHfPairsKeepSerialEvidenceAndSeparateSourceNamespaces() throws Exception {
+        var original = List.of(row(1, "Luvex", "PENDING", 25), row(2, "Luvex", "REGISTERED", 25),
+                row(3, "Zorval", "REGISTERED", 25), row(4, "Marnovisk", "REGISTERED", 25));
+        var revised = List.of(row(1, "LUVEX", "REGISTERED", 21), original.get(1),
+                row(3, "Zorvax", "REGISTERED", 25), row(5, "Quornex", "REGISTERED", 25));
+        var first = HfSnapshotFixtures.write(dir, "a".repeat(40), FIRST, SCOPE, original);
+        String a = first.importWith(importer, rulesets);
+        assertThat(first.importWith(importer, rulesets)).isEqualTo(a);
+        String b = HfSnapshotFixtures.write(dir, "b".repeat(40), NEXT, SCOPE, revised).importWith(importer, rulesets);
+        String c = HfSnapshotFixtures.write(dir, "c".repeat(40), NEXT, SCOPE, revised).importWith(importer, rulesets);
+        String d = HfSnapshotFixtures.write(dir, "d".repeat(40), NEXT, BASE, revised).importWith(importer, rulesets);
+        var activation = activations.current();
+        var report = changes.compare(a, b, 2);
+        assertThat(report.status()).isEqualTo("COMPLETE");
+        assertThat(report.candidateEvidence()).contains("HF_RECONSTRUCTED", HfSnapshotReview.DATASET);
+        assertThat(report.added()).isOne();
+        assertThat(report.changed()).isEqualTo(2);
+        assertThat(report.removed()).isOne();
+        assertThat(report.duplicates()).isZero();
+        assertThat(changes.previewPair(report.id())).isPresent();
+        assertThat(events(report.id())).extracting(event -> event.get("serial"))
+                .containsExactly("90000001", "90000003", "90000004", "90000005");
+        assertThat(events(report.id()).get(2).get("after_status")).isNull();
+        assertThat(changes.compare(a, b, 1)).isEqualTo(report);
+        assertThat(changes.compare(b, c, 1).changed()).isZero();
+        assertThat(changes.compare(b, d, 1).reason()).isEqualTo("PROCESSING_SCOPE_MISMATCH");
+        assertThat(changes.compare(b, a, 1).reason()).isEqualTo("COVERAGE_MISMATCH");
+        String revisionConflict = HfSnapshotFixtures.write(dir, "b".repeat(40), NEXT, SCOPE, original)
+                .importWith(importer, rulesets);
+        assertThat(changes.compare(b, revisionConflict, 1).reason()).isEqualTo("HF_REVISION_CONTENT_MISMATCH");
+        var invalidNorm = HfSnapshotFixtures.write(dir, "d".repeat(40), NEXT, SCOPE, revised);
+        String normalizationMismatch = importer.importReviewedSnapshot(invalidNorm.entry(), dir,
+                new TextNormalizer(rulesets.ruleset().normalization()),
+                new NormalizationIdentity(normalization().packId(), "fixture-other", BASE),
+                invalidNorm.evidence(), () -> {}, 60).catalog().version();
+        assertThat(changes.compare(b, normalizationMismatch, 1).reason()).isEqualTo("NORMALIZATION_MISMATCH");
+        String xml = snapshot(FIRST, original);
+        assertThat(changes.compare(xml, b, 1).reason()).isEqualTo("SOURCE_NAMESPACE_MISMATCH");
+        assertThat(changes.compare(a, xml, 1).reason()).isEqualTo("SOURCE_NAMESPACE_MISMATCH");
+        String legacy = importSnapshot(FIRST, original, null, normalization());
+        assertThat(changes.compare(legacy, b, 1).reason()).isEqualTo("SNAPSHOT_EVIDENCE_UNAVAILABLE");
+        assertThat(activations.current()).isEqualTo(activation);
+    }
+
+    @Test
+    void reviewedHfImportRejectsInvalidEvidenceAndRollsBackIdentityErrors() throws Exception {
+        var row = row(1, "Luvex", "REGISTERED", 25);
+        for (var records : List.of(List.of(row, row), List.of(row, row(1, "Zorvax", "PENDING", 21)),
+                List.of(row.replace("90000001", "bad")), List.of(row.replace("\"source_id\":\"90000001\",", "")))) {
+            var fixture = HfSnapshotFixtures.write(dir, "a".repeat(40), FIRST, SCOPE, records);
+            long before = jdbc.queryForObject("SELECT count(*) FROM trademark_catalog_version", Long.class);
+            assertThatThrownBy(() -> fixture.importWith(importer, rulesets)).isInstanceOf(CatalogFormatException.class);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM trademark_catalog_version", Long.class)).isEqualTo(before);
+        }
+        var fixture = HfSnapshotFixtures.write(dir, "a".repeat(40), FIRST, SCOPE, List.of(row));
+        var path = dir.resolve(fixture.review());
+        var valid = Files.readString(path);
+        Files.writeString(path, valid.replace(FIRST.toString(), "unknown"));
+        assertThatThrownBy(fixture::evidence).hasMessageContaining("HF_WATERMARK_UNKNOWN");
+        Files.writeString(path, valid);
+        Files.writeString(dir.resolve(fixture.entry().sources().getFirst().file() + ".report.json"), "{}");
+        assertThatThrownBy(fixture::evidence).hasMessageContaining("HF_REVIEW_INTEGRITY");
+    }
+
+    @Test
+    void importCommandRequiresExplicitReviewAndLeavesLegacyCatalogUntouched() throws Exception {
+        var raw = Files.createDirectory(dir.resolve("raw"));
+        var fixture = HfSnapshotFixtures.write(raw, "a".repeat(40), FIRST, SCOPE,
+                List.of(row(1, "Luvex", "REGISTERED", 25)));
+        var source = fixture.entry().sources().getFirst();
+        Files.writeString(dir.resolve("manifest.yaml"), """
+                catalogs:
+                  - version: %s
+                    format_version: jsonl-2
+                    sources:
+                      - source_key: uspto
+                        file: %s
+                        source_name: synthetic HF
+                        url: %s
+                        license: synthetic
+                        source_date: %s
+                        sha256: %s
+                    filters:
+                      include_classes: [21, 25]
+                      include_status: [REGISTERED, PENDING]
+                """.formatted(fixture.entry().version(), source.file(), source.url(), source.sourceDate(), source.sha256()));
+        var runner = new TrademarkImportRunner(new TrademarkProperties(
+                "classpath:rulesets/trademark-risk-2026-11b.yaml", List.of("ETSY"), null, dir.toString()),
+                rulesets, importer, bundleImporter, lock);
+        var version = "--catalog=" + fixture.entry().version();
+        var review = "--hf-review=" + fixture.review();
+        var command = new org.springframework.boot.DefaultApplicationArguments(version);
+        var active = activations.current();
+        runner.run(command);
+        assertThatThrownBy(() -> runner.run(new org.springframework.boot.DefaultApplicationArguments(version, review)))
+                .hasMessageContaining("EXISTING_GENERATION_REQUIRES_NEW_LABEL");
+        assertThat(activations.current()).isEqualTo(active);
+    }
+
+    @Test
+    void hfComparisonResumesAtCommittedKeysetAndMeasuresTierOneSourceRecords() throws Exception {
+        var original = java.util.stream.IntStream.rangeClosed(1, 1001)
+                .mapToObj(i -> row(i, "Luvex", "PENDING", 25)).toList();
+        var modified = original.stream().map(row -> row.replace("PENDING", "REGISTERED")).toList();
+        String walStart = jdbc.queryForObject("SELECT pg_current_wal_insert_lsn()::text", String.class);
+        var pools = ManagementFactory.getMemoryPoolMXBeans();
+        pools.forEach(pool -> pool.resetPeakUsage());
+        long started = System.nanoTime();
+        var before = HfSnapshotFixtures.write(dir, "a".repeat(40), FIRST, SCOPE, original).importWith(importer, rulesets);
+        var after = HfSnapshotFixtures.write(dir, "b".repeat(40), NEXT, SCOPE, modified).importWith(importer, rulesets);
+        long importMillis = Duration.ofNanos(System.nanoTime() - started).toMillis();
+        assertThatThrownBy(() -> changes.compare(before, after, 3, () -> { throw new AssertionError("fixture interrupted"); }))
+                .isInstanceOf(AssertionError.class);
+        var checkpoint = changes.status(before, after).orElseThrow();
+        assertThat(checkpoint.status()).isEqualTo("CHECKPOINTED");
+        assertThat(checkpoint.compared()).isEqualTo(1000);
+        assertThat(checkpoint.cursor()).isEqualTo("90001000");
+        var restarted = new CatalogChanges(jdbc, lock, transactions);
+        started = System.nanoTime();
+        var result = restarted.compare(before, after, 1);
+        long resumeMillis = Duration.ofNanos(System.nanoTime() - started).toMillis();
+        assertThat(result.status()).isEqualTo("COMPLETE");
+        assertThat(result.changed()).isEqualTo(1001);
+        assertThat(result.duplicates()).isZero();
+        assertThat(eventCount(result.id())).isEqualTo(1001);
+        started = System.nanoTime();
+        assertThat(restarted.compare(before, after, 1)).isEqualTo(result);
+        long replayMillis = Duration.ofNanos(System.nanoTime() - started).toMillis();
+        long eventBytes = jdbc.queryForObject("""
+                SELECT sum(pg_column_size(e)) FROM trademark_catalog_change_preview e WHERE comparison_id = ?
+                """, Long.class, result.id());
+        long projectionBytes = jdbc.queryForObject("""
+                SELECT sum(pg_column_size(r)) FROM trademark_catalog_snapshot_record r
+                JOIN trademark_catalog_version v ON v.id = r.catalog_id WHERE v.version IN (?, ?)
+                """, Long.class, before, after);
+        long wal = jdbc.queryForObject("SELECT pg_wal_lsn_diff(pg_current_wal_insert_lsn(), ?::pg_lsn)::bigint",
+                Long.class, walStart);
+        long indexBytes = jdbc.queryForObject("SELECT pg_indexes_size('trademark_catalog_snapshot_record')", Long.class);
+        var heapPeaks = pools.stream().filter(pool -> pool.getType() == java.lang.management.MemoryType.HEAP)
+                .collect(java.util.stream.Collectors.toMap(pool -> pool.getName(), pool -> pool.getPeakUsage().getUsed()));
+        System.out.printf("TM-HF01 source tier: import_ms=%d compare_work_ms=%d resume_ms=%d replay_ms=%d event_bytes=%d "
+                        + "projection_bytes=%d projection_index_bytes=%d wal_inserted_bytes=%d jvm_heap_pool_peaks=%s%n",
+                importMillis, result.workingMillis(), resumeMillis, replayMillis, eventBytes, projectionBytes, indexBytes, wal, heapPeaks);
+    }
 
     @Test
     void recordsChangesBeforeMarkMergeAndPreviewsNeverPublish() throws Exception {
@@ -241,6 +389,7 @@ class CatalogChangesIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM trademark_catalog_snapshot WHERE catalog_id = ?", Long.class, retired))
                 .isZero();
         assertThat(changes.status(before, after)).contains(complete);
+        assertThat(changes.previewPair(complete.id())).isEmpty();
         assertThat(eventCount(complete.id())).isOne();
         String replacement = snapshot(NEXT, List.of(row(1, "Quartzloom", "REGISTERED", 25)));
         assertThat(changes.compare(before, replacement, 1).reason()).isEqualTo("PREVIOUS_UNAVAILABLE");
