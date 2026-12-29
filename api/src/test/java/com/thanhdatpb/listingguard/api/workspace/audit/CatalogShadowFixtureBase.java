@@ -75,7 +75,7 @@ abstract class CatalogShadowFixtureBase extends ProjectAlertsBase {
         return comparisons.compare(old, next, 1).id();
     }
 
-    private String importCatalog(LocalDate day, String prefix, List<String> records) throws Exception {
+    String importCatalog(LocalDate day, String prefix, List<String> records) throws Exception {
         String label = "shadow-" + UUID.randomUUID().toString().substring(0, 8);
         String name = label + ".jsonl";
         byte[] bytes = (String.join("\n", records) + "\n").getBytes(StandardCharsets.UTF_8);

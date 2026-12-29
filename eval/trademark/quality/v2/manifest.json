@@ -1,0 +1,70 @@
+{
+  "version": 2,
+  "baselineSha": "d3835f2bc8d640ac354cf335f47adca68d5cdd51",
+  "fixture": {
+    "path": "cases.json",
+    "sha256": "8e074fc88e40ddf63294cbd9267dac1862c9a310610a9ad6c4aec750732f75c3",
+    "seed": 240612,
+    "declaredCases": 34,
+    "generatedCases": 12,
+    "amazonControlCases": 1
+  },
+  "catalog": {
+    "namespacePairs": [
+      "XML compatible fixtures",
+      "Hugging Face compatible fixtures"
+    ],
+    "source": "synthetic records with identical semantic A/B payloads serialized by the XML and HF test import helpers",
+    "sourceWatermarks": [
+      "2026-01-01",
+      "2026-01-02"
+    ],
+    "normalizedFixtureSha256": {
+      "before": "1da302150eea519b332e78eae719d53c44a5f945511da9238e77c2a338547d59",
+      "after": "45946dc17f445d42e2f25c75607203960897a8194a9e6ea67aaf8295a99b9a7a"
+    },
+    "scannerGolden": {
+      "count": 102,
+      "sha256": "a1ba52903d48a527e9d1e058a2240b7cb58bb91dc806b8e78834013505dd6b5e",
+      "version": 1
+    }
+  },
+  "oracle": {
+    "version": "full-ab-plus-evidence-v125",
+    "normalization": "normalization-1",
+    "rulesets": [
+      {
+        "sha256": "5e2dbfc50b0f08f9a3382fd47ecd53b37c0ef3058231df146e83d4a79b496fe8",
+        "version": "trademark-risk-2026-11b"
+      },
+      {
+        "sha256": "9c0c942c64f62949f23bcc4a535b35c41a2b70d4f1ec22741e33baf9e2a3dd3f",
+        "version": "trademark-risk-2026-12n"
+      }
+    ],
+    "scannerReference": "Frozen v1 labels; exact/phrase/fuzzy, context and printed-text paths defined by each ruleset",
+    "shadowReference": "ListingAuditor.evaluate across both generations, then canonical finding/evidence/metadata/risk delta"
+  },
+  "scannerDatasetSha256": {
+    "amazon-us-pod-300-precision.v4.jsonl": "b4d3156536db6121a5074301a6338c4eb55537aba82640a5fc1ea6bce8266938",
+    "amazon-us-pod-400.v4.jsonl": "384af6d4ed4d554c3a32a3dee9769545eb166792f73e7cc31d81a524ee52bf50",
+    "amazon-us-pod-hard-150.v1.1.jsonl": "772934b83c9d2642fd34624e41f309338b5baad4891d62c46981feef9607d71e",
+    "heldout-2026-12.v1.jsonl": "86adc5da9e83bf416877514a587f93bfde36a0491db5b7e60ce674e75001e463",
+    "heldout-2027-01.v2.jsonl": "a49d13bb32103aeb4f7eebd1931251ef2220c8a9aa43215456220042096357f7",
+    "must-catch.jsonl": "6f4c4eadea1f81162a5c01415f52eeed8b753b0455202cb9b77105075e6699ef"
+  },
+  "metrics": {
+    "candidateRecall": "selected extended-affected listings / extended-affected listings",
+    "findingRecall": "matched changed finding keys / changed finding keys",
+    "highRecall": "matched HIGH keys / HIGH keys newly present in B",
+    "candidatePrecision": "selected extended-affected listings / candidates",
+    "potentialScanReduction": "1 - candidates / population",
+    "confidence": "95% two-sided Wilson intervals; empty denominators are null"
+  },
+  "limitations": [
+    "Each source and ruleset reuses the same fixture; cohorts are overlapping observations.",
+    "Publication decisions depend on official audits and are outside the shadow outcome.",
+    "Catalog identity and corpus are synthetic. No completeness, throughput SLA or legal inference from these figures.",
+    "Private adjudicated holdout and production runtime are unverified."
+  ]
+}

@@ -70,9 +70,10 @@ class CatalogShadowRunner implements ApplicationRunner {
             throw new IllegalStateException("Use a database role with write privileges limited to the shadow journal.");
         }
         String batches = value(arguments, "max-batches", "10");
+        boolean certifiedLongExact = List.of().equals(arguments.getOptionValues("certified-long-exact"));
         var request = new CatalogShadow.Request(Long.parseLong(value(arguments, "comparison", null)),
                 UUID.fromString(value(arguments, "tenant", null)), UUID.fromString(value(arguments, "account", null)),
-                value(arguments, "experiment", null), Integer.parseInt(batches));
+                value(arguments, "experiment", null), Integer.parseInt(batches), certifiedLongExact);
         boolean status = arguments.containsOption("status");
         var result = status ? shadow.status(request) : shadow.run(request);
         System.out.println(result);
