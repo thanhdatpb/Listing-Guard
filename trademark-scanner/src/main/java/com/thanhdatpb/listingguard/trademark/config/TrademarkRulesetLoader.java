@@ -631,6 +631,7 @@ public final class TrademarkRulesetLoader {
         // ADR-114: two optional keys; a ruleset without them looks up exactly what it compares fuzzily
         int exactTokens = section.optionalInteger("max_exact_tokens", ngram, 12, ngram);
         boolean preferLonger = section.optionalFlag("prefer_longer_mark", false);
+        boolean preserveHigh = section.optionalFlag("preserve_existing_high", false);
         int minChars = section.integer("fuzzy_min_chars", 1, 200);
         int maxChars = section.integer("fuzzy_max_chars", 1, 200);
         if (minChars > maxChars) {
@@ -646,7 +647,7 @@ public final class TrademarkRulesetLoader {
         int snippet = section.integer("max_snippet_chars", 1, 500);
         section.finish();
         return new TrademarkRuleset.Matching(fields, ngram, minChars, maxChars, candidate, finalThreshold, scoring,
-                snippet, exactTokens, preferLonger);
+                snippet, exactTokens, preferLonger, preserveHigh);
     }
 
     private static TrademarkRuleset.Lexicon parseLexicon(Section section, TextNormalizer normalizer) {

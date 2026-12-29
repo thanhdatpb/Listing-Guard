@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.trademark.rules;
 
+import com.thanhdatpb.listingguard.trademark.RiskLevel;
 import com.thanhdatpb.listingguard.trademark.config.RuleIds;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
 import java.util.ArrayList;
@@ -17,6 +18,9 @@ import java.util.TreeSet;
  * <p>With {@code prefer_longer_mark} (ADR-114) the two exact rules are one place in that order and the match of more words
  * comes first, so at equal risk a mark of several words is reported instead of the one-word mark inside it. A match of
  * higher risk still wins, whatever its length: no level is lowered by this.
+ *
+ * <p>With {@code preserve_existing_high}, established HIGH candidates keep priority over HIGH exact phrases outside
+ * the original window of {@code max_ngram_tokens}.
  */
 public final class Precedence {
 
@@ -28,6 +32,7 @@ public final class Precedence {
                                           List<String> fieldOrder) {
         Comparator<Candidate> strength = Comparator
                 .comparing((Candidate c) -> c.risk().ordinal()).reversed()
+                .thenComparing(c -> isExtendedHighPhrase(ruleset.matching(), c))
                 .thenComparingInt(c -> strengthIndex(ruleset, c.ruleId()))
                 .thenComparingInt(c -> longer(ruleset, c))
                 .thenComparing((Candidate c) -> c.score() == null ? 1.0 : c.score(), Comparator.reverseOrder())
@@ -82,6 +87,13 @@ public final class Precedence {
         }
         return ruleset.matching().preferLongerMark() && exact(ruleId)
                 ? Math.min(index(ruleset, RuleIds.CATALOG_EXACT), index(ruleset, RuleIds.CATALOG_PHRASE)) : index(ruleset, ruleId);
+    }
+
+    /** Give established HIGH candidates first claim on a span when the exact window grows. */
+    private static boolean isExtendedHighPhrase(TrademarkRuleset.Matching matching, Candidate candidate) {
+        return matching.preserveExistingHigh() && candidate.risk() == RiskLevel.HIGH
+                && RuleIds.CATALOG_PHRASE.equals(candidate.ruleId())
+                && candidate.tokenTo() - candidate.tokenFrom() + 1 > matching.maxNgramTokens();
     }
 
     /** Minus the words of an exact match, so that more words sort first; 0 for every other rule and ruleset. */
