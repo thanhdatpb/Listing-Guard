@@ -12,9 +12,10 @@ import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.SellerAccount;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceTemplates;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.NewFinding;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Level;
-import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
+import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -61,7 +62,8 @@ final class CatalogShadow {
     record Report(long id, String state, String reason, long population, long processed, long candidates,
                   long incomplete, long affected, long foundCandidates, long findings, long foundFindings,
                   long critical, long foundCritical, long unexpectedFindings, long alertPreviews, int attempts, int failures,
-                  long durationMillis, String servingVerification, String activationObservation, String fallback) {
+                  long durationMillis, String servingVerification, String activationObservation, String fallback,
+                  Extended extended, Telemetry telemetry) {
         Double candidateRecall() { return ratio(foundCandidates, affected); }
         Double findingRecall() { return ratio(foundFindings, findings); }
         Double criticalRecall() { return ratio(foundCritical, critical); }
@@ -69,18 +71,33 @@ final class CatalogShadow {
         String proposedGate() {
             return "COMPLETE".equals(state) && incomplete == 0 && affected > 0 && critical > 0
                     && candidateRecall() >= 0.995 && foundCritical == critical && foundFindings == findings
-                    && unexpectedFindings == 0 && scanReduction() >= 0.70 ? "FIXTURE_TARGETS_MET" : "NO_GO";
+                    && unexpectedFindings == 0 && scanReduction() >= 0.70
+                    && extended != null && extended.foundCandidates() == extended.affected()
+                    && extended.evidence().found() == extended.evidence().expected()
+                    && extended.metadata().found() == extended.metadata().expected()
+                    && extended.risk().found() == extended.risk().expected() ? "FIXTURE_TARGETS_MET" : "NO_GO";
         }
         private static Double ratio(long numerator, long denominator) {
             return denominator == 0 ? null : (double) numerator / denominator;
         }
     }
 
+    record Extended(long affected, long foundCandidates, ShadowEvidence.Counts evidence,
+                    ShadowEvidence.Counts metadata, ShadowEvidence.Counts risk) {}
+    record Breakdown(String reason, String field, long count) {}
+    record Telemetry(long candidateSqlCalls, long candidateSqlNanos, long pictureSqlCalls, long pictureSqlNanos,
+                     long evidenceSqlCalls, long evidenceSqlNanos,
+                     long candidateNanos, long fullANanos, long fullBNanos, long candidateScanNanos, long batchNanos,
+                     List<Breakdown> breakdown) {}
+
     private record Pair(String previous, String candidate, long previousId, long candidateId) {}
     private record Run(long id, String state, String key, int failures) {}
     private enum PreviewKind { CHANGED_EVIDENCE, NEW_RELEVANT, NEW_CRITICAL }
     private record Subject(UUID id, String expected, String current, boolean hasCustomization) {}
-    private record Before(Listing listing, boolean selected, boolean incompleteInput, ListingAuditor.Draft reference) {}
+    private record Before(Listing listing, ShadowCandidates.Selection selection, boolean incompleteInput,
+                          ListingAuditor.Draft reference, long candidateNanos, long pictureSqlNanos, long fullANanos) {}
+    private record Evaluated(Before before, ListingAuditor.Draft full, ListingAuditor.Draft shadow,
+                             long fullBNanos, long candidateScanNanos) {}
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
@@ -92,7 +109,7 @@ final class CatalogShadow {
     private final WorkspaceListings listings;
     private final WorkspaceTemplates templates;
     private final AuditStore auditStore;
-    private final TextNormalizer normalizer;
+    private final TrademarkRuleset ruleset;
     private final NormalizerRegistry normalizers;
     private final String configuration;
 
@@ -112,7 +129,7 @@ final class CatalogShadow {
         this.listings = listings;
         this.templates = templates;
         this.auditStore = auditStore;
-        this.normalizer = new TextNormalizer(rulesets.ruleset().normalization());
+        this.ruleset = rulesets.ruleset();
         this.configuration = configuration;
         this.normalizers = normalizers;
     }
@@ -150,22 +167,36 @@ final class CatalogShadow {
             return report(request, id);
         }
 
-        var hints = new ShadowCandidates(normalizer, jdbc.query("""
+        long sqlStart = System.nanoTime();
+        var events = jdbc.query("""
                 SELECT event_id, serial, previous_evidence->>'normalized_mark' AS before_mark,
                     candidate_evidence->>'normalized_mark' AS after_mark
                 FROM trademark_catalog_change_preview WHERE comparison_id = ? ORDER BY serial LIMIT ?
                 """, (rs, row) -> new ShadowCandidates.Event(rs.getString(1), rs.getString(2), rs.getString(3),
-                rs.getString(4)), request.comparisonId(), ShadowCandidates.MAX_EVENTS + 1));
+                rs.getString(4)), request.comparisonId(), ShadowCandidates.MAX_EVENTS + 1);
+        long sqlNanos = System.nanoTime() - sqlStart;
+        var hints = new ShadowCandidates(ruleset, runtime.scorerEnabled(), events);
 
         Run run = existing == null ? tx.execute(status -> initialize(request, seller, pair, hints)) : existing;
         if ("BLOCKED".equals(run.state()) || run.failures() >= MAX_FAILURES) {
             return report(request, run.id());
         }
-        jdbc.update("UPDATE trademark_shadow_run SET attempts = attempts + 1, updated_at = now() WHERE id = ?", run.id());
+        jdbc.update("""
+                UPDATE trademark_shadow_run SET attempts = attempts + 1, updated_at = now(),
+                    candidate_sql_calls = coalesce(candidate_sql_calls, 0) + 1,
+                    candidate_sql_nanos = coalesce(candidate_sql_nanos, 0) + ? WHERE id = ?
+                """, sqlNanos, run.id());
         long deadline = System.nanoTime() + BUDGET.toNanos();
         try {
             for (int i = 0; i < request.batches() && System.nanoTime() < deadline; i++) {
-                if (Boolean.TRUE.equals(tx.execute(status -> batch(request, run, pair, hints)))) {
+                if (Boolean.TRUE.equals(tx.execute(status -> {
+                    long start = System.nanoTime();
+                    boolean finished = batch(request, run, pair, hints);
+                    jdbc.update("""
+                            UPDATE trademark_shadow_run SET batch_nanos = coalesce(batch_nanos, 0) + ? WHERE id = ?
+                            """, System.nanoTime() - start, run.id());
+                    return finished;
+                }))) {
                     break;
                 }
             }
@@ -183,7 +214,7 @@ final class CatalogShadow {
     private Run initialize(Request request, SellerAccount seller, Pair pair, ShadowCandidates hints) {
         String observation = observation();
         long id = insert(request, seller, contextKey(seller, pair), "CHECKPOINTED",
-                hints.widened() ? "EVENT_LIMIT_FULL_SCOPE" : null, observation);
+                hints.scopeFallback(), observation);
         int count = jdbc.update("""
                 INSERT INTO trademark_shadow_listing (run_id, listing_id, input_stamp, previous_audit_run, seller_id)
                 SELECT ?, l.id, %s, official.run_id, l.owner_account_id
@@ -215,7 +246,7 @@ final class CatalogShadow {
             jdbc.update("""
                     UPDATE trademark_shadow_run SET cursor_id = ?, state = 'CHECKPOINTED', updated_at = now(),
                         reason = ? WHERE id = ?
-                    """, page.getLast().id(), hints.widened() ? "EVENT_LIMIT_FULL_SCOPE" : null, run.id());
+                    """, page.getLast().id(), hints.scopeFallback(), run.id());
         }
         if (page.size() == PAGE) {
             return false;
@@ -228,7 +259,7 @@ final class CatalogShadow {
                     WHERE s.run_id = ? AND s.input_stamp IS DISTINCT FROM current.stamp)
                 """.formatted(STAMP, CREATED_SCOPE), Boolean.class, request.client(), request.account(), run.id()));
         mark(run.id(), drift ? "STALE" : "COMPLETE",
-                drift ? "LISTING_EVIDENCE_CHANGED" : hints.widened() ? "EVENT_LIMIT_FULL_SCOPE" : null);
+                drift ? "LISTING_EVIDENCE_CHANGED" : hints.scopeFallback());
         return true;
     }
 
@@ -253,23 +284,65 @@ final class CatalogShadow {
         var before = new ArrayList<Before>(page.size());
         for (Subject subject : page) {
             Listing listing = listings.find(request.client(), subject.id()).orElseThrow();
+            long start = System.nanoTime();
             var pictures = auditStore.pictures(request.client(), subject.id());
+            long pictureSqlNanos = System.nanoTime() - start;
             var normalized = normalizers.get(seller.marketplace().name()).normalize(listing.fields());
             var input = TrademarkCheckService.input(normalized, null);
-            var texts = new ArrayList<>(input.tags());
-            texts.addAll(input.bulletPoints());
-            java.util.Collections.addAll(texts, input.title(), input.brand(), input.description(), input.searchTerms(), input.category());
-            var old = auditor.evaluate(env(seller, listing, previous), listing);
+            var fields = new ArrayList<ShadowCandidates.Field>();
+            input.tags().forEach(tag -> fields.add(new ShadowCandidates.Field("tags", tag)));
+            input.bulletPoints().forEach(bullet -> fields.add(new ShadowCandidates.Field("bullet_points", bullet)));
+            fields.add(new ShadowCandidates.Field("title", input.title()));
+            fields.add(new ShadowCandidates.Field("brand", input.brand()));
+            fields.add(new ShadowCandidates.Field("description", input.description()));
+            fields.add(new ShadowCandidates.Field("search_terms", input.searchTerms()));
+            var selected = hints.select(fields, listing.designText(), pictures, subject.hasCustomization());
             boolean incompleteInput = subject.hasCustomization() || ShadowCandidates.unread(pictures);
-            before.add(new Before(listing, incompleteInput || hints.selects(texts, listing.designText(), pictures), incompleteInput, old));
+            long candidateNanos = System.nanoTime() - start;
+            start = System.nanoTime();
+            var old = auditor.evaluate(env(seller, listing, previous), listing);
+            before.add(new Before(listing, selected, incompleteInput, old, candidateNanos, pictureSqlNanos, System.nanoTime() - start));
         }
         AuditContexts.Context candidate = context(seller, pair.candidate(), pair.candidateId());
+        var evaluated = new ArrayList<Evaluated>(before.size());
+        var serials = new HashSet<String>();
         for (Before old : before) {
             var env = env(seller, old.listing(), candidate);
+            long start = System.nanoTime();
             var fullReference = auditor.evaluate(env, old.listing());
-            var shadow = old.selected() ? auditor.evaluate(env, old.listing()) : null;
-            recordResult(run, seller, hints, old, fullReference, shadow);
+            long fullNanos = System.nanoTime() - start;
+            start = System.nanoTime();
+            var shadow = old.selection().selected() ? auditor.evaluate(env, old.listing()) : null;
+            evaluated.add(new Evaluated(old, fullReference, shadow, fullNanos, shadow == null ? 0 : System.nanoTime() - start));
+            serials.addAll(ShadowEvidence.serials(findings(old.reference())));
+            serials.addAll(ShadowEvidence.serials(findings(fullReference)));
+            if (shadow != null) {
+                serials.addAll(ShadowEvidence.serials(findings(shadow)));
+            }
         }
+        Set<String> changed = changedEvidence(run, request.comparisonId(), serials);
+        evaluated.forEach(result -> recordResult(run, seller, hints, result, changed));
+    }
+
+    private Set<String> changedEvidence(long run, long comparison, Set<String> serials) {
+        if (serials.isEmpty()) {
+            return Set.of();
+        }
+        long start = System.nanoTime();
+        var changed = jdbc.query("""
+                SELECT serial FROM trademark_catalog_change_preview
+                WHERE comparison_id = ? AND serial = ANY (?)
+                  AND previous_evidence IS NOT NULL AND candidate_evidence IS NOT NULL
+                  AND previous_fingerprint IS DISTINCT FROM candidate_fingerprint
+                """, ps -> {
+                    ps.setLong(1, comparison);
+                    ps.setArray(2, ps.getConnection().createArrayOf("text", serials.toArray()));
+                }, (rs, row) -> rs.getString(1));
+        jdbc.update("""
+                UPDATE trademark_shadow_run SET evidence_sql_calls = coalesce(evidence_sql_calls, 0) + 1,
+                    evidence_sql_nanos = coalesce(evidence_sql_nanos, 0) + ? WHERE id = ?
+                """, System.nanoTime() - start, run);
+        return Set.copyOf(changed);
     }
 
     private ListingAuditor.Env env(SellerAccount account, Listing listing, AuditContexts.Context context) {
@@ -277,16 +350,19 @@ final class CatalogShadow {
         return auditor.env(account.clientId(), account.id(), account.marketplace(), template, context, Map::of);
     }
 
-    private void recordResult(long run, SellerAccount seller, ShadowCandidates hints, Before old,
-                              ListingAuditor.Draft full, ListingAuditor.Draft shadow) {
+    private void recordResult(long run, SellerAccount seller, ShadowCandidates hints, Evaluated evaluated,
+                              Set<String> changedSerials) {
+        Before old = evaluated.before();
+        ListingAuditor.Draft full = evaluated.full();
+        ListingAuditor.Draft shadow = evaluated.shadow();
         boolean incomplete = old.incompleteInput() || !old.reference().trademarkRan() || !full.trademarkRan()
                 || (shadow != null && !shadow.trademarkRan())
                 || full.findings().stream().anyMatch(f -> ListingAuditor.PICTURE_PACK.equals(f.pack()));
         Map<String, NewFinding> previous = findings(old.reference());
         Map<String, NewFinding> after = findings(full);
         Map<String, NewFinding> incremental = shadow == null ? previous : findings(shadow);
-        Set<String> expected = delta(previous.keySet(), after.keySet());
-        Set<String> found = delta(previous.keySet(), incremental.keySet());
+        Set<String> expected = ShadowEvidence.symmetricDifference(previous.keySet(), after.keySet());
+        Set<String> found = ShadowEvidence.symmetricDifference(previous.keySet(), incremental.keySet());
         int reference = incomplete ? 0 : expected.size();
         int matches = incomplete ? 0 : (int) expected.stream().filter(found::contains).count();
         int unexpected = incomplete ? 0 : (int) found.stream().filter(key -> !expected.contains(key)).count();
@@ -294,14 +370,27 @@ final class CatalogShadow {
                 .filter(key -> after.get(key).level() == Level.HIGH).count();
         int matchedCritical = incomplete ? 0 : (int) after.keySet().stream().filter(expected::contains)
                 .filter(key -> after.get(key).level() == Level.HIGH && found.contains(key)).count();
+        var fullDelta = ShadowEvidence.compare(previous, after, incomplete ? Set.of() : changedSerials);
+        var shadowDelta = ShadowEvidence.compare(previous, incremental, incomplete || shadow == null ? Set.of() : changedSerials);
+        var evidence = ShadowEvidence.counts(fullDelta.evidence(), shadowDelta.evidence());
+        var metadata = ShadowEvidence.counts(fullDelta.metadata(), shadowDelta.metadata());
+        var risk = ShadowEvidence.riskCounts(fullDelta, shadowDelta);
         UUID listing = old.listing().id();
         jdbc.update("""
                 UPDATE trademark_shadow_listing SET selected = ?, incomplete = ?, affected = ?, reference_findings = ?,
                     matched_findings = ?, reference_critical = ?, matched_critical = ?, unexpected_findings = ?, result_fingerprint = ?,
-                    shadow_fingerprint = ? WHERE run_id = ? AND listing_id = ?
-                """, old.selected(), incomplete, reference > 0, reference, matches, critical, matchedCritical, unexpected,
-                AuditHasher.analysis(new TreeSet<>(after.keySet())),
-                shadow == null ? null : AuditHasher.analysis(new TreeSet<>(incremental.keySet())), run, listing);
+                    shadow_fingerprint = ?, extended_affected = ?, evidence_expected = ?, evidence_found = ?,
+                    metadata_expected = ?, metadata_found = ?, risk_expected = ?, risk_found = ?,
+                    candidate_reason = ?, candidate_field = ?, candidate_nanos = ?, picture_sql_nanos = ?, full_a_nanos = ?, full_b_nanos = ?,
+                    candidate_scan_nanos = ? WHERE run_id = ? AND listing_id = ?
+                """, old.selection().selected(), incomplete, reference > 0, reference, matches, critical, matchedCritical,
+                unexpected, AuditHasher.analysis(new TreeSet<>(after.keySet())),
+                shadow == null ? null : AuditHasher.analysis(new TreeSet<>(incremental.keySet())),
+                !incomplete && fullDelta.affected(), incomplete ? 0 : evidence.expected(), incomplete ? 0 : evidence.found(),
+                incomplete ? 0 : metadata.expected(), incomplete ? 0 : metadata.found(),
+                incomplete ? 0 : risk.expected(), incomplete ? 0 : risk.found(),
+                old.selection().reason().name(), old.selection().field(), old.candidateNanos(), old.pictureSqlNanos(), old.fullANanos(),
+                evaluated.fullBNanos(), evaluated.candidateScanNanos(), run, listing);
 
         if (!incomplete && shadow != null && seller.projectId() != null) {
             Map<String, PreviewKind> previews = new LinkedHashMap<>();
@@ -331,16 +420,6 @@ final class CatalogShadow {
         return result;
     }
 
-    private static Set<String> delta(Set<String> before, Set<String> after) {
-        Set<String> result = new TreeSet<>(before);
-        for (String key : after) {
-            if (!result.add(key)) {
-                result.remove(key);
-            }
-        }
-        return result;
-    }
-
     private AuditContexts.Context context(SellerAccount seller, String version, long catalogId) {
         if (runtime.serveForPreview(version).state() != TrademarkCatalogRuntime.State.READY
                 || runtime.serving(seller.marketplace().name()).catalogVersionId() != catalogId) {
@@ -358,7 +437,7 @@ final class CatalogShadow {
         String left = runtime.serving(seller.marketplace().name()).fingerprint().value();
         var b = context(seller, pair.candidate(), pair.candidateId());
         String right = runtime.serving(seller.marketplace().name()).fingerprint().value();
-        return AuditHasher.analysis(List.of("shadow-v1", a.key(), left, b.key(), right, Objects.toString(seller.projectId(), ""),
+        return AuditHasher.analysis(List.of("shadow-v2", a.key(), left, b.key(), right, Objects.toString(seller.projectId(), ""),
                 Long.toString(head()), configuration));
     }
 
@@ -426,6 +505,18 @@ final class CatalogShadow {
     }
 
     private Report report(Request request, long run) {
+        // The operator can ask for status during a batch. Read counters and breakdown at one checkpoint.
+        return tx.execute(status -> reportAtCheckpoint(request, run));
+    }
+
+    private Report reportAtCheckpoint(Request request, long run) {
+        var breakdown = jdbc.query("""
+                SELECT s.candidate_reason, s.candidate_field, count(*)
+                FROM trademark_shadow_listing s JOIN trademark_shadow_run r ON r.id = s.run_id
+                WHERE r.id = ? AND r.client_id = ? AND r.account_id = ? AND s.selected
+                  AND s.candidate_reason IS NOT NULL
+                GROUP BY s.candidate_reason, s.candidate_field ORDER BY s.candidate_reason, s.candidate_field
+                """, (rs, row) -> new Breakdown(rs.getString(1), rs.getString(2), rs.getLong(3)), run, request.client(), request.account());
         return jdbc.queryForObject("""
                 SELECT r.state, r.reason, r.attempts, r.failures, r.serving_observation,
                     (extract(epoch FROM r.updated_at - r.created_at) * 1000)::bigint AS elapsed,
@@ -435,13 +526,33 @@ final class CatalogShadow {
                     coalesce(sum(s.reference_findings), 0) AS ref, coalesce(sum(s.matched_findings), 0) AS matched,
                     coalesce(sum(s.reference_critical), 0) AS critical, coalesce(sum(s.matched_critical), 0) AS matched_critical,
                     coalesce(sum(s.unexpected_findings), 0) AS unexpected,
-                    (SELECT count(*) FROM trademark_shadow_alert_preview p WHERE p.run_id = r.id) AS alerts
+                    (SELECT count(*) FROM trademark_shadow_alert_preview p WHERE p.run_id = r.id) AS alerts,
+                    count(s.extended_affected) AS measured,
+                    count(*) FILTER (WHERE s.extended_affected) AS extended_affected,
+                    count(*) FILTER (WHERE s.extended_affected AND s.selected) AS extended_found,
+                    sum(s.evidence_expected) AS evidence_expected, sum(s.evidence_found) AS evidence_found,
+                    sum(s.metadata_expected) AS metadata_expected, sum(s.metadata_found) AS metadata_found,
+                    sum(s.risk_expected) AS risk_expected, sum(s.risk_found) AS risk_found,
+                    r.candidate_sql_calls, r.candidate_sql_nanos, r.evidence_sql_calls, r.evidence_sql_nanos, r.batch_nanos,
+                    sum(s.candidate_nanos) AS candidate_nanos, sum(s.full_a_nanos) AS full_a_nanos,
+                    count(s.picture_sql_nanos) AS picture_sql_calls, sum(s.picture_sql_nanos) AS picture_sql_nanos,
+                    sum(s.full_b_nanos) AS full_b_nanos, sum(s.candidate_scan_nanos) AS candidate_scan_nanos
                 FROM trademark_shadow_run r LEFT JOIN trademark_shadow_listing s ON s.run_id = r.id
                 WHERE r.id = ? AND r.client_id = ? AND r.account_id = ? GROUP BY r.id
                 """, (rs, row) -> new Report(run, rs.getString("state"), rs.getString("reason"), rs.getLong("population"),
                 rs.getLong("processed"), rs.getLong("candidates"), rs.getLong("incomplete"), rs.getLong("affected"), rs.getLong("found"),
                 rs.getLong("ref"), rs.getLong("matched"), rs.getLong("critical"), rs.getLong("matched_critical"), rs.getLong("unexpected"), rs.getLong("alerts"),
                 rs.getInt("attempts"), rs.getInt("failures"), rs.getLong("elapsed"),
-                "ISOLATED_SCANNER_ONLY", rs.getString("serving_observation"), "KEEP_EXISTING_FULL_AUDIT"), run, request.client(), request.account());
+                "ISOLATED_SCANNER_ONLY", rs.getString("serving_observation"), "KEEP_EXISTING_FULL_AUDIT",
+                rs.getLong("measured") == 0 ? null : new Extended(rs.getLong("extended_affected"), rs.getLong("extended_found"),
+                        new ShadowEvidence.Counts(rs.getInt("evidence_expected"), rs.getInt("evidence_found")),
+                        new ShadowEvidence.Counts(rs.getInt("metadata_expected"), rs.getInt("metadata_found")),
+                        new ShadowEvidence.Counts(rs.getInt("risk_expected"), rs.getInt("risk_found"))),
+                rs.getObject("candidate_sql_calls") == null ? null : new Telemetry(rs.getLong("candidate_sql_calls"),
+                        rs.getLong("candidate_sql_nanos"), rs.getLong("picture_sql_calls"), rs.getLong("picture_sql_nanos"),
+                        rs.getLong("evidence_sql_calls"), rs.getLong("evidence_sql_nanos"),
+                        rs.getLong("candidate_nanos"), rs.getLong("full_a_nanos"), rs.getLong("full_b_nanos"),
+                        rs.getLong("candidate_scan_nanos"), rs.getLong("batch_nanos"), List.copyOf(breakdown))),
+                run, request.client(), request.account());
     }
 }

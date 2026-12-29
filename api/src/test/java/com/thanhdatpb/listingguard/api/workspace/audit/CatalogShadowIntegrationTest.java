@@ -140,6 +140,30 @@ class CatalogShadowIntegrationTest extends CatalogShadowFixtureBase {
         }
         assertThat(jdbc.queryForObject("SELECT count(*) FROM trademark_shadow_alert_preview WHERE run_id = ? AND listing_id = ?",
                 Long.class, report.id(), removed.id())).isZero();
+        assertThat(report.extended().metadata()).isEqualTo(new ShadowEvidence.Counts(2, 2));
+        assertThat(report.extended().evidence().found()).isEqualTo(report.extended().evidence().expected());
+        assertThat(report.telemetry().breakdown()).anySatisfy(row -> {
+            assertThat(row.reason()).isEqualTo("UNREAD_OCR");
+            assertThat(row.count()).isOne();
+        });
+        assertThat(shadow().run(request(pair, w, "catalog-transitions", 1))).isEqualTo(report);
+    }
+
+    @Test
+    void checkpointFromAnEarlierOracleCannotMixResultsWithTheCurrentOracle() throws Exception {
+        World w = world();
+        long pair = pair();
+        for (int index = 0; index < 21; index++) {
+            listing(w, "previous-oracle-" + index, "Zephyr Quince");
+        }
+        var request = request(pair, w, "previous-oracle", 1);
+        var checkpoint = shadow().run(request);
+        assertThat(checkpoint.state()).isEqualTo("CHECKPOINTED");
+        jdbc.update("UPDATE trademark_shadow_run SET context_key = ? WHERE id = ?", "previous-oracle-context", checkpoint.id());
+        var stale = shadow().run(request);
+        assertThat(stale.state()).isEqualTo("STALE");
+        assertThat(stale.reason()).isEqualTo("CONTEXT_OR_ACTIVATION_CHANGED");
+        assertThat(stale.processed()).isEqualTo(20);
     }
 
     @Test

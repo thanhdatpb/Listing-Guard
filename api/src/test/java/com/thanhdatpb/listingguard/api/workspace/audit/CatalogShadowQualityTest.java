@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.thanhdatpb.listingguard.api.trademark.AuditCatalogFixtures;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceModels.Listing;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
+import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -90,12 +92,23 @@ class CatalogShadowQualityTest extends CatalogShadowFixtureBase {
         var request = request(comparison, w, name, performance ? 50 : 1);
         var worker = shadow();
         List<Long> checkpointNanos = new ArrayList<>();
+        String walStart = performance ? jdbc.queryForObject("SELECT pg_current_wal_insert_lsn()::text", String.class) : null;
+        var pools = ManagementFactory.getMemoryPoolMXBeans();
+        if (performance) {
+            pools.forEach(pool -> pool.resetPeakUsage());
+        }
         CatalogShadow.Report report;
         do {
             long start = System.nanoTime();
             report = worker.run(request);
             checkpointNanos.add(System.nanoTime() - start);
         } while ("CHECKPOINTED".equals(report.state()) && checkpointNanos.size() < 4);
+        var peakPools = new LinkedHashMap<String, Long>();
+        if (performance) {
+            pools.forEach(pool -> peakPools.put(pool.getName(), pool.getPeakUsage().getUsed()));
+        }
+        Long walBytes = performance ? jdbc.queryForObject(
+                "SELECT pg_wal_lsn_diff(pg_current_wal_insert_lsn(), ?::pg_lsn)::bigint", Long.class, walStart) : null;
         assertThat(report.state()).isEqualTo(incompatible ? "BLOCKED" : "COMPLETE");
         assertThat(report.population()).isEqualTo(incompatible ? 0 : performance ? 1000 : cases.size());
         assertThat(report.processed()).isEqualTo(report.population());
@@ -124,26 +137,106 @@ class CatalogShadowQualityTest extends CatalogShadowFixtureBase {
         result.put("qualityGate", report.proposedGate());
         result.put("checkpointNanos", checkpointNanos);
         result.put("replayNanos", replayNanos);
+        if (performance) {
+            result.put("jvmPoolPeakBytes", peakPools);
+            result.put("walInsertedBytes", walBytes);
+            result.put("queryPlans", Map.of(
+                    "events", jdbc.queryForList("""
+                            EXPLAIN (COSTS OFF) SELECT event_id FROM trademark_catalog_change_preview
+                            WHERE comparison_id = ? ORDER BY serial LIMIT 513
+                            """, String.class, comparison),
+                    "keyset", jdbc.queryForList("""
+                            EXPLAIN (COSTS OFF) SELECT listing_id, input_stamp FROM trademark_shadow_listing
+                            WHERE run_id = ? AND listing_id > '00000000-0000-0000-0000-000000000000'
+                            ORDER BY listing_id LIMIT 20
+                            """, String.class, runId)));
+            result.put("journalIndexBytes", jdbc.queryForObject(
+                    "SELECT pg_indexes_size('trademark_shadow_listing')", Long.class));
+        }
         result.put("journalTupleBytes", jdbc.queryForObject("""
                 SELECT coalesce(sum(pg_column_size(s)), 0) FROM trademark_shadow_listing s WHERE run_id = ?
                 """, Long.class, runId));
         if (!performance) {
             var rows = jdbc.queryForList("""
                     SELECT l.sku AS id, l.id AS listing_id, s.selected, s.incomplete, s.affected, s.reference_findings, s.matched_findings,
-                           s.reference_critical, s.matched_critical, s.unexpected_findings
+                           s.reference_critical, s.matched_critical, s.unexpected_findings,
+                           s.extended_affected, s.evidence_expected, s.evidence_found, s.metadata_expected, s.metadata_found,
+                           s.risk_expected, s.risk_found, s.candidate_reason, s.candidate_field
                     FROM trademark_shadow_listing s JOIN workspace_listing l ON l.id = s.listing_id
                     WHERE s.run_id = ? AND l.client_id = ? AND l.account_id = ? ORDER BY l.sku
                     """, runId, w.client(), w.shopA().id());
             annotateQualityRows(w, comparison, rows, cases);
             assertThat(rows).hasSize((int) report.population());
             if ("catalog-deltas".equals(name)) {
-                assertThat(rows).anySatisfy(row -> {
-                    assertThat(row).containsEntry("id", "ocr").containsEntry("affected", true);
-                });
+                assertThat(caseOf(rows, "ocr")).containsEntry("affected", true);
+                assertThat(caseOf(rows, "substitution")).containsEntry("selected", true).containsEntry("matched_findings", 1);
+                assertThat(caseOf(rows, "substitution-control")).containsEntry("affected", false).containsEntry("selected", false);
+                assertThat(caseOf(rows, "stable")).containsEntry("extended_affected", false);
+                for (String id : List.of("class", "status")) {
+                    assertThat(caseOf(rows, id)).containsEntry("affected", false).containsEntry("reference_findings", 0)
+                            .containsEntry("metadata_found", 1).containsEntry("extended_affected", true);
+                }
+                assertThat(caseOf(rows, "removed")).containsEntry("metadata_expected", 0).containsEntry("extended_affected", true);
             }
             result.put("cases", rows);
         }
         return result;
+    }
+
+    @Test
+    void forwardPostgresFindingsRetainCandidatesAcrossEditsAndInputSurfaces() throws Exception {
+        World w = world();
+        String old = AuditCatalogFixtures.registered("Varnolisk", "90000001");
+        long comparison = pairWith(List.of(old), List.of(old,
+                AuditCatalogFixtures.registered("Luvex", "90000007"),
+                AuditCatalogFixtures.registered("Zephyr Quince", "90000006"),
+                AuditCatalogFixtures.registered("Krelvonatrix", "90000008")));
+
+        var mutations = Map.ofEntries(Map.entry("substitution", "Lunex"), Map.entry("insertion", "Luvvex"),
+                Map.entry("deletion", "Luvx"), Map.entry("transposition", "Luevx"),
+                Map.entry("prefix", "Zuvex"), Map.entry("suffix", "Luvez"),
+                Map.entry("long-edit", "Krelvonamrix"), Map.entry("long-deletion", "Krelvontrix"),
+                Map.entry("long-transposition", "Krelvnoatrix"), Map.entry("split", "Lu vex"),
+                Map.entry("joined", "ZephyrQuince"), Map.entry("punctuation", "Zephyr–Quince"),
+                Map.entry("diacritics", "Lu\u0301vex"), Map.entry("unicode-compatibility", "Ｌｕｖｅｘ"),
+                Map.entry("phonetic-only-control", "Zefir Kwins"));
+        mutations.forEach((id, value) -> listing(w, id, value));
+        for (int position = 0; position < "Luvex".length(); position++) {
+            String token = "Luvex".substring(0, position) + "q" + "Luvex".substring(position + 1);
+            listing(w, "generated-substitution-" + position, token);
+        }
+        var typed = listing(w, "typed", "Ivory mug");
+        jdbc.update("UPDATE workspace_listing SET design_text = 'Lunex' WHERE client_id = ? AND id = ?", w.client(), typed.id());
+        var ocr = listing(w, "multi-ocr", "Ivory shirt");
+        addQualityPicture(w, ocr, 0, "DONE", "Lunex");
+        addQualityPicture(w, ocr, 1, "DONE", "ZE PH YR QUINCE");
+        var multiple = fields("Luvex mug", "Lunex in the design");
+        multiple.putArray("tags").add("Krelvonamrix");
+        insert(w.team(), w.shopA(), w.templateA(), "multiple-fields", multiple, w.sellerA().getId());
+
+        var report = shadow().run(request(comparison, w, "fuzzy-edits-and-fields", 3));
+        assertThat(report.state()).isEqualTo("COMPLETE");
+        var rows = jdbc.queryForList("""
+                SELECT l.sku AS id, s.affected, s.selected, s.reference_findings, s.matched_findings, s.candidate_reason
+                FROM trademark_shadow_listing s JOIN workspace_listing l ON l.id = s.listing_id
+                WHERE s.run_id = ? AND l.client_id = ? AND l.account_id = ?
+                """, report.id(), w.client(), w.shopA().id());
+        for (String id : List.of("substitution", "insertion", "prefix", "suffix", "long-edit", "long-deletion", "long-transposition", "split", "joined",
+                "punctuation", "diacritics", "unicode-compatibility", "typed", "multi-ocr", "multiple-fields")) {
+            assertThat(caseOf(rows, id)).as(id).containsEntry("affected", true);
+        }
+        for (Map<String, Object> row : rows) {
+            if (Boolean.TRUE.equals(row.get("affected"))) {
+                assertThat(row).as("%s: catalog comparison %d", row.get("id"), comparison).containsEntry("selected", true)
+                        .containsEntry("matched_findings", row.get("reference_findings"));
+            }
+        }
+        assertThat(caseOf(rows, "multi-ocr")).containsEntry("candidate_reason", "OCR_RESTORATION");
+        assertThat(caseOf(rows, "phonetic-only-control")).containsEntry("affected", false);
+    }
+
+    private static Map<String, Object> caseOf(List<Map<String, Object>> rows, String id) {
+        return rows.stream().filter(row -> id.equals(row.get("id"))).findFirst().orElseThrow();
     }
 
     private void annotateQualityRows(World w, long comparison, List<Map<String, Object>> rows, Map<String, JsonNode> cases) {

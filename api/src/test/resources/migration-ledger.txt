@@ -116,3 +116,4 @@ V121__uspto_sync_checkpoints.sql
 V122__catalog_change_preview.sql
 V123__policy_knowledge.sql
 V124__trademark_shadow_audit.sql
+V125__shadow_evidence_metrics.sql
