@@ -14,7 +14,7 @@ java -jar api/target/listing-guard-api.jar \
   --account="$ACCOUNT_ID" --experiment=fixture-v1 --max-batches=10
 ```
 
-Thêm `--status` để đọc tổng hợp. Dùng lại cùng comparison, tenant, account và experiment để tiếp tục. Profile xác minh generation của scanner trong tiến trình cô lập và ghi nhận khi snapshot local lệch activation DB. `ISOLATED_SCANNER_ONLY` chưa xác minh scanner API production. Khi activation head đổi do rollback hoặc activate, lượt dang dở trở thành `STALE`. Kết quả đã hoàn tất là lịch sử của experiment. HF, legacy và comparison thiếu coverage bị chặn bởi hợp đồng PR 05.
+Thêm `--status` để đọc tổng hợp. Dùng lại cùng comparison, tenant, account và experiment để tiếp tục. Profile xác minh generation của scanner trong tiến trình cô lập và ghi nhận khi snapshot local lệch activation DB. `ISOLATED_SCANNER_ONLY` chưa xác minh scanner API production. Khi activation head đổi do rollback hoặc activate, lượt dang dở trở thành `STALE`. Kết quả đã hoàn tất là lịch sử của experiment. XML và [HF đã duyệt](hf-snapshot-comparison.md) dùng hợp đồng nguồn riêng. Legacy thiếu projection, cặp chéo nguồn và comparison thiếu coverage bị chặn.
 
 ## Coverage và full fallback
 
