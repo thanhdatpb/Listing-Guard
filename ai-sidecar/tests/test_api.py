@@ -124,6 +124,60 @@ def test_a_transparent_design_is_read_on_white():
     assert ocr.seen == [("RGB", (40, 20), (255, 255, 255))]
 
 
+class ReadsWhatStandsOut:
+    """A line for each square that differs from the pixel of the ground, as an engine sees only what stands out."""
+
+    def __init__(self):
+        self.grounds = []
+
+    def load(self):
+        pass
+
+    def read(self, image):
+        ground = image.getpixel((0, 0))
+        self.grounds.append(ground)
+        return [OcrLine(name, 0.9, box) for name, box in (("white", (2, 2, 12, 12)), ("dark", (20, 2, 30, 12)))
+                if sum(abs(a - b) for a, b in zip(image.getpixel(box[:2]), ground)) > 150]
+
+
+def print_file(*inks):
+    """A transparent ground with a square of each ink, where ``ReadsWhatStandsOut`` looks."""
+    image = Image.new("RGBA", (40, 20), (0, 0, 0, 0))
+    for colour, left in inks:
+        image.paste(colour + (255,), (left, 2, left + 10, 12))
+    out = io.BytesIO()
+    image.save(out, format="PNG")
+    return out.getvalue()
+
+
+WHITE_INK, DARK_INK = ((255, 255, 255), 2), ((10, 10, 10), 20)
+
+
+@pytest.mark.parametrize("asked, inks, read, grounds", [
+    # off, the default: white ink on a transparent ground is lost on white, as before
+    (False, (WHITE_INK, DARK_INK), ["dark"], 1),
+    (True, (WHITE_INK, DARK_INK), ["white", "dark"], 2),
+    (True, (WHITE_INK,), ["white"], 2),
+    # nothing light: one reading, no time lost
+    (True, (DARK_INK,), ["dark"], 1),
+])
+def test_light_ink_on_a_transparent_ground_is_read_on_dark_too_when_asked(asked, inks, read, grounds):
+    ocr = ReadsWhatStandsOut()
+    with client(ocr=ocr, ocr_dark_copy=asked) as c:
+        body = upload(c, print_file(*inks)).json()
+    assert [line["text"] for line in body["lines"]] == read
+    assert len(ocr.grounds) == grounds
+
+
+def test_an_opaque_picture_is_read_once_and_health_says_the_dark_copy_is_on():
+    ocr = FakeOcr()
+    with client(ocr=ocr, ocr_dark_copy=True) as c:
+        upload(c, picture())
+        health = c.get("/health").json()
+    assert len(ocr.seen) == 1
+    assert health["ocr"]["darkCopy"] is True
+
+
 def test_too_many_lines_are_reported_as_truncated():
     lines = [OcrLine(f"line {i}", 0.5, (0, 0, 1, 1)) for i in range(limits.MAX_OCR_LINES + 1)]
     with client(ocr=FakeOcr(lines=lines)) as c:

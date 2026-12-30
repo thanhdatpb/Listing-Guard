@@ -18,6 +18,11 @@ docker exec ocr-measure python /tmp/measure_ocr.py /tmp/fonts --send-side 640   
 docker run --rm --network none --memory 3g -v "$PWD/eval/ocr:/eval:ro" -v <fonts folder>:/tmp/fonts:ro -w /tmp listing-guard-ai-sidecar:dev \
     python /eval/compare_ocr_engines.py /tmp/fonts --engine paddle --sides 640,960 --keep first
 
+# synthetic design cases design-cases-1 (light print on a transparent ground, turned, curved, blurred ...); it imports measure_ocr.py, so copy the folder.
+# Start the container with -e AI_SIDECAR_OCR_DARK_COPY=true to measure the second reading; --look also sends pictures that show no listed object
+docker cp eval/ocr ocr-measure:/tmp/ocr
+docker exec ocr-measure python /tmp/ocr/measure_design_cases.py --fonts /tmp/fonts
+
 # the comparison of embedding models downloads the second one (pinned revision), so this container needs a network
 docker run -d --name embed-compare --memory 3g -e HF_HUB_OFFLINE=0 -e TRANSFORMERS_OFFLINE=0 -e HF_HOME=/tmp/hf listing-guard-ai-sidecar:dev sleep 3600
 docker cp eval/embedding/compare_embeddings.py embed-compare:/tmp/

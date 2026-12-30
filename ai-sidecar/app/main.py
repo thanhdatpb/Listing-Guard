@@ -14,11 +14,11 @@ from pathlib import Path
 from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from PIL import Image, ImageOps
+from PIL import Image, ImageChops, ImageOps
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException
 
-from . import limits, logos, models, objects
+from . import limits, logos, models, objects, reading
 from .engines import Embedder, Looker, OcrEngine, PaddleOcrEngine, SentenceEmbedder, SiglipLooker
 
 log = logging.getLogger("ai-sidecar")
@@ -139,8 +139,15 @@ class EmbedRequest(BaseModel):
     texts: list[str] = Field(min_length=1, max_length=limits.MAX_TEXTS)
 
 
-def decode_image(data: bytes) -> Image.Image:
-    """Checks the format by content and the pixel count from the header before any pixel is decoded."""
+WHITE = (255, 255, 255)
+# the second ground of a design with light ink on a transparent ground, and how light an ink is that can vanish on white
+DARK = (24, 24, 24)
+LIGHT_INK = 200
+
+
+def upright_image(data: bytes) -> Image.Image:
+    """Checks the format by content and the pixel count from the header before any pixel is decoded. RGBA when the picture
+    can be seen through, else RGB."""
     if not data:
         raise ApiError(400, "empty_image")
     if len(data) > limits.MAX_IMAGE_BYTES:
@@ -155,20 +162,54 @@ def decode_image(data: bytes) -> Image.Image:
         raise ApiError(413, "too_many_pixels")
     try:
         upright = ImageOps.exif_transpose(image)
-        if upright.mode in ("RGBA", "LA") or "transparency" in upright.info:
-            # a design with a transparent background: read it as printed on white
-            rgba = upright.convert("RGBA")
-            canvas = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
-            canvas.alpha_composite(rgba)
-            return canvas.convert("RGB")
-        return upright.convert("RGB")
+        clear = upright.mode in ("RGBA", "LA") or "transparency" in upright.info
+        return upright.convert("RGBA" if clear else "RGB")
     except Exception:
         raise ApiError(415, "unsupported_image") from None
 
 
+def on_ground(image: Image.Image, colour: tuple[int, int, int]) -> Image.Image:
+    """An RGBA design as printed on this colour; any other picture as it is."""
+    if image.mode != "RGBA":
+        return image
+    canvas = Image.new("RGBA", image.size, colour + (255,))
+    canvas.alpha_composite(image)
+    return canvas.convert("RGB")
+
+
+def decode_image(data: bytes) -> Image.Image:
+    """The picture as the models see it: a design with a transparent background as printed on white."""
+    return on_ground(upright_image(data), WHITE)
+
+
+def has_light_ink(image: Image.Image) -> bool:
+    """Whether a picture that can be seen through has a solid pixel light enough to vanish on white."""
+    if image.mode != "RGBA":
+        return False
+    alpha = image.getchannel("A")
+    if alpha.getextrema()[0] == 255:
+        return False
+    light = image.convert("L").point(lambda value: 255 if value >= LIGHT_INK else 0)
+    return ImageChops.multiply(light, alpha.point(lambda value: 255 if value >= 128 else 0)).getbbox() is not None
+
+
+def read_picture(engine: OcrEngine, data: bytes, dark_copy: bool) -> list:
+    """The lines of a picture. With ``dark_copy``, light ink on a transparent ground is also read on a dark ground: white
+    print for a dark shirt is not there at all on white. The reading on white stands where both find a line."""
+    if not dark_copy:
+        return engine.read(decode_image(data))
+    upright = upright_image(data)
+    dark = on_ground(upright, DARK) if has_light_ink(upright) else None
+    image = on_ground(upright, WHITE)
+    del upright
+    lines = engine.read(image)
+    return lines if dark is None else reading.merged([lines, engine.read(dark)])
+
+
 def create_app(ocr: OcrEngine, embedder: Embedder, looker: Looker, load_in_background: bool = True,
                ocr_wait_seconds: float = 0.0, embed_wait_seconds: float = 8.0,
-               look_wait_seconds: float = 0.0, logo_grid: str = "standard", engines: tuple[str, ...] = ENGINES) -> FastAPI:
+               look_wait_seconds: float = 0.0, logo_grid: str = "standard", engines: tuple[str, ...] = ENGINES,
+               ocr_dark_copy: bool = False) -> FastAPI:
     if logo_grid not in logos.GRIDS:
         raise ValueError("The grid of the logo search is standard or fine")
     ocr_slot = Slot("ocr", models.OCR_MODEL_ID, ocr, off="ocr" not in engines)
@@ -211,8 +252,11 @@ def create_app(ocr: OcrEngine, embedder: Embedder, looker: Looker, load_in_backg
 
     @app.get("/health")
     def health():
-        return {slot.name: {"ready": slot.ready, "model": slot.model_id} | ({"off": True} if slot.off else {})
-                for slot in (ocr_slot, embed_slot, look_slot)}
+        health = {slot.name: {"ready": slot.ready, "model": slot.model_id} | ({"off": True} if slot.off else {})
+                  for slot in (ocr_slot, embed_slot, look_slot)}
+        if ocr_dark_copy:
+            health["ocr"]["darkCopy"] = True
+        return health
 
     # plain functions: FastAPI runs them on a worker thread, so /health answers while a model works
     # a picture is decoded inside its engine's turn: decoded before it, each request of a burst held its pixels and the container
@@ -220,7 +264,7 @@ def create_app(ocr: OcrEngine, embedder: Embedder, looker: Looker, load_in_backg
     @app.post("/internal/ocr")
     def read_text(image: UploadFile = File()):
         data = image.file.read(limits.MAX_IMAGE_BYTES + 1)
-        lines = ocr_slot.run(lambda engine: engine.read(decode_image(data)), ocr_wait_seconds)
+        lines = ocr_slot.run(lambda engine: read_picture(engine, data, ocr_dark_copy), ocr_wait_seconds)
         return {
             "engine": models.OCR_ENGINE,
             "model": models.OCR_MODEL_ID,
@@ -265,4 +309,5 @@ def production_app() -> FastAPI:
     looker = SiglipLooker(root / models.LOOK.directory, [one.code for one in listed], threads)
     return create_app(PaddleOcrEngine(root, threads), SentenceEmbedder(root, threads), looker,
                       logo_grid=os.environ.get("AI_SIDECAR_LOGO_GRID", "standard"),
-                      engines=engines_of(os.environ.get("AI_SIDECAR_ENGINES", "all")))
+                      engines=engines_of(os.environ.get("AI_SIDECAR_ENGINES", "all")),
+                      ocr_dark_copy=os.environ.get("AI_SIDECAR_OCR_DARK_COPY", "").strip().lower() == "true")
