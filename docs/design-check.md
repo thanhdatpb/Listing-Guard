@@ -16,6 +16,8 @@ The text read on the picture and the text the designer types go through the same
 | The asset store (`listing-guard.workspace.assets.enabled` and its directory) | on: the pictures are kept there |
 | The AI sidecar for reading text (`listing-guard.ai.sidecar.base-url`, ADR-081/104) | optional; without it no picture is read and every check stays "Nên xem" |
 | `LISTING_GUARD_WORKSPACE_DESIGN_CHECK_CONFIRM_READ_TEXT` (`listing-guard.workspace.design-check.confirm-read-text`) | `false`; `true` on a server that only reads text, where a person confirms what was read ([ADR-133](adr/ADR-133-reading-the-text-of-designs-on-an-8-gb-server.md)) |
+| `LISTING_GUARD_WORKSPACE_DESIGN_CHECK_EVIDENCE_ENABLED` (`listing-guard.workspace.design-check.evidence.enabled`) | `false`; `true` adds [the evidence of a check](#the-evidence-of-a-check) |
+| `AI_SIDECAR_OCR_DARK_COPY` (the sidecar) | `false`; `true` reads light print on a transparent ground, which is otherwise read in part or not at all ([measured](quality/ai/multimodal-evaluation.md)) |
 
 The application refuses to start when the flag is on and the asset store, the workspace, the projects or the background audit are missing. Off, the
 menu has no entry and every path under `/app/design-check` and `/app-api/design-checks` answers 404.
@@ -157,6 +159,13 @@ Off by default ([ADR-113](adr/ADR-113-uspto-status-of-the-marks-findings-name.md
 status and the button "Kiểm tra trạng thái USPTO". A designer may ask only on their own checks. The status never changes the level of the check. See
 [the catalog guide](trademark-catalog.md#one-finding-at-a-time-kiểm-tra-trạng-thái-uspto).
 
+## The evidence of a check
+
+Off by default. `GET /app-api/design-checks/{id}/evidence` gives, to whoever sees the check, what is known of its picture with each part named by its source: the
+picture and its version, the typed text, the lines read, the findings, what the picture looks like, and what was not analysed. It holds no level and changes none.
+`POST` on the same path adds an explanation of the findings, only for a current check and only for a tenant the listing review's model is allowed for. No screen
+shows it. See [the architecture note](architecture/ai-multimodal-intelligence.md).
+
 ## Measuring it on real designs
 
 `scripts/vps/measure-designs.sh <folder> [labels.csv]` runs the reading, the text check and the object search on a folder of designs on the server itself and
@@ -168,6 +177,8 @@ text or mark is printed and nothing is stored. It belongs to no client, so no wa
 
 - Table `workspace_design_check` (V108; the places of the lines read since V114); pictures in the asset store under `client/project/check`, each with a small copy
   (`.small`, at most 320 pixels) once the list has shown it.
+- Its columns `catalog_version` and `ruleset_version` (V127) say what a check was compared with. The evidence of a check made before them counts it as outdated
+  until it is checked again.
 - Table `workspace_design_step` (V115): the log of the versions, reasons, confirmations, givings, uses, returns and takings back. A row is never changed, but for the
   time its e-mail went out.
 - `workspace purge` deletes the checks, their pictures and their log with the tenant. `workspace export` does not include them yet.
