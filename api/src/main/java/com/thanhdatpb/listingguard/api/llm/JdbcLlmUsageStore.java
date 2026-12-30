@@ -16,6 +16,9 @@ public class JdbcLlmUsageStore implements LlmUsageStore {
 
     @Override
     public boolean reserve(String providerId, LocalDate day, int limit) {
+        if (limit < 1) {
+            return false;
+        }
         return jdbc.update("""
                 INSERT INTO llm_usage (usage_day, provider_id, requests) VALUES (?, ?, 1)
                 ON CONFLICT (usage_day, provider_id) DO UPDATE SET requests = llm_usage.requests + 1

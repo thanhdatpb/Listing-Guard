@@ -107,6 +107,6 @@ class DesignExplanationTest {
         var messages = new ResourceBundleMessageSource();
         messages.setBasename("reviews");
         messages.setDefaultEncoding("UTF-8");
-        return new ContextIntelligence(llm, new ReviewSentences(messages), clock, TENANT.toString(), 10, 8192, "fixture", BigDecimal.ONE, BigDecimal.ONE);
+        return new ContextIntelligence(llm, new ReviewSentences(messages), TENANT.toString(), 10, 8192, "fixture", BigDecimal.ONE, BigDecimal.ONE);
     }
 }

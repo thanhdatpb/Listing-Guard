@@ -1,0 +1,2 @@
+scenario,instances,concurrency,requests,success,quota_rejected,p50_ms,p95_ms,wall_ms
+tenant-contention,2,8,96,5,91,5.964,55.872,126.320

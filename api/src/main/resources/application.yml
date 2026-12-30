@@ -577,6 +577,15 @@ listing-guard:
     # listing-text-allowed / personal-data-allowed: false until you have read the provider's terms; a call that carries data a
     # provider may not see never reaches it. The limits are conservative and are settings: read them from each vendor's console.
     enabled: false
+    runtime:
+      # Listing and design context accounting uses PostgreSQL as soon as it is requested by an allowlisted client.
+      # Extend the runtime to the other already-enabled LLM features with this flag.
+      enabled: ${LISTING_GUARD_LLM_RUNTIME_ENABLED:false}
+      concurrency: ${LISTING_GUARD_LLM_RUNTIME_CONCURRENCY:4}
+      max-attempts: ${LISTING_GUARD_LLM_RUNTIME_MAX_ATTEMPTS:2}
+      attempt-timeout: ${LISTING_GUARD_LLM_RUNTIME_ATTEMPT_TIMEOUT:3s}
+      requests-per-day: ${LISTING_GUARD_LLM_RUNTIME_REQUESTS_PER_DAY:600}
+      requests-per-tenant-day: ${LISTING_GUARD_LLM_RUNTIME_REQUESTS_PER_TENANT_DAY:60}
     cache:
       max-entries: 2000
       ttl: 24h

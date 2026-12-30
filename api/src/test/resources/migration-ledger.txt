@@ -119,3 +119,4 @@ V124__trademark_shadow_audit.sql
 V125__shadow_evidence_metrics.sql
 V126__hf_catalog_snapshot_evidence.sql
 V127__workspace_design_check_fingerprint.sql
+V128__llm_runtime_budget.sql

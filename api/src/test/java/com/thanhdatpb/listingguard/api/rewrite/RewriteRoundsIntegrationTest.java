@@ -263,7 +263,7 @@ class RewriteRoundsIntegrationTest {
     }
 
     @Test
-    void aCacheHitInRoundOneIsStillVerifiedByTheChecks() {
+    void aNewPressRechecksTheCurrentWatchlistWithoutReusingPrivateOutput() {
         TestClient client = client();
         String m = marker();
         String title = tooLong(m);
@@ -272,15 +272,15 @@ class RewriteRoundsIntegrationTest {
         assertThat(first.status()).isEqualTo(Status.SUGGESTIONS);
         assertThat(calls(m)).hasSize(1);
 
-        // the same prompt now, but the client lists a name the proposal contains: the cached answer is read again and judged again
+        // Same prompt, with a watchlist change that makes the previous candidate unsafe.
         watch(client, "plain cotton");
         RewriteOutcome second = rewriter.suggest(client.id(), null, "ETSY", listing(title), null);
 
         assertThat(second.candidates()).extracting(RewriteCandidate::title).doesNotContain(SAFE);
         assertThat(second.status()).isEqualTo(Status.NONE_SAFE);
         assertThat(calls(m).stream().filter(request -> request.user().endsWith("round: 1 of 3")).count())
-                .as("round one of the second press came from the cache").isEqualTo(1);
-        assertThat(calls(m)).as("only rounds two and three asked the model again").hasSize(3);
+                .as("each press asks for its own round one").isEqualTo(2);
+        assertThat(calls(m)).as("the second press asked for three rounds").hasSize(4);
     }
 
     @Test
@@ -296,7 +296,7 @@ class RewriteRoundsIntegrationTest {
                 rewriter.suggest(client.id(), null, "ETSY", listing, null).status());
 
         assertThat(statuses).containsExactly(Status.NONE_SAFE, Status.NONE_SAFE, Status.NONE_SAFE, Status.RATE_LIMITED);
-        assertThat(calls(m)).as("one press asked three times; the repeats came from the cache").hasSize(3);
+        assertThat(calls(m)).as("three admitted presses each use all three rounds").hasSize(9);
     }
 
     @Test

@@ -43,7 +43,7 @@ public class DesignExplanation {
                         finding.ruleId(), finding.mark(), finding.source(), null, false,
                         finding.serial() == null ? List.of() : List.of("uspto:" + finding.serial()), request.catalogVersion(), request.rulesetVersion()))
                 .toList();
-        return intelligence.advise(request.clientId(), locale, () -> evidence.resolve(request.clientId(), request.marketplace(), request.catalogVersion(),
+        return intelligence.adviseDesign(request.clientId(), locale, () -> evidence.resolve(request.clientId(), request.marketplace(), request.catalogVersion(),
                 request.rulesetVersion(), dates.of(request.catalogVersion()).orElse(null),
                 request.complete() ? Completeness.COMPLETE : Completeness.INCOMPLETE, request.productType(), request.productClasses(), candidates, locale));
     }

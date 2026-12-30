@@ -1,6 +1,6 @@
 # Free-tier LLM providers and the trademark context judge
 
-[ADR-036](adr/ADR-036-free-tier-llm-providers-and-trademark-context-judge.md). **Everything here is off by default.** With the
+[ADR-036](adr/ADR-036-free-tier-llm-providers-and-trademark-context-judge.md) · [AI-OPS01 runtime runbook](quality/ai/runtime-ops01.md). **Everything here is off by default.** With the
 defaults no key is read, no request is made, and every check returns exactly what it returned before.
 
 ## What it does
@@ -58,7 +58,7 @@ LISTING_GUARD_LLM_GROQ_LISTING_TEXT_ALLOWED=true     # only after you have read 
 | `LISTING_GUARD_LLM_CLOUDFLARE_ACCOUNT_ID` | none | Part of Cloudflare's URL. |
 
 Other settings are in `application.yml` under `listing-guard.llm`: `requests-per-minute`, `requests-per-day`, `model`, `base-url`,
-`json-mode` per provider; `cache.max-entries`, `cache.ttl`; `judge.max-per-check` (8), `judge.snippet-chars` (160),
+`json-mode` per provider; `judge.max-per-check` (8), `judge.snippet-chars` (160),
 `judge.max-output-tokens` (600: a reasoning model spends part of it thinking), `judge.timeout`. Use a **specific model
 version** and never an alias: the model id is part of the analysis version.
 
@@ -79,8 +79,7 @@ the vendor's terms; an agreement with your clients may be needed.
 ## See what it did
 
 - **Console home page**: "LLM requests today: used / limit" per provider (UTC day), only when the LLM is on. Cache hits are not counted.
-- **Audit log**: one INFO line per call on logger `com.thanhdatpb.listingguard.audit.llm`: purpose, provider, model, data kinds,
-  outcome (`OK`, `CACHE_HIT`, `FAILED:<kind>`, `SKIPPED:<reason>`), tokens. Never the prompt, the answer, a key or a listing.
+- **Audit log** uses `com.thanhdatpb.listingguard.audit.llm` for bounded routing outcomes and admission. The managed runtime records per-attempt metrics in PostgreSQL. Private prompts and answers bypass the generic in-memory cache.
 - **Database**: table `llm_usage` (V41) holds requests and tokens per day and provider, nothing else.
 - **A finding**: `riskAdjustments` has an entry with reason `llm_descriptive`, `from` = the level the rule assigned, `to` = `LOW`. With the
   evidence prompt it also has `judgeEvidence`: the prompt version, the evidence fields as they were sent and the model's reason.

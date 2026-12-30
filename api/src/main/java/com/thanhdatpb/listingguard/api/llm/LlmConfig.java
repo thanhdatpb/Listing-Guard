@@ -13,6 +13,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /**
  * Builds the shared {@link LlmClient} (ADR-036). With {@code listing-guard.llm.enabled=false} (the default) it is the disabled
@@ -20,14 +21,19 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * the application refuses to start, as ADR-012 item 5 does for an empty embedding key.
  */
 @Configuration
-@EnableConfigurationProperties(LlmProperties.class)
+@EnableConfigurationProperties({LlmProperties.class, LlmRuntimeProperties.class})
 public class LlmConfig {
 
     private static final Logger log = LoggerFactory.getLogger(LlmConfig.class);
     private static final Pattern ID = Pattern.compile("[a-z0-9_-]{1,32}");
 
     @Bean
-    public LlmClient llmClient(LlmProperties properties, ObjectProvider<JdbcTemplate> jdbc, Clock clock) {
+    LlmRuntime llmRuntime(LlmRuntimeProperties settings, JdbcTemplate jdbc, PlatformTransactionManager manager) {
+        return new LlmRuntime(settings, new JdbcLlmBudget(jdbc, manager));
+    }
+
+    @Bean
+    public LlmClient llmClient(LlmProperties properties, ObjectProvider<JdbcTemplate> jdbc, Clock clock, LlmRuntime runtime) {
         if (!properties.enabled()) {
             return LlmClient.disabled(clock);
         }
@@ -35,8 +41,7 @@ public class LlmConfig {
         Set<String> ids = new HashSet<>();
         for (LlmProperties.Provider provider : properties.providers()) {
             if (provider.id() == null || !ID.matcher(provider.id()).matches() || !ids.add(provider.id())) {
-                throw new IllegalStateException("listing-guard.llm.providers needs a unique id of [a-z0-9_-]{1,32}, got '"
-                        + provider.id() + "'");
+                throw new IllegalStateException("listing-guard.llm.providers needs a unique id of [a-z0-9_-]{1,32}");
             }
             if (!provider.usable()) {
                 log.info("LLM provider '{}' has no key and is skipped", provider.id());
@@ -57,7 +62,7 @@ public class LlmConfig {
         endpoints.forEach(endpoint -> log.info("LLM provider {} model {} ({} requests/min, {}/day, listing text {}, personal data {})",
                 endpoint.id(), endpoint.provider().modelId(), endpoint.requestsPerMinute(), endpoint.requestsPerDay(),
                 endpoint.listingTextAllowed() ? "allowed" : "not allowed", endpoint.personalDataAllowed() ? "allowed" : "not allowed"));
-        LlmCache cache = new LlmCache(properties.cache().maxEntries(), properties.cache().ttl(), clock);
-        return new LlmClient(endpoints, new JdbcLlmUsageStore(jdbc.getObject()), cache, clock);
+        // The generic cache has no authorization or revision identity. API calls must use their own verified results.
+        return new LlmClient(endpoints, new JdbcLlmUsageStore(jdbc.getObject()), null, clock, runtime);
     }
 }
