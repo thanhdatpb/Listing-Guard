@@ -8,8 +8,8 @@
 - `LISTING_GUARD_LLM_RUNTIME_ENABLED=true` mở rộng kiểm soát tới các luồng đã bật riêng, gồm rewrite, trademark context judge và policy analyzer. Rule engine, scanner, bằng chứng thiết kế, xác minh trích dẫn và cổng strict publication dùng cùng quy tắc hiện có.
 - Policy analyzer giữ adapter và model riêng để mô tả nguồn kết quả đúng với model thực sự trả lời. Quota provider vẫn dùng tên `policy-analyzer` và `listing-guard.analyzer.daily-attempt-limit`.
 - PostgreSQL giữ reservation và counter trước khi gửi, trong giao dịch riêng ngắn. Scope gồm cụm, tenant, mục đích, context của tenant nếu có, provider theo ngày UTC và provider trong cửa sổ 60 giây. Mỗi lượt failover cần một reservation. Các instance cùng DB phải dùng chung cấu hình và provider ID ổn định. Nếu nhiều ID cùng gọi một tài khoản quota phía nhà cung cấp, cấu hình chúng theo đúng giới hạn chung của tài khoản.
-- Timeout, hủy và sự cố giữa lúc gửi và lúc ghi kết quả đều giữ quota. `RESERVED` nghĩa là chưa biết đã gửi hay đã tiêu thụ bao nhiêu. `UNSENT` nghĩa là runtime hết thời gian trước khi chuyển lượt gọi cho worker. Cột token rỗng nghĩa là chưa xác nhận số liệu. Giá ước tính lấy bytes UTF-8 chia 4 và trần token output, với mức giá cấu hình. Chi phí báo cáo chỉ được ghi riêng khi operator xác nhận trường cost của adapter dùng USD. Đây là ngân sách **số lượt**, nên không thay thế giới hạn tiền cứng tại nhà cung cấp.
-- Có tối đa hai lượt provider mỗi lần gọi mặc định. Các ứng viên được lọc theo mục đích, quyền gửi từng loại dữ liệu, trần output đã cấu hình, quota và cooldown. Runtime dùng thời hạn tổng của `LlmRequest` và giới hạn mỗi lượt 3 giây mặc định. Lỗi 429 đưa provider vào cooldown 60 giây. Lỗi kết nối, lỗi upstream và timeout có cooldown cấu hình. Từ chối, output sai hoặc bị cắt kết thúc lượt gọi. Adapter giới hạn phản hồi HTTP ở 512 KiB và runtime giới hạn đầu vào UTF-8 ở 256 KiB.
+- Timeout, hủy và sự cố giữa lúc gửi và lúc ghi kết quả đều giữ quota. `RESERVED` nghĩa là chưa biết đã gửi hay đã tiêu thụ bao nhiêu. `UNSENT` nghĩa là runtime hết thời gian trước khi chuyển lượt gọi cho worker. Cột token rỗng nghĩa là chưa xác nhận số liệu. Mỗi reservation ghi `estimated_input_tokens` (bytes UTF-8 chia 4) và `max_output_tokens` (trần xin provider) kể cả khi chưa cấu hình giá; đó là ước tính, không phải số đã dùng. Giá ước tính lấy hai số này với mức giá cấu hình. Chi phí báo cáo chỉ được ghi riêng khi operator xác nhận trường cost của adapter dùng USD. Đây là ngân sách **số lượt**, nên không thay thế giới hạn tiền cứng tại nhà cung cấp.
+- Có tối đa hai lượt provider mỗi lần gọi mặc định. Các ứng viên được lọc theo mục đích, quyền gửi từng loại dữ liệu, trần output đã cấu hình, quota và cooldown. Runtime dùng thời hạn tổng của `LlmRequest` (tối đa 40 giây) và giới hạn mỗi lượt 30 giây mặc định, bằng trần cấu hình, nên mặc định không cắt ngắn thời hạn riêng của rewrite và judge (20 giây) hay policy analyzer (30 giây). Khi giới hạn mỗi lượt không nhỏ hơn thời hạn của request, một lượt timeout dùng hết thời hạn và không còn failover; failover vẫn xảy ra với 429 và lỗi upstream. Hạ `LISTING_GUARD_LLM_RUNTIME_ATTEMPT_TIMEOUT` khi muốn chuyển provider sớm hơn. Lỗi 429 đưa provider vào cooldown 60 giây. Lỗi kết nối, lỗi upstream và timeout có cooldown cấu hình. Từ chối, output sai hoặc bị cắt kết thúc lượt gọi. Adapter giới hạn phản hồi HTTP ở 512 KiB và runtime giới hạn đầu vào UTF-8 ở 256 KiB.
 - Mỗi tiến trình mặc định có tối đa bốn lượt gọi LLM được nhận. Queue bằng 0. Khi worker chưa thoát sau khi bị hủy, nó vẫn giữ chỗ. PostgreSQL giới hạn thời gian chờ lock trong giao dịch quota. Cổng quota dùng chung qua DB, còn trần worker áp dụng cho từng tiến trình. Tính tổng trần theo số replica trước khi cấp tải.
 - Cache câu trả lời chung tắt tại API vì khóa cũ chỉ có model và prompt. Context, thiết kế, rewrite và judge gọi với cache tắt. Kiểm tra quyền truy cập thiết kế, ảnh và phiên bản vẫn chạy quanh lượt giải thích. Kho tri thức tiếp tục đọc theo tenant và phạm vi đang có hiệu lực. Policy analyzer khi dùng runtime lưu lịch sử kết quả của tenant và bỏ tra cứu cache cho request mới. Chế độ policy cũ dùng cache hiện có sau kiểm tra quyền pack, với khóa gồm tenant, nội dung chuẩn hóa và fingerprint corpus, prompt và model.
 
@@ -26,7 +26,7 @@ listing-guard:
       enabled: true
       concurrency: 4
       max-attempts: 2
-      attempt-timeout: 3s
+      attempt-timeout: 30s
       failure-cooldown: 30s
       requests-per-day: 600
       requests-per-tenant-day: 60
@@ -56,10 +56,17 @@ Khi thêm route, chỉ các ID trong danh sách được xét, theo thứ tự �
 
 ## Theo dõi và xử lý sự cố
 
-1. Xác nhận migration V128 đã áp dụng. Theo dõi log namespace `com.thanhdatpb.listingguard.audit.llm`. Các sự kiện `llm_runtime` ghi mục đích, kết quả, số worker hoạt động, sức chứa và queue. `QUOTA_REJECTED` đếm theo ứng viên bị từ chối. `BUSY` đếm lượt bị chặn khi không còn chỗ. `cache=BYPASS` cho biết cache hit rate của runtime bằng 0.
+1. Xác nhận migration V128 đã áp dụng. Theo dõi log namespace `com.thanhdatpb.listingguard.audit.llm`. Các sự kiện `llm_runtime` ghi mục đích, kết quả, số worker hoạt động, sức chứa và queue. `QUOTA_REJECTED` đếm theo ứng viên bị từ chối. `BUSY` đếm lượt bị chặn khi không còn chỗ. `cache=BYPASS` cho biết cache hit rate của runtime bằng 0. Mỗi lượt đã gửi ghi thêm một dòng `llm` (mục đích, provider, model, loại dữ liệu, kết quả, token) như ADR-036 yêu cầu, không có nội dung.
 2. Chạy [truy vấn số liệu](../../../scripts/llm-runtime-metrics.sql) bằng kết nối chỉ đọc. Đọc p50/p95 theo lượt provider đã kết thúc, số timeout, failover, token và chi phí. `RESERVED` còn lại sau thời hạn có thể do tiến trình chết hoặc lỗi ghi kết quả. `SETTLEMENT_UNAVAILABLE` báo lỗi ghi và reservation vẫn tồn tại. Đối chiếu số liệu chi phí với đối soát của provider. Đừng hoàn quota tự động khi chưa xác nhận.
 3. Nếu PostgreSQL hoặc pool bão hòa, dùng log `BUSY` và `BUDGET_UNAVAILABLE` cùng với độ trễ DB để quyết định hạ tải. Nếu provider đã cooldown hoặc hay timeout, kiểm tra cấu hình quota và lỗi upstream trước khi đổi route. Dùng giới hạn cho một nhóm thử nhỏ và xác nhận tài nguyên theo số replica.
 4. Công việc dọn dẹp giữ khoảng 30 ngày đã qua và ngày hiện tại. Nó xóa tối đa 500 hàng mỗi bảng sau mỗi 5 phút. Theo dõi số hàng và kích thước bảng ở mức quota thực tế. Không xuất ID tenant, dữ liệu ảnh, prompt, listing hay API key trong dashboard vận hành.
+
+## Giới hạn đã biết
+
+- Khi runtime tắt, context đếm cửa sổ 60 giây và cooldown trong PostgreSQL còn các luồng khác đếm trong bộ nhớ tiến trình. Hai nhóm không thấy nhau, nên tổng số lượt trong một phút có thể vượt `requests-per-minute` của provider. Bật runtime để dùng một cửa sổ chung. Quota ngày của provider vẫn chung trong cả hai chế độ.
+- Lượt kiểm tra chạy ngay khi lưu listing nằm trong một transaction riêng và giữ connection của transaction đó trong lúc chờ judge (hành vi có từ ADR-036/061). Reservation dùng thêm một connection ngắn. Với runtime bật, tối đa `concurrency` lượt chờ provider cùng lúc; lượt khác bị từ chối ngay với `BUSY`.
+- Một reservation tốn khoảng chục câu SQL và lần ghi kết quả thêm vài câu. Đường này chỉ chạy khi có gọi model.
+- Hạn mức tính theo số lượt, không theo tiền. `estimated_usd` không phải hóa đơn của provider.
 
 ## Quay lui
 

@@ -1,5 +1,7 @@
 # Unreleased changes
 
+- AI-OPS01: LLM requests of listing and design context are reserved in PostgreSQL for each provider attempt, with a host-wide, tenant, purpose and provider limit, a total deadline and bounded failover (migration V128). `LISTING_GUARD_LLM_RUNTIME_ENABLED=true` (off by default) extends this to rewrite, the trademark context judge and the policy analyzer. The API keeps no in-memory answer cache any more, and the `base-url` of an LLM provider must be HTTPS (plain HTTP only for loopback). No change to `/api/v1`, to levels or to what blocks. [AI-OPS01 runbook](../quality/ai/runtime-ops01.md)
+
 - Optional evidence of a design check at `/app-api/design-checks/{id}/evidence` (off unless `LISTING_GUARD_WORKSPACE_DESIGN_CHECK_EVIDENCE_ENABLED=true`), and an optional second reading of light print on a transparent ground (`AI_SIDECAR_OCR_DARK_COPY`, off by default). Migration V127 adds two nullable columns to `workspace_design_check`. No change to `/api/v1`, to levels or to what blocks. [AI-MM01](../architecture/ai-multimodal-intelligence.md)
 
 - Thêm đối chứng PostgreSQL XML/HF cho ruleset 11b và 12n. Runner shadow cô lập hỗ trợ opt-in 12n theo fingerprint đã kiểm tra. Batch exact dài tra theo khóa trên cùng generation và giữ thứ tự trả về. Không cần migration hoặc đổi API. [TM-QA02](../quality/trademark/combined-quality-v2.md)
