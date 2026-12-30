@@ -73,7 +73,7 @@ final class ProductionContextEval {
         var clock = Clock.systemUTC();
         var cache = new LlmCache(4, Duration.ofMinutes(1), clock);
         var client = new LlmClient(endpoints, new Meter(), cache, clock);
-        var context = new ContextIntelligence(client, sentences(), clock, TENANT.toString(), 2,
+        var context = new ContextIntelligence(client, sentences(), TENANT.toString(), 2,
                 sample.tokenBudgetOverride() == null ? 8192 : 1, provider.modelId(), BigDecimal.ONE, BigDecimal.valueOf(2));
         assertThat(context.advise(FOREIGN, Locale.ENGLISH, () -> {
             throw new AssertionError("Foreign tenant reached evidence resolver");

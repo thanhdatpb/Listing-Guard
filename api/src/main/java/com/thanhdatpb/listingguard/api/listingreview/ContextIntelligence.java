@@ -23,16 +23,11 @@ import com.thanhdatpb.listingguard.trademark.MatchType;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
-import java.time.Clock;
 import java.time.Duration;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
@@ -124,7 +119,6 @@ public class ContextIntelligence {
 
     private final LlmClient client;
     private final ReviewSentences sentences;
-    private final Clock clock;
     private final Set<UUID> tenants;
     private final int dailyLimit;
     private final int maxInputBytes;
@@ -132,10 +126,8 @@ public class ContextIntelligence {
     private final BigDecimal inputPrice;
     private final BigDecimal outputPrice;
     private final Semaphore permits = new Semaphore(2);
-    private final Map<UUID, Integer> reserved = new HashMap<>();
-    private LocalDate quotaDay;
 
-    public ContextIntelligence(LlmClient client, ReviewSentences sentences, Clock clock,
+    public ContextIntelligence(LlmClient client, ReviewSentences sentences,
                                @Value("${listing-guard.llm.context.tenants:}") String tenants,
                                @Value("${listing-guard.llm.context.requests-per-tenant-day:20}") int dailyLimit,
                                @Value("${listing-guard.llm.context.max-input-bytes:8192}") int maxInputBytes,
@@ -144,7 +136,6 @@ public class ContextIntelligence {
                                @Value("${listing-guard.llm.context.output-usd-per-million:0}") BigDecimal outputPrice) {
         this.client = client;
         this.sentences = sentences;
-        this.clock = clock;
         this.tenants = java.util.Arrays.stream(tenants.split(",")).map(String::strip).filter(value -> !value.isEmpty())
                 .map(UUID::fromString).collect(java.util.stream.Collectors.toUnmodifiableSet());
         this.dailyLimit = dailyLimit;
@@ -155,6 +146,14 @@ public class ContextIntelligence {
     }
 
     public ContextAdvisory advise(UUID tenant, Locale locale, Supplier<Input> evidence) {
+        return advise(tenant, locale, evidence, "listing-context");
+    }
+
+    public ContextAdvisory adviseDesign(UUID tenant, Locale locale, Supplier<Input> evidence) {
+        return advise(tenant, locale, evidence, "design-context");
+    }
+
+    private ContextAdvisory advise(UUID tenant, Locale locale, Supplier<Input> evidence, String purpose) {
         if (!tenants.contains(tenant) || !client.canServe(DATA)) {
             return result(Status.DISABLED, null);
         }
@@ -163,7 +162,7 @@ public class ContextIntelligence {
         }
         var task = new FutureTask<>(() -> {
             Input input = evidence.get();
-            return withKnowledge(analyze(tenant, locale, input), input, locale);
+            return withKnowledge(analyze(tenant, locale, input, purpose), input, locale);
         });
         Thread.startVirtualThread(() -> {
             try {
@@ -186,7 +185,7 @@ public class ContextIntelligence {
         }
     }
 
-    private ContextAdvisory analyze(UUID tenant, Locale locale, Input input) {
+    private ContextAdvisory analyze(UUID tenant, Locale locale, Input input, String purpose) {
         if (!input.catalogVerified()) {
             return fallback(Status.ABSTAINED, input, locale, null);
         }
@@ -212,7 +211,7 @@ public class ContextIntelligence {
             row.set("allowedActions", JSON.valueToTree(fact.actions()));
         }
         String data = body.toString();
-        if (bytes(SYSTEM) + bytes(SCHEMA) + bytes(data) > maxInputBytes || !reserve(tenant)) {
+        if (bytes(SYSTEM) + bytes(SCHEMA) + bytes(data) > maxInputBytes) {
             return fallback(Status.BUDGET_EXHAUSTED, input, locale, null);
         }
         if (Thread.currentThread().isInterrupted()) {
@@ -221,17 +220,17 @@ public class ContextIntelligence {
         long start = System.nanoTime();
         LlmClient.Result response;
         try {
-            response = client.complete(new LlmClient.Call("listing-context", new LlmRequest(SYSTEM, data, SCHEMA,
-                    OUTPUT_TOKENS, Duration.ofSeconds(3)), DATA, false));
+            response = client.complete(new LlmClient.Call(purpose, new LlmRequest(SYSTEM, data, SCHEMA,
+                    OUTPUT_TOKENS, Duration.ofSeconds(3)), DATA, false, tenant, dailyLimit));
         } catch (LlmUnavailableException e) {
             return fallback(e.reason() == LlmUnavailableException.Reason.QUOTA_EXHAUSTED ? Status.BUDGET_EXHAUSTED
                     : Status.UNAVAILABLE, input, locale, null);
         }
-        BigDecimal estimate = response.model().equals(pricedModel)
+        BigDecimal estimate = response.usageKnown() && response.model().equals(pricedModel)
                 ? inputPrice.multiply(BigDecimal.valueOf(response.inputTokens()))
                         .add(outputPrice.multiply(BigDecimal.valueOf(response.outputTokens()))).movePointLeft(6) : null;
-        var usage = new Usage(response.model(), response.inputTokens(), response.outputTokens(),
-                TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start), estimate);
+        var usage = response.usageKnown() ? new Usage(response.model(), response.inputTokens(), response.outputTokens(),
+                TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start), estimate) : null;
         try {
             return new ContextAdvisory(Status.AVAILABLE, VERSION, input.catalogVersion(), input.rulesetVersion(),
                     validate(input, locale, response.text()), input.policyReading(), usage);
@@ -296,20 +295,6 @@ public class ContextIntelligence {
             explanations.add(explanation(locale, fact, lens, action));
         }
         return List.copyOf(explanations);
-    }
-
-    private synchronized boolean reserve(UUID tenant) {
-        var today = LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC);
-        if (!today.equals(quotaDay)) {
-            reserved.clear();
-            quotaDay = today;
-        }
-        int used = reserved.getOrDefault(tenant, 0);
-        if (used >= dailyLimit) {
-            return false;
-        }
-        reserved.put(tenant, used + 1);
-        return true;
     }
 
     private ContextAdvisory fallback(Status status, Input input, Locale locale, Usage usage) {

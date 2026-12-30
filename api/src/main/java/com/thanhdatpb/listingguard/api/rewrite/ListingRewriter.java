@@ -125,7 +125,7 @@ public class ListingRewriter {
             Set<String> seen = new HashSet<>();
             while (round < max) {
                 round++;
-                Answer answer = ask(marketplace, title, tags, problems, previous, round);
+                Answer answer = ask(clientId, marketplace, title, tags, problems, previous, round);
                 if (answer == null) {
                     return RewriteOutcome.ended(Status.UNAVAILABLE, List.of(), null, title, round, max, Stop.UNAVAILABLE);
                 }
@@ -155,12 +155,12 @@ public class ListingRewriter {
     }
 
     /** One call through the shared client, or null when it could not run or its answer is not the JSON the schema describes. */
-    private Answer ask(String marketplace, String title, List<IndexedTag> tags, List<Problem> problems,
+    private Answer ask(UUID clientId, String marketplace, String title, List<IndexedTag> tags, List<Problem> problems,
                        List<RewritePrompt.Round> previous, int round) {
         List<String> tagTexts = tags.stream().map(IndexedTag::text).toList();
         try {
             LlmClient.Result result = client.complete(new LlmClient.Call(round == 1 ? PURPOSE : REPAIR_PURPOSE,
-                    RewritePrompt.request(mapper, properties, marketplace, title, tagTexts, problems, previous, round), DATA));
+                    RewritePrompt.request(mapper, properties, marketplace, title, tagTexts, problems, previous, round), DATA, false, clientId, null));
             List<RewritePrompt.Raw> parsed = RewritePrompt.parse(mapper, result.text());
             if (parsed == null) {
                 log.info("Rewrite suggestions: the model's answer was not the expected JSON (round {})", round);

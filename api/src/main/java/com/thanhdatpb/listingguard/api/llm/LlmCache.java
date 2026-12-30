@@ -13,7 +13,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * A bounded, expiring, in-memory cache of validated answers, keyed by the hash of the model id and the whole prompt (ADR-036 item 5).
+ * A bounded, expiring, in-memory cache for callers that own a public fixture or other non-private input.
+ * The API does not wire this cache because it has no authorization scope.
  * It holds answers, never prompts: the key is a hash. A hit costs no request and no quota.
  */
 public final class LlmCache {

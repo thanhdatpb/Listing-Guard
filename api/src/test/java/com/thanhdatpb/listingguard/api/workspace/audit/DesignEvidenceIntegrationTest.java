@@ -168,7 +168,7 @@ class DesignEvidenceIntegrationTest extends VariationsBase {
             meanwhile.run();
             return new ContextAdvisory(ContextAdvisory.Status.AVAILABLE, "listing-context-1", input.catalogVersion(), input.rulesetVersion(), List.of(), List.of(),
                     null);
-        }).when(intelligence).advise(any(), any(), any());
+        }).when(intelligence).adviseDesign(any(), any(), any());
         return inputs;
     }
 
@@ -194,7 +194,7 @@ class DesignEvidenceIntegrationTest extends VariationsBase {
         assertThat(send(elsewhere.owner(), post(evidenceOf(id))).getStatus()).as("another client").isEqualTo(404);
         nextRequest();
         assertThat(mvc.perform(post(evidenceOf(id)).with(signedIn(userOf(designer)))).andReturn().getResponse().getStatus()).as("no token").isEqualTo(403);
-        verify(intelligence, never()).advise(any(), any(), any());
+        verify(intelligence, never()).adviseDesign(any(), any(), any());
 
         projectStore.removeMember(w.client(), w.alpha().id(), designer.getId());
         assertThat(send(designer, get(evidenceOf(id))).getStatus()).as("membership revoked").isIn(403, 404);
@@ -249,7 +249,7 @@ class DesignEvidenceIntegrationTest extends VariationsBase {
         assertThat(codes(read)).containsExactly("TEXT_DIFFERS", "LOGOS_NOT_COMPARED");
         assertThat(read.path("hypotheses").isNull()).as("a read asks no model").isTrue();
         assertThat(read.path("caveat").asText()).isNotBlank();
-        verify(intelligence, never()).advise(any(), any(), any());
+        verify(intelligence, never()).adviseDesign(any(), any(), any());
 
         // no tenant is listed for the model by default
         JsonNode explained = explain(designer, id);
@@ -345,7 +345,7 @@ class DesignEvidenceIntegrationTest extends VariationsBase {
         assertThat(old.path("current").asBoolean()).isFalse();
         assertThat(codes(old)).contains("SUPERSEDED");
         assertThat(old.path("hypotheses").isNull()).as("nothing is explained of an older picture").isTrue();
-        verify(intelligence, never()).advise(any(), any(), any());
+        verify(intelligence, never()).adviseDesign(any(), any(), any());
 
         JsonNode now = evidence(designer, second);
         assertThat(now.path("designId").asText()).isEqualTo(first);

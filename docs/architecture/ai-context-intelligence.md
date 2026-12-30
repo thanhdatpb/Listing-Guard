@@ -49,7 +49,8 @@ Cấu hình mặc định `LISTING_GUARD_LLM_CONTEXT_TENANTS` trống. Cụm API
 8 giây cho toàn bộ bước advisory, và 3 giây cho mỗi provider. Thứ tự failover và quota của provider dùng `LlmClient`.
 Mỗi lần gọi model giới hạn tối đa 512 output token và 8.192 byte prompt mặc định, bao gồm hướng dẫn và schema.
 Quota client mặc định 20 lượt mỗi ngày UTC trong mỗi tiến trình, đặt bằng
-`LISTING_GUARD_LLM_CONTEXT_REQUESTS_PER_TENANT_DAY`. Quota này reset khi tiến trình khởi động lại.
+[`LISTING_GUARD_LLM_CONTEXT_REQUESTS_PER_TENANT_DAY`](../quality/ai/runtime-ops01.md). PostgreSQL giữ quota theo ngày UTC
+cho cả giải thích listing và thiết kế, kể cả khi API khởi động lại. Mỗi lượt gọi provider, gồm cả failover, dùng một đơn vị.
 `LISTING_GUARD_LLM_CONTEXT_MAX_CATALOG_AGE_DAYS` mặc định 45 ngày.
 
 Request không dùng cache câu trả lời. Usage của phản hồi nhận được gồm model, token input/output, độ trễ

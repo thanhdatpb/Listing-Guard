@@ -1,5 +1,7 @@
 package com.thanhdatpb.listingguard.api.policy;
 
+import com.thanhdatpb.listingguard.api.llm.LlmRuntime;
+import com.thanhdatpb.listingguard.api.llm.LlmUnavailableException;
 import com.thanhdatpb.listingguard.core.listing.Listing;
 import com.thanhdatpb.listingguard.rag.analysis.AnalysisEvidence;
 import com.thanhdatpb.listingguard.rag.analysis.PolicyAnalyzer;
@@ -10,11 +12,13 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
@@ -27,12 +31,25 @@ public class PolicyAnalysisService {
     private final AnalyzerPolicyRetrieval retrieval;
     private final PolicyAnalyzer analyzer;
     private final Clock clock;
+    private final LlmProvider provider;
+    private final LlmRuntime runtime;
 
+    PolicyAnalysisService(AnalyzerPolicyRetrieval retrieval, LlmProvider provider, Clock clock) {
+        this(retrieval, provider, clock, null);
+    }
+
+    @Autowired
     public PolicyAnalysisService(AnalyzerPolicyRetrieval retrieval, @Qualifier("policyLlmProvider") LlmProvider provider,
-                                 Clock clock) {
+                                 Clock clock, LlmRuntime runtime) {
         this.retrieval = retrieval;
+        this.provider = provider;
         this.analyzer = new PolicyAnalyzer(provider);
         this.clock = clock;
+        this.runtime = runtime;
+    }
+
+    boolean managed() {
+        return runtime != null && runtime.enabled();
     }
 
     public java.util.Optional<String> cacheVersion(String language) {
@@ -41,10 +58,15 @@ public class PolicyAnalysisService {
     }
 
     public Result analyze(String marketplace, String language, Listing listing) {
+        return analyze(null, marketplace, language, listing, 100);
+    }
+
+    Result analyze(UUID client, String marketplace, String language, Listing listing, int dailyLimit) {
         if (!permits.tryAcquire()) {
             return Result.incomplete(Reason.ANALYZER_BUSY);
         }
-        var task = new FutureTask<>(() -> analyzeOnce(marketplace, language, listing));
+        var task = new FutureTask<>(() -> analyzeOnce(marketplace, language, listing,
+                managed() ? new PolicyAnalyzer(runtime.policyProvider(client, provider, dailyLimit)) : analyzer));
         Thread.startVirtualThread(() -> {
             try {
                 task.run();
@@ -62,11 +84,17 @@ public class PolicyAnalysisService {
             Thread.currentThread().interrupt();
             return Result.incomplete(Reason.ANALYZER_TIMEOUT);
         } catch (ExecutionException e) {
+            if (e.getCause() instanceof LlmUnavailableException failure) {
+                if (failure.reason() == LlmUnavailableException.Reason.QUOTA_EXHAUSTED) {
+                    throw failure;
+                }
+                return Result.incomplete(Reason.LLM_ERROR);
+            }
             return Result.incomplete(Reason.RETRIEVAL_FAILED);
         }
     }
 
-    private Result analyzeOnce(String marketplace, String language, Listing listing) {
+    private Result analyzeOnce(String marketplace, String language, Listing listing, PolicyAnalyzer activeAnalyzer) {
         var snapshot = retrieval.retrieve(marketplace, language, listing);
         if (snapshot.status() != AnalyzerPolicyRetrieval.Status.READY) {
             return Result.incomplete(switch (snapshot.status()) {
@@ -84,7 +112,7 @@ public class PolicyAnalysisService {
         }
         var evidence = snapshot.evidence().stream().map(row ->
                 new AnalysisEvidence(row.chunk(), row.documentId(), row.sourceHash(), row.fetchedAt(), row.sourceLocale())).toList();
-        return analyzer.analyze(retrieval.profile(), snapshot.descriptor(), marketplace.toUpperCase(Locale.ROOT),
+        return activeAnalyzer.analyze(retrieval.profile(), snapshot.descriptor(), marketplace.toUpperCase(Locale.ROOT),
                 language.toLowerCase(Locale.ROOT), listing, evidence, LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC));
     }
 }

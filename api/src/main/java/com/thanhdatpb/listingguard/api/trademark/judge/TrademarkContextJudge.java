@@ -115,7 +115,7 @@ public class TrademarkContextJudge {
         if (!active()) {
             return Map.of();
         }
-        String models = String.join(",", client.modelIds(LISTING_TEXT));
+        String models = String.join(",", client.modelIds(PURPOSE, LISTING_TEXT, settings.maxOutputTokens()));
         String component = prompt.identity() + ";models=" + models + ";max=" + settings.maxPerCheck() + ";snippet="
                 + settings.snippetChars();
         if (prompt.evidence()) {
@@ -171,7 +171,7 @@ public class TrademarkContextJudge {
                             : prompt.render(mark, classes(catalogMark), evidence.field(), sentence, pack.block()),
                     prompt.schema(), settings.maxOutputTokens(), settings.timeout());
             try {
-                Judged judged = parse(client.complete(new LlmClient.Call(PURPOSE, request, data)).text());
+                Judged judged = parse(client.complete(new LlmClient.Call(PURPOSE, request, data, false, context.clientId(), null)).text());
                 if (pack != null) {
                     // the evidence the model was given goes with the finding it lowers; the reason is added when the verdict is applied
                     judged = new Judged(judged.verdict(), judged.reason(), new JudgeBasis(prompt.version(), pack.asMap(), null));

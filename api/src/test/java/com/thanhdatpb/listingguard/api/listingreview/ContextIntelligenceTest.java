@@ -111,7 +111,11 @@ class ContextIntelligenceTest {
     private static ContextIntelligence service(ScriptedLlmProvider provider, int budget, int bytes) {
         var clock = Clock.systemUTC();
         var usage = new LlmUsageStore() {
-            @Override public boolean reserve(String providerId, LocalDate day, int limit) { return true; }
+            private int contextAttempts;
+
+            @Override public synchronized boolean reserve(String providerId, LocalDate day, int limit) {
+                return !providerId.startsWith("context:") || contextAttempts++ < limit;
+            }
             @Override public void addTokens(String providerId, LocalDate day, long inputTokens, long outputTokens) { }
             @Override public Map<String, Long> requestsOn(LocalDate day) { return Map.of(); }
         };
@@ -120,7 +124,7 @@ class ContextIntelligenceTest {
         var messages = new ResourceBundleMessageSource();
         messages.setBasename("reviews");
         messages.setDefaultEncoding("UTF-8");
-        return new ContextIntelligence(llm, new ReviewSentences(messages), clock, TENANT.toString(), budget, bytes,
+        return new ContextIntelligence(llm, new ReviewSentences(messages), TENANT.toString(), budget, bytes,
                 "fixture", BigDecimal.ONE, BigDecimal.ONE);
     }
 }

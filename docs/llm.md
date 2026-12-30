@@ -1,6 +1,6 @@
 # Free-tier LLM providers and the trademark context judge
 
-[ADR-036](adr/ADR-036-free-tier-llm-providers-and-trademark-context-judge.md). **Everything here is off by default.** With the
+[ADR-036](adr/ADR-036-free-tier-llm-providers-and-trademark-context-judge.md) · [AI-OPS01 runtime runbook](quality/ai/runtime-ops01.md). **Everything here is off by default.** With the
 defaults no key is read, no request is made, and every check returns exactly what it returned before.
 
 ## What it does
@@ -57,8 +57,8 @@ LISTING_GUARD_LLM_GROQ_LISTING_TEXT_ALLOWED=true     # only after you have read 
 | `LISTING_GUARD_LLM_<PROVIDER>_LISTING_TEXT_ALLOWED` | `false` | May receive the text of a client's listing. |
 | `LISTING_GUARD_LLM_CLOUDFLARE_ACCOUNT_ID` | none | Part of Cloudflare's URL. |
 
-Other settings are in `application.yml` under `listing-guard.llm`: `requests-per-minute`, `requests-per-day`, `model`, `base-url`,
-`json-mode` per provider; `cache.max-entries`, `cache.ttl`; `judge.max-per-check` (8), `judge.snippet-chars` (160),
+Other settings are in `application.yml` under `listing-guard.llm`: `requests-per-minute`, `requests-per-day`, `model`, `base-url`
+(HTTPS only; plain HTTP is accepted for a loopback address), `json-mode` per provider; `judge.max-per-check` (8), `judge.snippet-chars` (160),
 `judge.max-output-tokens` (600: a reasoning model spends part of it thinking), `judge.timeout`. Use a **specific model
 version** and never an alias: the model id is part of the analysis version.
 
@@ -78,9 +78,10 @@ the vendor's terms; an agreement with your clients may be needed.
 
 ## See what it did
 
-- **Console home page**: "LLM requests today: used / limit" per provider (UTC day), only when the LLM is on. Cache hits are not counted.
-- **Audit log**: one INFO line per call on logger `com.thanhdatpb.listingguard.audit.llm`: purpose, provider, model, data kinds,
-  outcome (`OK`, `CACHE_HIT`, `FAILED:<kind>`, `SKIPPED:<reason>`), tokens. Never the prompt, the answer, a key or a listing.
+- **Console home page**: "LLM requests today: used / limit" per provider (UTC day), only when the LLM is on. Every attempt sent counts.
+- **Audit log** `com.thanhdatpb.listingguard.audit.llm`: one `llm` line per attempt sent to a provider, with purpose, provider, model,
+  data kinds, outcome and tokens, never the prompt or the answer. The managed runtime adds `llm_runtime` lines for its admission
+  decisions and records each attempt in PostgreSQL (`llm_attempt`, V128). The API keeps no answer cache.
 - **Database**: table `llm_usage` (V41) holds requests and tokens per day and provider, nothing else.
 - **A finding**: `riskAdjustments` has an entry with reason `llm_descriptive`, `from` = the level the rule assigned, `to` = `LOW`. With the
   evidence prompt it also has `judgeEvidence`: the prompt version, the evidence fields as they were sent and the model's reason.
@@ -187,8 +188,7 @@ Keep the evidence prompt off if recall of claimed rows is lower than with the ol
 
 ## Limits of this feature
 
-- Free limits change without notice; a Groq daily limit of 1,000 requests is about 125 listings with 8 MEDIUM findings each, more
-  with the cache, which has no persistence across restarts.
+- Free limits change without notice; a Groq daily limit of 1,000 requests is about 125 listings with 8 MEDIUM findings each.
 - The reason is the model's text, in Vietnamese; it is shown as written and has had no native review.
 - Model output is not deterministic across providers; the fingerprint names the models in order, but a failover answers from the
   next provider (the audit line says which).
@@ -274,14 +274,13 @@ proposal of every round is judged exactly as above, and the model never decides 
      "reasons": [{"step": "shape", "rule": "", "field": "tags[9]", "detail": "the tag index does not exist or is used twice"}]}]}]
   ```
 
-- **Prompt and cache.** The system text, the schema and the marketplace come first; the listing, the problems, `previous_rounds` and the
-  round number follow. With `max-rounds` above 1 the system text carries `Prompt version: rewrite-2`, so its answers never share a cache
-  entry with a deployment that has 1. A cached answer is judged again every time, in every round. A proposal repeated from an earlier
-  round is dropped and reported as a repeat.
+- **Prompt.** The system text, the schema and the marketplace come first; the listing, the problems, `previous_rounds` and the
+  round number follow. With `max-rounds` above 1 the system text carries `Prompt version: rewrite-2`. A proposal repeated from an
+  earlier round is dropped and reported as a repeat.
 - **Requests.** Each round is its own call of the shared client, through the per-minute and per-day limits, the failover and the audit
   line of ADR-036. A press takes **one** slot of `max-per-hour`, but it sends **up to `max-rounds` requests to the provider**, so a
-  deployment with 3 can use a provider's free daily limit up to three times as fast when many first rounds fail. The cache absorbs a
-  repeated press of the same listing.
+  deployment with 3 can use a provider's free daily limit up to three times as fast when many first rounds fail. There is no answer
+  cache, so pressing again sends the requests again.
 - **What the seller sees.** With `max-rounds` above 1 the panel adds "Tried N of up to M rounds." and why the press ended, in English and
   Vietnamese. At most three proposals are shown, all from the round that had a safe one.
 - **Is it worth it?** **Statistics** shows, for the period, the share of runs with a safe suggestion in round 1 and the share of the
@@ -293,8 +292,7 @@ safe, the number of rounds asked (`rounds_used`) and the round with the first sa
 proposal was copied, the time and its number. **No title, tag, prompt, answer, reason or note.** The use-rate on **Statistics** is the
 runs with a copy divided by the runs with at least one safe proposal; copying twice counts once.
 
-**Limits.** The client caches every successful answer, so an unreadable answer repeats until the cache entry expires; the answer is
-verified each time. There is no HTTP API, SDK method or MCP tool for it. `api/src/test/.../rewrite/StubLlm.java` stands in for the model
+**Limits.** The answer is verified each time it is made. There is no HTTP API, SDK method or MCP tool for it. `api/src/test/.../rewrite/StubLlm.java` stands in for the model
 in the tests.
 
 ## Two ways to get an AI fix

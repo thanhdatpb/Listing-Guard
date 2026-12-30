@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thanhdatpb.listingguard.api.check.ContentHasher;
 import com.thanhdatpb.listingguard.api.check.NormalizerRegistry;
 import com.thanhdatpb.listingguard.api.llm.JdbcLlmUsageStore;
+import com.thanhdatpb.listingguard.api.llm.LlmUnavailableException;
 import com.thanhdatpb.listingguard.api.plan.Pack;
 import com.thanhdatpb.listingguard.api.plan.PlanService;
 import com.thanhdatpb.listingguard.rag.analysis.PolicyAnalyzer;
@@ -109,7 +110,7 @@ public class PolicyChecks {
         var listing = normalizers.get(ETSY).normalize(input);
         String hash = hasher.hash(listing);
         PolicyAnalysisService service = analyzer.getObject();
-        var identity = service.cacheVersion(language);
+        var identity = service.managed() ? Optional.<String>empty() : service.cacheVersion(language);
         if (identity.isPresent()) {
             var cached = cached(client, hash, identity.get());
             if (cached.isPresent()) {
@@ -118,14 +119,19 @@ public class PolicyChecks {
         }
 
         plans.requireQuota(admission);
-        if (!usage.reserve("policy-analyzer", LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC), dailyLimit)) {
+        if (!service.managed() && !usage.reserve("policy-analyzer", LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC), dailyLimit)) {
             throw new Failure(HttpStatus.TOO_MANY_REQUESTS, "policy-budget-exhausted", "The daily policy analysis budget is exhausted.");
         }
-        var response = service.analyze(ETSY, language, listing);
+        PolicyAnalyzer.Result response;
+        try {
+            response = service.analyze(client, ETSY, language, listing, dailyLimit);
+        } catch (LlmUnavailableException e) {
+            throw new Failure(HttpStatus.TOO_MANY_REQUESTS, "policy-budget-exhausted", "The daily policy analysis budget is exhausted.");
+        }
         if (response.reason() == PolicyAnalyzer.Reason.ANALYZER_BUSY) {
             throw new Failure(HttpStatus.SERVICE_UNAVAILABLE, "analyzer-busy", "Policy analysis is busy. Try again later.");
         }
-        String cacheVersion = response.status() == PolicyAnalyzer.Status.REVIEW_REQUIRED ? response.analysisVersion() : null;
+        String cacheVersion = !service.managed() && response.status() == PolicyAnalyzer.Status.REVIEW_REQUIRED ? response.analysisVersion() : null;
         return transactions.execute(status -> save(admission, hash, cacheVersion, response));
     }
 
@@ -156,7 +162,7 @@ public class PolicyChecks {
             return cached(client, hash, cacheVersion).orElseThrow(() ->
                     new Failure(HttpStatus.SERVICE_UNAVAILABLE, "policy-cache-race", "Retry the policy check."));
         }
-        if (cacheVersion != null) {
+        if (response.status() == PolicyAnalyzer.Status.REVIEW_REQUIRED) {
             plans.charge(admission);
         }
         return new Result(id, ETSY, created, expiry, false, Analysis.of(response));
