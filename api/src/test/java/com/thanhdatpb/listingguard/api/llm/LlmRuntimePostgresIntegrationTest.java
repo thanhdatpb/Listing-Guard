@@ -3,6 +3,9 @@ package com.thanhdatpb.listingguard.api.llm;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.thanhdatpb.listingguard.api.TestcontainersConfig;
 import com.thanhdatpb.listingguard.rag.llm.LlmException;
 import com.thanhdatpb.listingguard.rag.llm.LlmProvider;
@@ -23,8 +26,10 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -39,8 +44,11 @@ class LlmRuntimePostgresIntegrationTest {
     private static final String DESIGN = "design-context";
     private static final Set<LlmDataClass> LISTING = Set.of(LlmDataClass.LISTING_TEXT);
     private static final LlmResponse KNOWN = new LlmResponse("{}", 16, 8, "stop", new BigDecimal("0.00001"));
+    private static final JdbcLlmBudget.Estimate ESTIMATE = new JdbcLlmBudget.Estimate(4, 64, null);
+    private static final String TODAY = "(statement_timestamp() AT TIME ZONE 'UTC')::date";
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
+    @Autowired LlmRuntimeProperties configured;
 
     @Test
     void twoInstancesAndARestartShareOneAtomicTenantBudget() throws Exception {
@@ -101,6 +109,10 @@ class LlmRuntimePostgresIntegrationTest {
                 .isEqualByComparingTo("0.00005");
         assertThat(jdbc.queryForObject("SELECT sum(estimated_usd) FROM llm_attempt WHERE client_id = ?", BigDecimal.class, tenant))
                 .isPositive();
+        assertThat(jdbc.queryForObject("SELECT sum(max_output_tokens) FROM llm_attempt WHERE client_id = ?", Long.class, tenant))
+                .isEqualTo(5 * 64L);
+        assertThat(jdbc.queryForObject("SELECT min(estimated_input_tokens) FROM llm_attempt WHERE client_id = ?", Integer.class, tenant))
+                .isPositive();
         assertThat(jdbc.queryForObject("SELECT sum(input_tokens) FROM llm_usage WHERE provider_id = ?", Long.class, id))
                 .isEqualTo(96L);
         var metrics = jdbc.queryForList(Files.readString(Path.of("..", "scripts", "llm-runtime-metrics.sql")));
@@ -148,15 +160,15 @@ class LlmRuntimePostgresIntegrationTest {
         var limit = Map.of("tenant:" + tenant, 1);
         var original = new TransactionTemplate(transactions);
         original.executeWithoutResult(status -> {
-            assertThat(budget.reserve(other, CONTEXT, id, 1, 10, 1, Map.of(), null).attempt()).isNotNull();
+            assertThat(budget.reserve(other, CONTEXT, id, 1, 10, 1, Map.of(), ESTIMATE).attempt()).isNotNull();
             status.setRollbackOnly();
         });
 
-        assertThat(budget.reserve(tenant, CONTEXT, id, 1, 10, 1, limit, null).rejection())
+        assertThat(budget.reserve(tenant, CONTEXT, id, 1, 10, 1, limit, ESTIMATE).rejection())
                 .isEqualTo(JdbcLlmBudget.Rejection.QUOTA_REJECTED);
-        assertThat(budget.reserve(tenant, CONTEXT, id, 10, 1, 1, limit, null).rejection())
+        assertThat(budget.reserve(tenant, CONTEXT, id, 10, 1, 1, limit, ESTIMATE).rejection())
                 .isEqualTo(JdbcLlmBudget.Rejection.PROVIDER_MINUTE_LIMIT);
-        assertThat(budget.reserve(tenant, CONTEXT, id(), 1, 10, 1, limit, null).attempt()).isNotNull();
+        assertThat(budget.reserve(tenant, CONTEXT, id(), 1, 10, 1, limit, ESTIMATE).attempt()).isNotNull();
         assertThat(outcomes(tenant)).containsExactly("RESERVED");
         assertThat(outcomes(other)).containsExactly("RESERVED");
     }
@@ -253,6 +265,128 @@ class LlmRuntimePostgresIntegrationTest {
         }
         assertThat(outcomes(cancelledTenant)).containsExactly("CANCELLED");
         assertQuota(restarted, call(cancelledTenant, DESIGN, 1, Duration.ofSeconds(2)));
+    }
+
+    @Test
+    void theDefaultAttemptLimitDoesNotCutTheDeadlineOfAFeature() {
+        // The judge and the rewrite helper give a request 20 s and the policy analyzer 30 s.
+        String id = id();
+        var seen = new AtomicReference<Duration>();
+        var provider = provider(id, request -> {
+            seen.set(request.timeout());
+            return KNOWN;
+        });
+        var settings = new LlmRuntimeProperties(true, 1, 2, configured.attemptTimeout(), Duration.ofSeconds(5), 100_000, 1,
+                Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
+        client(settings, endpoint(id, provider, 10, true)).complete(call(tenant(), CONTEXT, 1, Duration.ofSeconds(30)));
+        assertThat(seen.get()).isGreaterThan(Duration.ofSeconds(25));
+    }
+
+    @Test
+    void everyDispatchedAttemptWritesTheAuditLineWithoutContent() {
+        String primary = id();
+        String backup = id();
+        var failing = provider(primary, request -> {
+            throw new LlmException(LlmException.Kind.BAD_STATUS, "mock upstream error");
+        });
+        var working = provider(backup, request -> KNOWN);
+        var client = client(settings(1, 5), endpoint(primary, failing, 10, true), endpoint(backup, working, 10, true));
+        var lines = new ListAppender<ILoggingEvent>();
+        lines.start();
+        var logger = (Logger) LoggerFactory.getLogger(LlmClient.AUDIT_LOGGER);
+        logger.addAppender(lines);
+        try {
+            client.complete(call(tenant(), CONTEXT, 5, Duration.ofSeconds(5)));
+        } finally {
+            logger.detachAppender(lines);
+        }
+        var messages = lines.list.stream().map(ILoggingEvent::getFormattedMessage).filter(line -> line.startsWith("llm purpose=")).toList();
+        assertThat(messages).hasSize(2);
+        assertThat(messages.get(0)).contains("purpose=" + CONTEXT, "provider=" + primary, "model=" + primary, "data=LISTING_TEXT",
+                "outcome=FAILED:BAD_STATUS");
+        assertThat(messages.get(1)).contains("provider=" + backup, "outcome=OK", "inputTokens=16", "outputTokens=8");
+        assertThat(String.join("\n", messages)).doesNotContain("fixture");
+    }
+
+    @Test
+    void theCountersOfYesterdayDoNotBlockToday() {
+        UUID tenant = tenant();
+        String id = id();
+        var budget = new JdbcLlmBudget(jdbc, transactions);
+        var limit = Map.of("tenant:" + tenant, 1);
+        jdbc.update("INSERT INTO llm_budget_daily (usage_day, scope, requests) VALUES (" + TODAY + " - 1, ?, 1)", "tenant:" + tenant);
+        jdbc.update("INSERT INTO llm_usage (usage_day, provider_id, requests) VALUES (" + TODAY + " - 1, ?, 1)", id);
+
+        assertThat(budget.reserve(tenant, CONTEXT, id, 1, 10, 1, limit, ESTIMATE).attempt()).isNotNull();
+        assertThat(budget.reserve(tenant, CONTEXT, id(), 1, 10, 1, limit, ESTIMATE).rejection())
+                .isEqualTo(JdbcLlmBudget.Rejection.QUOTA_REJECTED);
+    }
+
+    @Test
+    void theHostWideLimitHoldsAcrossTenantsAndProviders() {
+        var budget = new JdbcLlmBudget(jdbc, transactions);
+        int used = jdbc.queryForObject("SELECT coalesce(sum(requests), 0) FROM llm_budget_daily WHERE scope = 'global' AND usage_day = "
+                + TODAY, Integer.class);
+        var limit = Map.of("global", used + 1);
+
+        assertThat(budget.reserve(tenant(), CONTEXT, id(), 10, 10, 1, limit, ESTIMATE).attempt()).isNotNull();
+        assertThat(budget.reserve(tenant(), DESIGN, id(), 10, 10, 1, limit, ESTIMATE).rejection())
+                .isEqualTo(JdbcLlmBudget.Rejection.QUOTA_REJECTED);
+    }
+
+    @Test
+    void aSecondSettlementChangesNothing() {
+        UUID tenant = tenant();
+        String id = id();
+        var budget = new JdbcLlmBudget(jdbc, transactions);
+        var attempt = budget.reserve(tenant, CONTEXT, id, 10, 10, 1, Map.of(), ESTIMATE).attempt();
+
+        budget.finish(attempt, JdbcLlmBudget.Outcome.OK, 5, 16, 8, null, null);
+        budget.finish(attempt, JdbcLlmBudget.Outcome.BAD_STATUS, 9, 100, 100, null, Duration.ofMinutes(1));
+
+        assertThat(outcomes(tenant)).containsExactly("OK");
+        assertThat(jdbc.queryForObject("SELECT input_tokens FROM llm_usage WHERE provider_id = ?", Long.class, id)).isEqualTo(16L);
+        assertThat(jdbc.queryForObject("SELECT cool_until IS NULL FROM llm_provider_runtime WHERE provider_id = ?", Boolean.class, id))
+                .isTrue();
+    }
+
+    @Test
+    void thePurgeKeepsThirtyDaysAndRemovesOlderRows() {
+        String scope = "purge:" + id();
+        String provider = id();
+        for (int age : new int[] {30, 31}) {
+            jdbc.update("INSERT INTO llm_budget_daily (usage_day, scope, requests) VALUES (" + TODAY + " - ?, ?, 1)", age, scope);
+            jdbc.update("INSERT INTO llm_attempt (usage_day, id, purpose, provider_id, route_position, estimated_input_tokens,"
+                    + " max_output_tokens) VALUES (" + TODAY + " - ?, ?, ?, ?, 1, 4, 64)", age, UUID.randomUUID(), CONTEXT, provider);
+        }
+
+        new JdbcLlmBudget(jdbc, transactions).purge();
+
+        assertThat(jdbc.queryForList("SELECT " + TODAY + " - usage_day FROM llm_budget_daily WHERE scope = ?", Integer.class, scope))
+                .containsExactly(30);
+        assertThat(jdbc.queryForList("SELECT " + TODAY + " - usage_day FROM llm_attempt WHERE provider_id = ?", Integer.class, provider))
+                .containsExactly(30);
+    }
+
+    @Test
+    void theAttemptLimitLetsTheNextProviderAnswerWithinTheDeadline() {
+        UUID tenant = tenant();
+        String slow = id();
+        String backup = id();
+        var stuck = provider(slow, request -> {
+            try {
+                Thread.sleep(Duration.ofSeconds(3));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return KNOWN;
+        });
+        var settings = new LlmRuntimeProperties(true, 2, 2, Duration.ofMillis(200), Duration.ofSeconds(5), 100_000, 5,
+                Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
+        var client = client(settings, endpoint(slow, stuck, 10, true), endpoint(backup, provider(backup, r -> KNOWN), 10, true));
+
+        assertThat(client.complete(call(tenant, CONTEXT, 5, Duration.ofSeconds(5))).providerId()).isEqualTo(backup);
+        assertThat(outcomes(tenant)).containsExactly("TIMEOUT", "OK");
     }
 
     private static void assertQuota(LlmClient client, LlmClient.Call call) {

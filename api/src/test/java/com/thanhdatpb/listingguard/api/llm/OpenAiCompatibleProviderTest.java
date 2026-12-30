@@ -128,6 +128,31 @@ class OpenAiCompatibleProviderTest {
     }
 
     @Test
+    void aRefusalAndAnAnswerOverTheTokenLimitAreFailures() {
+        for (String refused : new String[] {completion("no", "content_filter"),
+                "{\"choices\":[{\"message\":{\"refusal\":\"cannot help\"},\"finish_reason\":\"stop\"}]}"}) {
+            answer = refused;
+            assertThatThrownBy(() -> provider(true).complete(REQUEST)).isInstanceOfSatisfying(LlmException.class,
+                    e -> assertThat(e.kind()).isEqualTo(LlmException.Kind.REFUSED));
+        }
+
+        answer = completion("{}", "stop").replace("\"completion_tokens\":7", "\"completion_tokens\":201");
+        assertThatThrownBy(() -> provider(true).complete(REQUEST)).isInstanceOfSatisfying(LlmException.class,
+                e -> assertThat(e.kind()).isEqualTo(LlmException.Kind.TRUNCATED));
+    }
+
+    @Test
+    void anAnswerWithoutUsageSaysThatTheUsageIsUnknown() {
+        answer = "{\"choices\":[{\"message\":{\"content\":\"{}\"},\"finish_reason\":\"stop\"}]}";
+
+        LlmResponse response = provider(true).complete(REQUEST);
+
+        assertThat(response.usageKnown()).isFalse();
+        assertThat(response.inputTokens()).isZero();
+        assertThat(response.outputTokens()).isZero();
+    }
+
+    @Test
     void theKeyNeverAppearsInAMessageAndAnEmptyKeyIsRefused() {
         status = 401;
         answer = "{\"error\":\"bad key " + KEY + "\"}";

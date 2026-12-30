@@ -253,7 +253,8 @@ public final class LlmClient {
         }
     }
 
-    private static void audit(Call call, String provider, String model, String outcome, int inputTokens, int outputTokens) {
+    /** One line per attempt of the two paths (ADR-036 item 7): who received which kinds of data, and what came of it. Never content. */
+    static void audit(Call call, String provider, String model, String outcome, int inputTokens, int outputTokens) {
         audit.info("llm purpose={} provider={} model={} data={} outcome={} inputTokens={} outputTokens={}", call.purpose(), provider,
                 model, call.data().stream().map(Enum::name).collect(Collectors.joining(",")), outcome, inputTokens, outputTokens);
     }

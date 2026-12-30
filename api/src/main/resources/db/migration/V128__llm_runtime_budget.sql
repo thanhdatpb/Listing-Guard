@@ -19,6 +19,9 @@ CREATE TABLE llm_attempt (
     provider_id VARCHAR(64) NOT NULL,
     route_position SMALLINT NOT NULL CHECK (route_position > 0),
     reserved_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    -- What the request was reserved for: the input estimated as UTF-8 bytes / 4 and the output ceiling asked for. Not measured use.
+    estimated_input_tokens INTEGER NOT NULL CHECK (estimated_input_tokens >= 0),
+    max_output_tokens INTEGER NOT NULL CHECK (max_output_tokens > 0),
     outcome VARCHAR(24) NOT NULL DEFAULT 'RESERVED' CHECK (outcome IN
         ('RESERVED', 'UNSENT', 'OK', 'TIMEOUT', 'CANCELLED', 'RATE_LIMIT', 'BAD_STATUS',
          'INVALID_OUTPUT', 'REFUSED', 'TRUNCATED')),

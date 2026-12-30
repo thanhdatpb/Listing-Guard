@@ -24,6 +24,9 @@ final class JdbcLlmBudget {
 
     record Reservation(Attempt attempt, Rejection rejection) { }
 
+    /** What a reservation is for, before anything is known: estimates and a ceiling, never measured use. */
+    record Estimate(int inputTokens, int maxOutputTokens, BigDecimal usd) { }
+
     private static final class Rejected extends RuntimeException {
         final Rejection reason;
 
@@ -45,7 +48,7 @@ final class JdbcLlmBudget {
     }
 
     Reservation reserve(UUID tenant, String purpose, String provider, int providerLimit, int minuteLimit, int position,
-                    Map<String, Integer> limits, BigDecimal estimate) {
+                    Map<String, Integer> limits, Estimate estimate) {
         if (limits.containsValue(0)) {
             return new Reservation(null, Rejection.QUOTA_REJECTED);
         }
@@ -70,9 +73,11 @@ final class JdbcLlmBudget {
                 }
                 UUID id = UUID.randomUUID();
                 jdbc.update("""
-                        INSERT INTO llm_attempt (usage_day, id, client_id, purpose, provider_id, route_position, estimated_usd)
-                        VALUES (?, ?, ?, ?, ?, ?, ?)
-                        """, day, id, tenant, purpose, provider, position, estimate);
+                        INSERT INTO llm_attempt (usage_day, id, client_id, purpose, provider_id, route_position,
+                                                 estimated_input_tokens, max_output_tokens, estimated_usd)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """, day, id, tenant, purpose, provider, position, estimate.inputTokens(), estimate.maxOutputTokens(),
+                        estimate.usd());
                 return new Reservation(new Attempt(day, id, provider), null);
             });
         } catch (Rejected rejected) {

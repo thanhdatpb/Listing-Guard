@@ -137,6 +137,7 @@ public final class LlmRuntime {
                     BigDecimal cost = price != null && price.reportsUsd() ? boundedCost(response.reportedCost()) : null;
                     settle(attempt, JdbcLlmBudget.Outcome.OK, started, known ? response.inputTokens() : null,
                             known ? response.outputTokens() : null, cost, null);
+                    LlmClient.audit(call, endpoint.id(), endpoint.provider().modelId(), "OK", response.inputTokens(), response.outputTokens());
                     event(call, position > 1 ? "FALLBACK_OK" : "OK");
                     return new Completion(endpoint, response);
                 } catch (LlmException failure) {
@@ -148,6 +149,9 @@ public final class LlmRuntime {
                     Duration backoff = retry && dispatched ? (failure.kind() == LlmException.Kind.RATE_LIMIT
                             ? LlmClient.RATE_LIMIT_COOLDOWN : settings.failureCooldown()) : null;
                     settle(attempt, dispatched ? outcome : JdbcLlmBudget.Outcome.UNSENT, started, null, null, null, backoff);
+                    if (dispatched) {
+                        LlmClient.audit(call, endpoint.id(), endpoint.provider().modelId(), "FAILED:" + outcome, 0, 0);
+                    }
                     event(call, outcome.name());
                     if (!retry) {
                         break;
@@ -271,8 +275,10 @@ public final class LlmRuntime {
                 + request.user().getBytes(StandardCharsets.UTF_8).length + request.jsonSchema().getBytes(StandardCharsets.UTF_8).length;
     }
 
-    private static BigDecimal estimate(long bytes, int outputTokens, LlmRuntimeProperties.Price price) {
-        return price == null ? null : boundedCost(price.estimate((bytes + 3) / 4, outputTokens));
+    private static JdbcLlmBudget.Estimate estimate(long bytes, int outputTokens, LlmRuntimeProperties.Price price) {
+        int inputTokens = Math.toIntExact((bytes + 3) / 4);
+        return new JdbcLlmBudget.Estimate(inputTokens, outputTokens,
+                price == null ? null : boundedCost(price.estimate(inputTokens, outputTokens)));
     }
 
     private void event(LlmClient.Call call, String outcome) {

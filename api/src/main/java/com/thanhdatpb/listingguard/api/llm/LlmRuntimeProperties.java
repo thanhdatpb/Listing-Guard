@@ -14,7 +14,7 @@ public record LlmRuntimeProperties(
         @DefaultValue("false") boolean enabled,
         @DefaultValue("4") int concurrency,
         @DefaultValue("2") int maxAttempts,
-        @DefaultValue("3s") Duration attemptTimeout,
+        @DefaultValue("30s") Duration attemptTimeout,
         @DefaultValue("30s") Duration failureCooldown,
         @DefaultValue("600") int requestsPerDay,
         @DefaultValue("60") int requestsPerTenantDay,
