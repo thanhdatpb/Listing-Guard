@@ -205,6 +205,15 @@ public final class ImageText {
                 .filter(line -> !line.text().isBlank()).toList();
     }
 
+    /** Whether OCR returned text and none of the stored observations was flagged as unsure. */
+    public static boolean hasConfidentText(String status, String kept) {
+        if (!Status.DONE.name().equals(status)) {
+            return false;
+        }
+        List<Line> observations = lines(kept);
+        return !observations.isEmpty() && observations.stream().noneMatch(Line::unsure);
+    }
+
     /** The kept text without the marks: what is checked. */
     public static String plain(String kept) {
         return String.join("\n", lines(kept).stream().map(Line::text).toList());

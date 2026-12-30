@@ -32,6 +32,20 @@ final class ImageTextFixtures {
         graphics.setColor(color);
         graphics.fillRect(0, 0, 60, 40);
         graphics.dispose();
+        return png(image);
+    }
+
+    static byte[] lightPrint() {
+        BufferedImage image = new BufferedImage(240, 80, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = image.createGraphics();
+        graphics.setColor(Color.WHITE);
+        graphics.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 28));
+        graphics.drawString("MOONLIT OTTER", 10, 45);
+        graphics.dispose();
+        return png(image);
+    }
+
+    private static byte[] png(BufferedImage image) {
         try {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             ImageIO.write(image, "png", out);

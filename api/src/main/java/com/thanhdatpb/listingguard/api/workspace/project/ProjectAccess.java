@@ -180,6 +180,14 @@ public class ProjectAccess {
         return grants;
     }
 
+    /** Discards this person's request snapshot before permission is checked again. */
+    public void discardCachedGrants(Actor actor) {
+        RequestAttributes request = RequestContextHolder.getRequestAttributes();
+        if (request != null) {
+            request.removeAttribute(REQUEST_KEY + actor.accountId(), RequestAttributes.SCOPE_REQUEST);
+        }
+    }
+
     /** The projects the person may see: every one for an OWNER or an ADMIN, the ones they are in for a MEMBER. */
     public List<Project> visibleProjects(Actor actor) {
         Grants grants = grants(actor);

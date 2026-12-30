@@ -155,6 +155,7 @@ WHITE_INK, DARK_INK = ((255, 255, 255), 2), ((10, 10, 10), 20)
 
 @pytest.mark.parametrize("asked, inks, read, grounds", [
     # off, the default: white ink on a transparent ground is lost on white, as before
+    (False, (WHITE_INK,), [], 1),
     (False, (WHITE_INK, DARK_INK), ["dark"], 1),
     (True, (WHITE_INK, DARK_INK), ["white", "dark"], 2),
     (True, (WHITE_INK,), ["white"], 2),
@@ -176,6 +177,61 @@ def test_an_opaque_picture_is_read_once_and_health_says_the_dark_copy_is_on():
         health = c.get("/health").json()
     assert len(ocr.seen) == 1
     assert health["ocr"]["darkCopy"] is True
+
+
+@pytest.mark.parametrize("turned_box, first_try", [
+    ((2, 4, 18, 10), True),
+    ((2, 30, 18, 36), False),
+])
+def test_rotation_retry_restores_non_square_image_coordinates_and_merges_duplicates(turned_box, first_try):
+    ocr = FakeOcr()
+    weak = [OcrLine("tn", 0.4, (4, 2, 10, 18))]
+    line = OcrLine(SECRET_TEXT, 0.98, turned_box)
+    answers = [weak] + ([] if first_try else [weak]) + [[line, line]]
+    sizes = []
+
+    def read(image):
+        sizes.append(image.size)
+        return answers.pop(0)
+
+    ocr.read = read
+    with client(ocr=ocr, ocr_rotation_retry=True) as c:
+        assert c.get("/health").json()["ocr"]["rotationRetry"] is True
+        body = upload(c, picture()).json()
+    assert body["lines"] == [{"text": SECRET_TEXT, "confidence": 0.98, "box": [4, 2, 10, 18]}]
+    assert sizes == [(40, 20)] + [(20, 40)] * (1 if first_try else 2)
+
+
+@pytest.mark.parametrize("lines", [
+    [],
+    [OcrLine("legible", 0.92, (4, 2, 10, 18))],
+    [OcrLine("horizontal", 0.4, (4, 2, 30, 8))],
+])
+def test_rotation_retry_does_not_run_on_empty_confident_or_horizontal_reads(lines):
+    ocr = FakeOcr(lines=lines)
+    with client(ocr=ocr, ocr_rotation_retry=True) as c:
+        upload(c, picture())
+    assert len(ocr.seen) == 1
+
+
+def test_rotation_retry_keeps_weak_observation_if_rotated_reads_do_not_cover_it():
+    ocr = FakeOcr()
+    answers = iter([
+        [OcrLine("tn", 0.4, (4, 2, 10, 18))],
+        [OcrLine("unrelated", 0.98, (2, 30, 18, 36))],
+        [OcrLine("unrelated", 0.98, (2, 4, 18, 10))],
+    ])
+    ocr.read = lambda image: next(answers)
+    with client(ocr=ocr, ocr_rotation_retry=True) as c:
+        body = upload(c, picture()).json()
+    assert body["lines"] == [{"text": "tn", "confidence": 0.4, "box": [4, 2, 10, 18]}]
+
+
+def test_rotation_and_dark_ground_do_not_stack():
+    ocr = FakeOcr(lines=[OcrLine("odd", 0.3, (4, 2, 10, 18))])
+    with client(ocr=ocr, ocr_dark_copy=True, ocr_rotation_retry=True) as c:
+        upload(c, print_file(WHITE_INK))
+    assert len(ocr.seen) == 2
 
 
 def test_too_many_lines_are_reported_as_truncated():

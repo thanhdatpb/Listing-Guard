@@ -1,0 +1,12 @@
+{
+  "version": "design-ocr-cases-2",
+  "extends": "design-cases-1",
+  "additional": [
+    {"id": "turned-270", "generator": "turned", "degrees": 270, "count": 4},
+    {"id": "small-raster", "generator": "small-raster", "count": 4},
+    {"id": "faint-ink", "generator": "faint-ink", "count": 4},
+    {"id": "barely-visible", "generator": "faint-ink", "ink": 250, "count": 4},
+    {"id": "transparent-shapes", "generator": "transparent-shapes", "count": 1},
+    {"id": "text-free-shapes", "generator": "text-free-shapes", "count": 1}
+  ]
+}

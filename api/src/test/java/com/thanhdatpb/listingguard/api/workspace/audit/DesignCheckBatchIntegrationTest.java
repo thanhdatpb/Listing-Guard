@@ -102,9 +102,10 @@ class DesignCheckBatchIntegrationTest extends VariationsBase {
         return data(designer, request).path("id").asText();
     }
 
-    /** As the reading job and the trademark part leave a design with nothing in it. */
+    /** A confident OCR result with no trademark findings, for tests of the other parts of the check. */
     private void readInFull(String id) {
-        jdbc.update("UPDATE workspace_design_check SET ocr_status = 'EMPTY', complete = TRUE, level = 'OK', findings = '[]'::jsonb WHERE id = ?", UUID.fromString(id));
+        jdbc.update("UPDATE workspace_design_check SET ocr_status = 'DONE', ocr_text = 'HELLO THERE', ocr_boxes = '[[2,2,58,14]]'::jsonb, "
+                + "complete = TRUE, level = 'OK', findings = '[]'::jsonb WHERE id = ?", UUID.fromString(id));
     }
 
     private static int count(JsonNode list, String code) {
@@ -134,7 +135,6 @@ class DesignCheckBatchIntegrationTest extends VariationsBase {
         readInFull(second);
         list = data(designer, get(LIST));
         assertThat(count(list, "OK")).as("not before the picture was looked at").isZero();
-        jdbc.update("UPDATE workspace_design_check SET ocr_status = 'DONE', ocr_text = 'HELLO THERE' WHERE id = ?", UUID.fromString(second));
         assertThat(data(designer, get(LIST + "/" + second)).path("clear").path("label").asText()).as("nothing is without a problem while a part is at work")
                 .doesNotContain("dòng chữ");
         assertThat(count(list, "CHECKING")).isEqualTo(2);
@@ -200,7 +200,7 @@ class DesignCheckBatchIntegrationTest extends VariationsBase {
         assertThat(page.path("heading").asText()).isEqualTo("Máy không thấy gì phải sửa");
         assertThat(page.path("tasks")).isEmpty();
         assertThat(page.path("marks")).isEmpty();
-        assertThat(page.path("clear").path("label").asText()).isEqualTo("Không thấy vấn đề: 1 hình đã trả lời");
+        assertThat(page.path("clear").path("label").asText()).isEqualTo("Không thấy vấn đề: 1 dòng chữ trên ảnh, 1 hình đã trả lời");
         assertThat(page.path("clear").path("objects").get(0).asText()).isEqualTo("pikachu");
         assertThat(count(data(designer, get(LIST)), "OK")).isEqualTo(1);
     }
@@ -215,8 +215,9 @@ class DesignCheckBatchIntegrationTest extends VariationsBase {
                 + "the Teld Brin Society\",\"message\":\"m\"},{\"pack\":\"trademark\",\"ruleId\":\"exact_mark\",\"level\":\"%s\",\"source\":\"CATALOG\",\"field\":\"image_ocr\","
                 + "\"mark\":\"Zorvex Quilt\",\"message\":\"m\"}]";
         jdbc.update("INSERT INTO workspace_design_check (id, client_id, project_id, uploaded_by, name, marketplace, storage, object_key, sha256, mime, bytes, width, "
-                + "height, ocr_status, findings, level, complete, checked_at, created_at) SELECT gen_random_uuid(), ?, ?, ?, rpad('Tên thiết kế dài ' || n || ' ', 120, 'ế'), "
-                + "'ETSY', 'LOCAL', 'none/' || n, encode(sha256(('batch' || n)::bytea), 'hex'), 'image/png', 1, 1, 1, 'DONE', "
+                + "height, ocr_status, ocr_text, findings, level, complete, checked_at, created_at) "
+                + "SELECT gen_random_uuid(), ?, ?, ?, rpad('Tên thiết kế dài ' || n || ' ', 120, 'ế'), "
+                + "'ETSY', 'LOCAL', 'none/' || n, encode(sha256(('batch' || n)::bytea), 'hex'), 'image/png', 1, 1, 1, 'DONE', 'HELLO THERE', "
                 + "CASE WHEN n % 4 = 0 THEN ?::jsonb WHEN n % 4 = 1 THEN ?::jsonb ELSE '[]'::jsonb END, "
                 + "CASE WHEN n % 4 = 0 THEN 'FIX' WHEN n % 4 = 1 THEN 'WATCH' ELSE 'OK' END, TRUE, now(), now() - n * interval '1 minute' "
                 + "FROM generate_series(1, 204) n", w.client(), w.alpha().id(), designer.getId(), marks.formatted("high", "high"), marks.formatted("medium", "medium"));
@@ -299,9 +300,11 @@ class DesignCheckBatchIntegrationTest extends VariationsBase {
                 + "\"message\":\"m\"},{\"pack\":\"trademark\",\"ruleId\":\"exact_mark\",\"level\":\"medium\",\"source\":\"CATALOG\",\"field\":\"image_ocr\",\"mark\":"
                 + "\"Zorvex Quilt\",\"message\":\"m\"}]";
         jdbc.update("INSERT INTO workspace_design_check (id, client_id, project_id, uploaded_by, name, marketplace, storage, object_key, sha256, mime, bytes, width, "
-                + "height, ocr_status, findings, level, complete, trademark_ran, checked_at, created_at, handoff, given_to, handoff_at) SELECT gen_random_uuid(), ?, ?, ?, "
+                + "height, ocr_status, ocr_text, findings, level, complete, trademark_ran, checked_at, created_at, handoff, given_to, handoff_at) "
+                + "SELECT gen_random_uuid(), ?, ?, ?, "
                 + "rpad('Tên thiết kế dài ' || n || ' ', 120, 'ế'), 'ETSY', 'LOCAL', 'none/' || n, encode(sha256(('handed' || n)::bytea), 'hex'), 'image/png', 1, 1, 1, "
-                + "'DONE', ?::jsonb, 'WATCH', TRUE, TRUE, now(), now() - n * interval '1 minute', 'GIVEN', ?, now() FROM generate_series(1, 204) n", w.client(),
+                + "'DONE', 'ZORVEX QUILT', ?::jsonb, 'WATCH', TRUE, TRUE, now(), now() - n * interval '1 minute', 'GIVEN', ?, now() "
+                + "FROM generate_series(1, 204) n", w.client(),
                 w.alpha().id(), designer.getId(), marks, w.seller().getId());
         String step = "INSERT INTO workspace_design_step (client_id, design_id, check_id, kind, actor_id, seller_id, subject, note, created_at) SELECT client_id, id, id, ";
         for (String mark : List.of("teld brin", "zorvex quilt")) {
@@ -346,7 +349,7 @@ class DesignCheckBatchIntegrationTest extends VariationsBase {
         for (int i = 0; i < 1000 && (looks.lookNext() | takenDown.hashNext()); i++) {
             // one picture a turn
         }
-        jdbc.update("UPDATE workspace_design_check SET ocr_status = 'EMPTY', complete = TRUE WHERE id = ?", UUID.fromString(second));
+        jdbc.update("UPDATE workspace_design_check SET ocr_status = 'DONE', ocr_text = 'HELLO THERE', complete = TRUE WHERE id = ?", UUID.fromString(second));
         most = Math.max(most, explained(second));
         int page = Math.max(within(designer, get(LIST + "/" + second)), within(w.lead(), get(LIST + "/" + first)));
         most = Math.max(most, within(w.lead(), sent(LIST + "/" + second + "/give", toSeller)));

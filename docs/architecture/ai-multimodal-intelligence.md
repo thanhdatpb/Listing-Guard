@@ -3,6 +3,8 @@
 AI-MM01 thêm vào [Kiểm thiết kế](../design-check.md) một hợp đồng bằng chứng có kiểu, chỉ đọc, cho một ảnh đã kiểm, cùng một lời giải thích tùy chọn dựa trên
 bằng chứng đó. Mặc định tắt. Nó không đổi mức "Cần sửa ngay", "Nên xem", "Ổn" và không chặn thêm gì. Số đo ở [đánh giá](../quality/ai/multimodal-evaluation.md).
 
+[AI-MM02](../quality/ai/ocr-reliability-v2.md) dùng luồng xác nhận chữ hiện có khi OCR trả rỗng hoặc có dòng đọc không chắc.
+
 ## Phần đã có, được dùng lại
 
 | Thành phần | Vai trò |
@@ -23,7 +25,7 @@ bằng chứng đó. Mặc định tắt. Nó không đổi mức "Cần sửa n
 3. Kết quả nhìn ảnh không đưa ra digest ảnh đã nhìn, nên bên đọc không phát hiện được kết quả của ảnh khác.
 4. Finding của design check không có lời giải thích qua `ContextIntelligence`.
 5. Chữ sáng trên nền trong suốt bị trải lên nền trắng nên đọc ra rỗng (xem [An toàn](#an-toàn-chữ-sáng-trên-nền-trong-suốt)).
-6. Chữ xoay 90° không đọc được. Chưa sửa.
+6. Chữ xoay 90° có thể bị đọc sai. AI-MM02 thử đọc lại theo hướng xoay khi bật cờ thử nghiệm và lần đọc đầu có dấu hiệu phù hợp.
 
 ## Hợp đồng `design-evidence-1`
 
@@ -36,7 +38,7 @@ bằng chứng đó. Mặc định tắt. Nó không đổi mức "Cần sửa n
 | --- | --- | --- |
 | `checkId`, `designId`, `revision`, `newest`, `current`, `asset` | Định danh, phiên bản; digest SHA-256, loại, kích thước ảnh | |
 | `typedText` | Chữ người dùng gõ | |
-| `reading` | `NOT_READ`, `DONE`, `EMPTY`, `INCOMPLETE` hoặc `FAILED`; engine; các dòng đã gộp trùng, cờ `unsure`, số lần, vùng pixel | `OCR_OBSERVATION` |
+| `reading` | Trạng thái OCR (`NOT_READ`, `DONE`, `EMPTY`, `INCOMPLETE` hoặc `FAILED`), định danh engine/model, các dòng đã gộp trùng (cờ `unsure`, số lần, vùng pixel) và `humanReview` của phiên bản này | `OCR_OBSERVATION` |
 | `findings` | Finding trademark đã lưu: vị trí, pack, rule, mức, nguồn, mark, serial | `TRADEMARK_FINDING` |
 | `comparison` | Phiên bản catalog, ruleset, thời điểm kiểm | |
 | `visual` | `DONE`, `NOT_LOOKED`, `FAILED`, `STALE` hoặc `NOT_ENABLED`; model; phiên bản danh sách; tín hiệu đối tượng và logo | `VISUAL_SIMILARITY` |
@@ -47,18 +49,23 @@ bằng chứng đó. Mặc định tắt. Nó không đổi mức "Cần sửa n
 `SUPERSEDED`, `CHECK_OUTDATED`, `CHANGED_DURING_ANALYSIS`, `TEXT_NOT_READ`, `TEXT_READ_FAILED`, `TEXT_READ_CUT`, `NO_TEXT_FOUND`, `TEXT_UNSURE`,
 `TEXT_DIFFERS`, `TRADEMARK_CHECK_INCOMPLETE`, `VISUAL_NOT_CHECKED`, `LOGOS_NOT_COMPARED`.
 
+`EMPTY` ghi nhận máy đã đọc mà không trả dòng nào. `humanReview` có ba giá trị `UNCONFIRMED`, `CONFIRMED` và `CONFIRMED_NO_TEXT`.
+Xác nhận của người có quyền áp dụng cho ảnh của lần kiểm đó. Trạng thái phân tích của máy vẫn phản ánh những phần còn thiếu. Kết quả cũ,
+xung đột giữa chữ đã gõ và chữ đã đọc, và dòng OCR không chắc đều làm bằng chứng thiếu ít nhất một phần khi còn dữ liệu để hiển thị.
+
 Điểm số tương tự không được đưa ra, vì ngưỡng chưa được xác nhận trên dữ liệu thật.
 
 ## Điều phối
 
 1. Quyền: người đó mở được màn hình Kiểm thiết kế, rồi `DesignChecks.find` lọc theo tenant, project, người gửi và người được giao. Không thấy thì 404.
 2. Phiên bản: mỗi lần kiểm giữ một ảnh cố định. `current` chỉ đúng khi là bản mới nhất và catalog, ruleset đã so trùng với bản đang phục vụ.
-3. OCR: dùng kết quả đọc đã lưu, không đọc lại. Gộp dòng trùng theo chữ và số, bỏ qua dấu cách, dấu câu, hoa thường.
+3. OCR dùng kết quả đọc đã lưu. Gộp dòng trùng theo chữ và số, bỏ qua dấu cách, dấu câu, hoa thường. Job đối chiếu SHA-256 của byte trước khi đọc chữ hoặc nhìn ảnh.
 4. Trademark: dùng finding đã lưu, không quét lại, không đổi mức.
 5. Hình: chỉ lấy khi digest của ảnh đã nhìn trùng ảnh hiện tại, nếu không là `STALE`.
 6. Giải thích (chỉ `POST`, chỉ khi `current`): [DesignExplanation.java](../../api/src/main/java/com/thanhdatpb/listingguard/api/listingreview/DesignExplanation.java)
    đưa tối đa 5 finding (một cho mỗi mark, bỏ mức `info`) qua `ContextIntelligence`, với cùng cổng, ngân sách, kiểm tra đầu ra và fallback như review listing.
-7. Sau khi model trả lời, lần kiểm được đọc lại. Đã kiểm lại hoặc có bản mới thì bỏ lời giải thích và thêm `CHANGED_DURING_ANALYSIS`.
+7. Sau khi model trả lời, tài khoản, phiên đăng nhập, quyền project và lần kiểm được đọc lại. Mất quyền hoặc đổi SHA-256 của cùng lần kiểm
+   thì trả 404. Đổi phiên bản, kết quả kiểm hoặc fingerprint trong khi model chạy thì bỏ lời giải thích và ghi `CHANGED_DURING_ANALYSIS`.
 
 Model chỉ nhận dữ kiện suy ra (bề mặt, kiểu khớp, cờ tên nổi tiếng và cách dùng thông thường, mức liên quan nhóm Nice, phần còn thiếu). Nó không nhận ảnh, chữ đọc,
 chữ gõ, mark, serial, id lần kiểm hay id tenant.
@@ -84,21 +91,24 @@ Audit listing, design check và cổng xuất không gọi đoạn mã nào ở 
   tenant mỗi ngày, trần byte đầu vào).
 - Chữ đọc được lưu theo lần kiểm, nên mở evidence không gọi OCR.
 - Lượt đọc thứ hai trên nền tối chỉ chạy cho ảnh có pixel sáng đục trên nền trong suốt. `/health` của sidecar báo `ocr.darkCopy: true` khi bật.
+- Cờ thử nghiệm `AI_SIDECAR_OCR_ROTATION_RETRY=true` cho phép tối đa hai lần đọc thêm khi mọi vùng ban đầu đều cao và thiếu tin cậy.
+  Ảnh cần đọc trên nền tối đi theo ngân sách của lượt nền tối. Kết quả xoay phải phủ các vùng ban đầu bằng chữ ngang đủ tin cậy.
+  Tọa độ được đổi về ảnh đã chỉnh EXIF trước khi trả.
 
 ## An toàn: chữ sáng trên nền trong suốt
 
-Với mặc định hiện tại, file in có chữ trắng trên nền trong suốt đọc ra rỗng. Một test tạm trên code của nhánh này (không commit) cho thấy: ảnh đọc ra rỗng, không
-gõ chữ, server không yêu cầu người xác nhận chữ và không bật tìm đối tượng thì lần kiểm có mức "Ổn", `complete = true`, không có ghi chú. Theo mã
-([DesignTasks.java](../../api/src/main/java/com/thanhdatpb/listingguard/api/app/designcheck/DesignTasks.java)), khi tìm đối tượng chạy mà không thấy gì thì kết quả
-cũng vậy; trường hợp này chưa được test. Trên server chỉ đọc chữ ([ADR-133](../adr/ADR-133-reading-the-text-of-designs-on-an-8-gb-server.md)), lần kiểm chờ
-người xác nhận.
+Với nền trắng mặc định, file in có chữ trắng trên nền trong suốt có thể cho kết quả `EMPTY`. AI-MM01 tính lần đọc đó là đủ.
+AI-MM02 yêu cầu xác nhận chữ với `EMPTY`, cả khi đã gõ chữ hoặc đã xem hình xong. Mức `Ổn` cần lần đọc dùng được và phần kiểm nhãn hiệu đầy đủ.
+Thiết kế thiếu lần đọc dùng được ở mức `Nên xem` trừ khi đã có finding `Cần sửa ngay`. Người có quyền có thể xác nhận chữ in hoặc xác nhận
+ảnh không có chữ bằng mục xác nhận hiện có. Sau đó, các điều kiện khác của bàn giao vẫn được kiểm tra.
 
-`AI_SIDECAR_OCR_DARK_COPY=true` đọc thêm một bản trên nền tối và sửa trường hợp này trên bộ đo. Cờ mặc định tắt. AI-MM01 không đổi quy tắc tính mức.
+`AI_SIDECAR_OCR_DARK_COPY=true` đọc thêm một bản trên nền tối và lấy lại chữ trắng trên bộ đo. Cờ mặc định tắt.
 
 ## Quay lui
 
 - Đặt `LISTING_GUARD_WORKSPACE_DESIGN_CHECK_EVIDENCE_ENABLED=false` (mặc định) rồi tạo lại API.
 - Đặt `AI_SIDECAR_OCR_DARK_COPY=false` (mặc định) rồi tạo lại sidecar.
+- Đặt `AI_SIDECAR_OCR_ROTATION_RETRY=false` (mặc định) rồi tạo lại sidecar. Dùng mục Đọc lại với các bản đủ điều kiện nếu cần thử lại theo cấu hình cũ.
 - [V127](../../api/src/main/resources/db/migration/V127__workspace_design_check_fingerprint.sql) chỉ thêm hai cột cho phép null. Lần kiểm làm trước V127 có giá trị
   null nên evidence coi là cũ (`CHECK_OUTDATED`) cho đến khi kiểm lại. Quay image về trước V127 thì theo [hướng dẫn VPS](../deploy-vps.md), nơi script cảnh báo và
   hỏi có restore hay không.

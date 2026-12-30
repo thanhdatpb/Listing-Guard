@@ -3,6 +3,8 @@
 Mọi ảnh, chữ và logo ở đây đều tự tạo, không có thiết kế, listing hay mark thật. **Chưa đo gì trên VPS.** Thiết kế của phần này ở
 [tài liệu kiến trúc](../../architecture/ai-multimodal-intelligence.md).
 
+Số đo lặp lại, bộ ca v2 và cờ thử nghiệm đọc lại chữ xoay nằm trong [báo cáo AI-MM02](ocr-reliability-v2.md).
+
 ## Bộ dữ liệu
 
 | Bộ | Nội dung | Chạy bằng |

@@ -10983,6 +10983,9 @@
             "items" : {
               "$ref" : "#/components/schemas/DesignEvidenceLine"
             }
+          },
+          "humanReview" : {
+            "type" : "string"
           }
         }
       },

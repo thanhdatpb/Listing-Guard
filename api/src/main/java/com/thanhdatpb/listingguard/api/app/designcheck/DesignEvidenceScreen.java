@@ -15,9 +15,11 @@ import com.thanhdatpb.listingguard.api.app.designcheck.DesignEvidenceView.Tradem
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignEvidenceView.Visual;
 import com.thanhdatpb.listingguard.api.console.ConsoleDates;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
+import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.listingreview.ContextAdvisory;
 import com.thanhdatpb.listingguard.api.listingreview.DesignExplanation;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCheckService;
+import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
 import com.thanhdatpb.listingguard.api.workspace.assets.PictureBoxes;
 import com.thanhdatpb.listingguard.api.workspace.designcheck.DesignChecks;
@@ -55,7 +57,8 @@ public class DesignEvidenceScreen {
 
     /** The gaps that say a part was not analysed; any other only informs. */
     private static final Set<String> NOT_ANALYSED = Set.of("TEXT_NOT_READ", "TEXT_READ_FAILED", "TEXT_READ_CUT", "TRADEMARK_CHECK_INCOMPLETE",
-            "VISUAL_NOT_CHECKED", "LOGOS_NOT_COMPARED");
+            "VISUAL_NOT_CHECKED", "LOGOS_NOT_COMPARED", "NO_TEXT_FOUND", "TEXT_UNSURE", "TEXT_DIFFERS", "SUPERSEDED", "CHECK_OUTDATED",
+            "CHANGED_DURING_ANALYSIS");
     private static final Pattern NOT_A_WORD = Pattern.compile("[^\\p{L}\\p{N}]+");
 
     private final DesignChecks checks;
@@ -64,35 +67,44 @@ public class DesignEvidenceScreen {
     private final DesignExplanation explanation;
     private final TrademarkCheckService trademarks;
     private final ObjectProvider<PictureLooks> looks;
+    private final WorkspaceAccess access;
+    private final DesignStandings standings;
 
     DesignEvidenceScreen(DesignChecks checks, DesignAnswers answers, ConsoleMessages messages, DesignExplanation explanation, TrademarkCheckService trademarks,
-                         ObjectProvider<PictureLooks> looks) {
+                         ObjectProvider<PictureLooks> looks, WorkspaceAccess access, DesignStandings standings) {
         this.checks = checks;
         this.answers = answers;
         this.messages = messages;
         this.explanation = explanation;
         this.trademarks = trademarks;
         this.looks = looks;
+        this.access = access;
+        this.standings = standings;
     }
 
     /** The evidence of a check the person sees; empty for one they do not. No model is called. */
     public Optional<Evidence> evidence(Viewer viewer, UUID id) {
         Actor actor = answers.actor(viewer);
-        return checks.find(actor, id).map(check -> assemble(actor, check, null, false));
+        return checks.find(actor, id).map(check -> assemble(actor, check, current(check), null, false));
     }
 
     /**
      * The same with an explanation of the findings, only for a check that is current. A model takes seconds: the check is found again afterwards, as the person
      * sees it then, and the explanation is dropped when it was checked again or replaced meanwhile.
      */
-    public Optional<Evidence> explain(Viewer viewer, UUID id) {
+    public Optional<Evidence> explain(Viewer viewer, ConsoleUser user, UUID id) {
         Actor actor = answers.actor(viewer);
         return checks.find(actor, id).flatMap(before -> {
-            ContextAdvisory advisory = current(before) ? explanation.explain(request(before), viewer.locale()) : null;
-            return checks.find(actor, id).map(after -> {
-                boolean changed = !after.checkedAt().equals(before.checkedAt()) || after.version().newest() != before.version().newest();
-                return assemble(actor, after, changed ? null : advisory, changed);
-            });
+            if (!current(before)) {
+                return Optional.of(assemble(actor, before, false, null, false));
+            }
+            ContextAdvisory advisory = explanation.explain(request(before), viewer.locale());
+            return access.refreshActor(user).filter(fresh -> fresh.accountId().equals(actor.accountId())).flatMap(fresh ->
+                    checks.find(fresh, id).filter(after -> after.sha256().equals(before.sha256())).map(after -> {
+                        boolean current = current(after);
+                        boolean changed = !current || !after.equals(before);
+                        return assemble(fresh, after, current, changed ? null : advisory, changed);
+                    }));
         });
     }
 
@@ -100,8 +112,7 @@ public class DesignEvidenceScreen {
         return check.version().newest() && check.compared() != null && check.compared().equals(checks.served(check));
     }
 
-    private Evidence assemble(Actor actor, Check check, ContextAdvisory advisory, boolean changed) {
-        boolean current = current(check);
+    private Evidence assemble(Actor actor, Check check, boolean current, ContextAdvisory advisory, boolean changed) {
         PictureLooks looking = looks.getIfAvailable();
         PictureLooks.Look look = looking == null ? null : looking.looks(actor.clientId(), List.of(check.id())).get(check.id());
         Visual visual = visual(actor, check, looking, look);
@@ -115,10 +126,18 @@ public class DesignEvidenceScreen {
                 gaps.stream().map(code -> new Gap(code, messages.get("app.designevidence.gap." + code.toLowerCase(Locale.ROOT)))).toList(),
                 new Asset(check.sha256(), check.mime(), check.width(), check.height(), check.bytes()), check.typedText(),
                 new Reading("OCR_OBSERVATION", check.ocrStatus() == null ? "NOT_READ" : check.ocrStatus(), check.ocrEngine(),
-                        lines(check.ocrText(), check.ocrBoxes())),
+                        lines(check.ocrText(), check.ocrBoxes()), textReview(actor, check)),
                 check.compared() == null ? null : new Comparison(check.compared().catalogVersion(), check.compared().rulesetVersion(),
                         ConsoleDates.dateTime(messages, check.checkedAt())),
                 findings(check), visual, advisory == null ? null : new Hypotheses("MODEL_HYPOTHESIS", advisory), messages.get("app.designevidence.caveat"));
+    }
+
+    private String textReview(Actor actor, Check check) {
+        var kept = standings.kept(actor, List.of(check)).getOrDefault(check.id(), DesignStandings.Kept.NONE);
+        if (kept.confirmed() == null) {
+            return "UNCONFIRMED";
+        }
+        return check.typedText() == null && ImageText.plain(check.ocrText()).isEmpty() ? "CONFIRMED_NO_TEXT" : "CONFIRMED";
     }
 
     private static List<TrademarkFinding> findings(Check check) {

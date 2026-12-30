@@ -4416,6 +4416,7 @@ export interface components {
             status: string;
             engine: string | null;
             lines: components["schemas"]["DesignEvidenceLine"][];
+            humanReview: string;
         };
         DesignEvidenceRegion: {
             /** Format: int32 */

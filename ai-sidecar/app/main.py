@@ -9,6 +9,7 @@ import logging
 import os
 import threading
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from pathlib import Path
 
 from fastapi import FastAPI, File, Request, UploadFile
@@ -193,23 +194,53 @@ def has_light_ink(image: Image.Image) -> bool:
     return ImageChops.multiply(light, alpha.point(lambda value: 255 if value >= 128 else 0)).getbbox() is not None
 
 
-def read_picture(engine: OcrEngine, data: bytes, dark_copy: bool) -> list:
+def recover_rotation(engine: OcrEngine, image: Image.Image, lines: list) -> list:
+    """Retry only a reading made wholly of weak, tall regions. Keep the original if coverage or confidence does not improve."""
+    if not lines or any(line.confidence >= 0.6 or line.box[3] - line.box[1] < 2 * (line.box[2] - line.box[0]) for line in lines):
+        return lines
+
+    width, height = image.size
+    for turn in (Image.Transpose.ROTATE_270, Image.Transpose.ROTATE_90):
+        try:
+            turned = engine.read(image.transpose(turn))
+        except Exception as e:
+            log.warning("OCR rotation retry failed: %s", type(e).__name__)
+            return lines
+        if not turned or any(line.confidence < 0.85 or line.box[2] - line.box[0] <= line.box[3] - line.box[1] for line in turned):
+            continue
+        restored = []
+        for line in turned:
+            left, top, right, bottom = line.box
+            # The inverse of the tested quarter turn, in the original upright image's pixel coordinates.
+            box = ((top, height - right, bottom, height - left) if turn == Image.Transpose.ROTATE_270
+                   else (width - bottom, left, width - top, right))
+            restored.append(replace(line, box=box))
+        if all(any(reading.same_region(line.box, other.box) for other in restored) for line in lines):
+            return reading.merged([[], restored])
+    return lines
+
+
+def read_picture(engine: OcrEngine, data: bytes, dark_copy: bool, rotation_retry: bool = False) -> list:
     """The lines of a picture. With ``dark_copy``, light ink on a transparent ground is also read on a dark ground: white
     print for a dark shirt is not there at all on white. The reading on white stands where both find a line."""
     if not dark_copy:
-        return engine.read(decode_image(data))
+        image = decode_image(data)
+        lines = engine.read(image)
+        return recover_rotation(engine, image, lines) if rotation_retry else lines
     upright = upright_image(data)
     dark = on_ground(upright, DARK) if has_light_ink(upright) else None
     image = on_ground(upright, WHITE)
     del upright
     lines = engine.read(image)
-    return lines if dark is None else reading.merged([lines, engine.read(dark)])
+    if dark is not None:
+        return reading.merged([lines, engine.read(dark)])
+    return recover_rotation(engine, image, lines) if rotation_retry else lines
 
 
 def create_app(ocr: OcrEngine, embedder: Embedder, looker: Looker, load_in_background: bool = True,
                ocr_wait_seconds: float = 0.0, embed_wait_seconds: float = 8.0,
                look_wait_seconds: float = 0.0, logo_grid: str = "standard", engines: tuple[str, ...] = ENGINES,
-               ocr_dark_copy: bool = False) -> FastAPI:
+               ocr_dark_copy: bool = False, ocr_rotation_retry: bool = False) -> FastAPI:
     if logo_grid not in logos.GRIDS:
         raise ValueError("The grid of the logo search is standard or fine")
     ocr_slot = Slot("ocr", models.OCR_MODEL_ID, ocr, off="ocr" not in engines)
@@ -256,6 +287,8 @@ def create_app(ocr: OcrEngine, embedder: Embedder, looker: Looker, load_in_backg
                   for slot in (ocr_slot, embed_slot, look_slot)}
         if ocr_dark_copy:
             health["ocr"]["darkCopy"] = True
+        if ocr_rotation_retry:
+            health["ocr"]["rotationRetry"] = True
         return health
 
     # plain functions: FastAPI runs them on a worker thread, so /health answers while a model works
@@ -264,7 +297,7 @@ def create_app(ocr: OcrEngine, embedder: Embedder, looker: Looker, load_in_backg
     @app.post("/internal/ocr")
     def read_text(image: UploadFile = File()):
         data = image.file.read(limits.MAX_IMAGE_BYTES + 1)
-        lines = ocr_slot.run(lambda engine: read_picture(engine, data, ocr_dark_copy), ocr_wait_seconds)
+        lines = ocr_slot.run(lambda engine: read_picture(engine, data, ocr_dark_copy, ocr_rotation_retry), ocr_wait_seconds)
         return {
             "engine": models.OCR_ENGINE,
             "model": models.OCR_MODEL_ID,
@@ -310,4 +343,5 @@ def production_app() -> FastAPI:
     return create_app(PaddleOcrEngine(root, threads), SentenceEmbedder(root, threads), looker,
                       logo_grid=os.environ.get("AI_SIDECAR_LOGO_GRID", "standard"),
                       engines=engines_of(os.environ.get("AI_SIDECAR_ENGINES", "all")),
-                      ocr_dark_copy=os.environ.get("AI_SIDECAR_OCR_DARK_COPY", "").strip().lower() == "true")
+                      ocr_dark_copy=os.environ.get("AI_SIDECAR_OCR_DARK_COPY", "").strip().lower() == "true",
+                      ocr_rotation_retry=os.environ.get("AI_SIDECAR_OCR_ROTATION_RETRY", "").strip().lower() == "true")

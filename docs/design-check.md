@@ -166,6 +166,10 @@ picture and its version, the typed text, the lines read, the findings, what the 
 `POST` on the same path adds an explanation of the findings, only for a current check and only for a tenant the listing review's model is allowed for. No screen
 shows it. See [the architecture note](architecture/ai-multimodal-intelligence.md).
 
+When OCR reads no text or flags a line as uncertain, confirm the printed text on that revision before giving it to a seller.
+Enter the text you see, or confirm an empty text field after inspecting artwork that has no text. The page shows the OCR result
+and the confirmation. Existing findings and the other handoff checks still apply. See [AI-MM02](quality/ai/ocr-reliability-v2.md).
+
 ## Measuring it on real designs
 
 `scripts/vps/measure-designs.sh <folder> [labels.csv]` runs the reading, the text check and the object search on a folder of designs on the server itself and

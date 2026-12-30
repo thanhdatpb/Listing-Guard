@@ -44,21 +44,42 @@ public final class SidecarOcrReader implements OcrReader {
     private static OcrReading parse(JsonNode answer) {
         JsonNode model = answer.path("model");
         JsonNode found = answer.path("lines");
-        if (!model.isTextual() || !found.isArray() || found.size() > MAX_LINES || !answer.path("truncated").isBoolean()) {
+        if (!model.isTextual() || model.asText().isBlank() || !found.isArray() || found.size() > MAX_LINES || !answer.path("truncated").isBoolean()) {
             return OcrReading.without(OcrReading.Status.NOT_READY);
         }
         List<OcrReading.Line> lines = new ArrayList<>(found.size());
+        boolean cut = answer.path("truncated").asBoolean();
         for (JsonNode line : found) {
             JsonNode text = line.path("text");
             JsonNode confidence = line.path("confidence");
             JsonNode box = line.path("box");
-            if (!text.isTextual() || !confidence.isNumber() || !box.isArray() || box.size() != 4) {
-                return OcrReading.without(OcrReading.Status.NOT_READY);
+            if (!text.isTextual() || text.asText().isBlank() || !confidence.isNumber() || !validBox(box)) {
+                cut = true;
+                continue;
             }
-            lines.add(new OcrReading.Line(text.asText(), confidence.asDouble(),
+            double score = confidence.asDouble();
+            if (!(score >= 0 && score <= 1)) {
+                cut = true;
+                continue;
+            }
+            lines.add(new OcrReading.Line(text.asText(), score,
                     box.get(0).asInt(), box.get(1).asInt(), box.get(2).asInt(), box.get(3).asInt()));
         }
-        return new OcrReading(lines.isEmpty() ? OcrReading.Status.EMPTY : OcrReading.Status.DONE, model.asText(), lines,
-                answer.path("truncated").asBoolean());
+        if (lines.isEmpty() && !found.isEmpty()) {
+            return OcrReading.without(OcrReading.Status.NOT_READY);
+        }
+        return new OcrReading(lines.isEmpty() ? OcrReading.Status.EMPTY : OcrReading.Status.DONE, model.asText(), lines, cut);
+    }
+
+    private static boolean validBox(JsonNode box) {
+        if (!box.isArray() || box.size() != 4) {
+            return false;
+        }
+        for (JsonNode coordinate : box) {
+            if (!coordinate.isIntegralNumber() || !coordinate.canConvertToInt() || coordinate.asInt() < 0) {
+                return false;
+            }
+        }
+        return box.get(0).asInt() < box.get(2).asInt() && box.get(1).asInt() < box.get(3).asInt();
     }
 }

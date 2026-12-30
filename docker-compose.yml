@@ -48,6 +48,7 @@ services:
       AI_SIDECAR_LOGO_GRID: ${AI_SIDECAR_LOGO_GRID:-standard}
       # true: white or light print on a transparent ground is also read on a dark ground (AI-MM01); off until approved
       AI_SIDECAR_OCR_DARK_COPY: ${AI_SIDECAR_OCR_DARK_COPY:-false}
+      AI_SIDECAR_OCR_ROTATION_RETRY: ${AI_SIDECAR_OCR_ROTATION_RETRY:-false}
 
   api:
     image: listing-guard-api:dev

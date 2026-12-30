@@ -1,5 +1,8 @@
 package com.thanhdatpb.listingguard.api.workspace.assets;
 
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,6 +22,19 @@ public interface AssetStore {
     void put(Key key, byte[] bytes);
 
     Optional<byte[]> read(Key key);
+
+    /** Reads only the content the asset row describes. A missing or replaced object cannot supply evidence. */
+    default Optional<byte[]> read(Key key, String digest) {
+        return read(key).filter(bytes -> sha256(bytes).equals(digest));
+    }
+
+    static String sha256(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 
     /** Keeps the small copy of a picture beside it (ADR-123): made from the picture, so it can be made again and is no loss when it is missing. */
     void putSmall(Key key, byte[] bytes);

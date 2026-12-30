@@ -2,14 +2,14 @@
 answers together. It works on anything with a ``box`` of ``(left, top, right, bottom)`` and needs no model library."""
 
 
-def _shared(one, other) -> float:
-    """The part of the smaller box that the two share."""
+def same_region(one, other) -> bool:
+    """Whether two boxes share at least half the smaller one's area."""
     width = min(one[2], other[2]) - max(one[0], other[0])
     height = min(one[3], other[3]) - max(one[1], other[1])
     if width <= 0 or height <= 0:
-        return 0.0
+        return False
     smaller = min((one[2] - one[0]) * (one[3] - one[1]), (other[2] - other[0]) * (other[3] - other[1]))
-    return width * height / smaller if smaller > 0 else 0.0
+    return smaller > 0 and 2 * width * height >= smaller
 
 
 def merged(readings: list[list]) -> list:
@@ -18,7 +18,7 @@ def merged(readings: list[list]) -> list:
     kept = list(readings[0])
     for reading in readings[1:]:
         for line in reading:
-            if all(_shared(line.box, other.box) < 0.5 for other in kept):
+            if all(not same_region(line.box, other.box) for other in kept):
                 kept.append(line)
     if len(kept) > len(readings[0]):
         kept.sort(key=lambda line: (line.box[1], line.box[0]))

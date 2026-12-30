@@ -213,7 +213,7 @@ public class DesignCheckScreen {
                 check.products().stream().map(this::productLabel).collect(Collectors.joining(", "))),
                 check.width(), check.height(), Math.max(1, check.bytes() / 1024), ConsoleDates.dateTime(messages, check.createdAt()),
                 ConsoleDates.dateTime(messages, check.checkedAt()), uploader(scope, check, story.names()), standing.awaited(), change,
-                change && on && status != null && (!status.equals(ImageText.Status.DONE.name()) || check.readWithoutPlaces()),
+                change && on && check.mayReadAgain(),
                 handoffs.canAttach(actor, standing), objects,
                 down == null ? null : down.takedowns(Subject.design(check.clientId(), check.id()), check.marketplace(), down.canRecord(actor, check)),
                 alike == null ? null : alike.match(), handoffs.view(actor, standing, story)));

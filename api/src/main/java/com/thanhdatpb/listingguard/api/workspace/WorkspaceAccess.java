@@ -69,6 +69,17 @@ public class WorkspaceAccess {
         return roles.account(user).map(WorkspaceAccess::actorOf);
     }
 
+    /** Looks up the account and drops its cached project grants after a long-running action. */
+    public Optional<Actor> refreshActor(ConsoleUser user) {
+        return roles.refresh(user).map(WorkspaceAccess::actorOf).map(actor -> {
+            ProjectAccess projectAccess = projects();
+            if (projectAccess != null) {
+                projectAccess.discardCachedGrants(actor);
+            }
+            return actor;
+        });
+    }
+
     private static Actor actorOf(ConsoleAccount account) {
         return new Actor(account.getId(), account.getClientId(), account.getEmail(), account.getRole() == ConsoleRole.ADMIN, account.getRole());
     }
