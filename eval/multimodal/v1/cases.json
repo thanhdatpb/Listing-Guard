@@ -1,0 +1,46 @@
+{
+  "version": "design-evidence-cases-1",
+  "description": "Made-up cases of what the design evidence says was not analysed (AI-MM01). No real design, mark or reading. kept is the stored form of a reading: a line that starts with \"⁇ \" was read with little confidence.",
+  "evidence": [
+    {"name": "read in full, looked at, current", "typed": "Hello there", "status": "DONE", "kept": "HELLO THERE", "visual": "DONE", "logos": true, "gaps": [], "state": "COMPLETE"},
+    {"name": "typed text and read text conflict", "typed": "Quorra Vale", "status": "DONE", "kept": "ZORVEX QUILT", "visual": "DONE", "logos": true, "gaps": ["TEXT_DIFFERS"], "state": "COMPLETE"},
+    {"name": "same words in another order and spacing", "typed": "vale  QUORRA", "status": "DONE", "kept": "QUORRA\nVALE", "visual": "DONE", "logos": true, "gaps": [], "state": "COMPLETE"},
+    {"name": "not read, nothing typed, nothing looked at", "status": null, "visual": "NOT_ENABLED", "gaps": ["TEXT_NOT_READ", "VISUAL_NOT_CHECKED"], "state": "UNAVAILABLE"},
+    {"name": "not read but typed", "typed": "Hello", "status": null, "visual": "NOT_ENABLED", "gaps": ["TEXT_NOT_READ", "VISUAL_NOT_CHECKED"], "state": "PARTIAL"},
+    {"name": "reading failed, typed text kept", "typed": "Hello", "status": "FAILED", "visual": "NOT_LOOKED", "gaps": ["TEXT_READ_FAILED", "VISUAL_NOT_CHECKED"], "state": "PARTIAL"},
+    {"name": "reading cut: a part was read", "status": "INCOMPLETE", "kept": "HELLO", "visual": "NOT_ENABLED", "gaps": ["TEXT_READ_CUT", "VISUAL_NOT_CHECKED"], "state": "PARTIAL"},
+    {"name": "no text on the picture", "status": "EMPTY", "kept": "", "visual": "DONE", "logos": true, "gaps": ["NO_TEXT_FOUND"], "state": "COMPLETE"},
+    {"name": "a line read with little confidence", "status": "DONE", "kept": "⁇ HELLO", "visual": "DONE", "logos": true, "gaps": ["TEXT_UNSURE"], "state": "COMPLETE"},
+    {"name": "a newer version replaced the picture", "status": "DONE", "kept": "HELLO", "newest": false, "current": false, "visual": "DONE", "logos": true, "gaps": ["SUPERSEDED"], "state": "COMPLETE"},
+    {"name": "catalog or rules changed since the check", "status": "DONE", "kept": "HELLO", "current": false, "visual": "DONE", "logos": true, "gaps": ["CHECK_OUTDATED"], "state": "COMPLETE"},
+    {"name": "the look was of another picture", "status": "DONE", "kept": "HELLO", "visual": "STALE", "gaps": ["VISUAL_NOT_CHECKED"], "state": "PARTIAL"},
+    {"name": "looked at without a logo gallery", "status": "DONE", "kept": "HELLO", "visual": "DONE", "logos": false, "gaps": ["LOGOS_NOT_COMPARED"], "state": "PARTIAL"},
+    {"name": "the trademark check did not run", "status": "DONE", "kept": "HELLO", "trademarkRan": false, "visual": "DONE", "logos": true, "gaps": ["TRADEMARK_CHECK_INCOMPLETE"], "state": "PARTIAL"}
+  ],
+  "lines": [
+    {
+      "name": "the same words twice are one line with both places, sure when any was",
+      "kept": "ZORVEX QUILT\nzorvex  quilt!\n⁇ HELLO\nHELLO",
+      "boxes": "[[0,0,10,10],[0,20,10,30],[0,40,10,50],[0,60,10,70]]",
+      "expected": [
+        {"text": "ZORVEX QUILT", "unsure": false, "times": 2, "regions": 2},
+        {"text": "HELLO", "unsure": false, "times": 2, "regions": 2}
+      ]
+    },
+    {
+      "name": "places that do not fit the lines are left out",
+      "kept": "FIRST\nSECOND",
+      "boxes": "[[0,0,10,10]]",
+      "expected": [
+        {"text": "FIRST", "unsure": false, "times": 1, "regions": 0},
+        {"text": "SECOND", "unsure": false, "times": 1, "regions": 0}
+      ]
+    },
+    {
+      "name": "no text kept",
+      "kept": null,
+      "boxes": null,
+      "expected": []
+    }
+  ]
+}

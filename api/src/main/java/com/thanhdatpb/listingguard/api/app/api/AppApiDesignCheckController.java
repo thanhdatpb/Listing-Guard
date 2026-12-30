@@ -4,6 +4,8 @@ import com.thanhdatpb.listingguard.api.app.AppNavEnabled;
 import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckScreen;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignCheckView;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignEvidenceScreen;
+import com.thanhdatpb.listingguard.api.app.designcheck.DesignEvidenceView;
 import com.thanhdatpb.listingguard.api.app.designcheck.DesignHandoffScreen;
 import com.thanhdatpb.listingguard.api.app.look.PictureObjectsView;
 import com.thanhdatpb.listingguard.api.app.takedown.TakedownView;
@@ -43,11 +45,40 @@ class AppApiDesignCheckController {
     private final AppApiSupport support;
     private final ObjectProvider<DesignCheckScreen> screens;
     private final ObjectProvider<DesignHandoffScreen> handoffs;
+    private final ObjectProvider<DesignEvidenceScreen> evidence;
 
-    AppApiDesignCheckController(AppApiSupport support, ObjectProvider<DesignCheckScreen> screens, ObjectProvider<DesignHandoffScreen> handoffs) {
+    AppApiDesignCheckController(AppApiSupport support, ObjectProvider<DesignCheckScreen> screens, ObjectProvider<DesignHandoffScreen> handoffs,
+                                ObjectProvider<DesignEvidenceScreen> evidence) {
         this.support = support;
         this.screens = screens;
         this.handoffs = handoffs;
+        this.evidence = evidence;
+    }
+
+    /** What is known of the picture of a check, by kind of source (AI-MM01); a 404 unless switched on. */
+    @GetMapping(path = "/{id}/evidence", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<DesignEvidenceView.Evidence>> readDesignEvidence(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                              @PathVariable UUID id) {
+        DesignEvidenceScreen screen = evidence();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(screen.evidence(viewer, id).orElseThrow(support::missing), request);
+    }
+
+    /** The same with an explanation of the findings. A POST: it may call a model that is counted. */
+    @PostMapping(path = "/{id}/evidence", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<DesignEvidenceView.Evidence>> explainDesignEvidence(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
+                                                                                 @PathVariable UUID id) {
+        DesignEvidenceScreen screen = evidence();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(screen.explain(viewer, id).orElseThrow(support::missing), request);
+    }
+
+    private DesignEvidenceScreen evidence() {
+        DesignEvidenceScreen screen = evidence.getIfAvailable();
+        if (screen == null) {
+            throw support.missing();
+        }
+        return screen;
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)

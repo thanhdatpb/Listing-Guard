@@ -276,7 +276,7 @@ class AppWebIntegrationTest extends AppApiTestBase {
                         "/app-api/design-checks/{id}/reasons", "/app-api/design-checks/{id}/confirm", "/app-api/design-checks/{id}/give",
                         "/app-api/design-checks/{id}/take-back", "/app-api/design-checks/{id}/return",
                         "/app-api/design-checks/{id}/read", "/app-api/design-checks/{id}/listings", "/app-api/design-checks/{id}/attach",
-                        "/app-api/design-checks/{id}/objects/{code}", "/app-api/design-checks/{id}/look",
+                        "/app-api/design-checks/{id}/objects/{code}", "/app-api/design-checks/{id}/look", "/app-api/design-checks/{id}/evidence",
                         "/app-api/listings/{id}/images/{assetId}/objects/{code}", "/app-api/listings/{id}/images/{assetId}/look",
                         "/app-api/trademark/uspto-check", "/app-api/listings/{id}/findings/{rowId}/uspto-check", "/app-api/design-checks/{id}/uspto-check");
         // the pretty printer ends its lines as the system does; the committed file is compared with "\n"

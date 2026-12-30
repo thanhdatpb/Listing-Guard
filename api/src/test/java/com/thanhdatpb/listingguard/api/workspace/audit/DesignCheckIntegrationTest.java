@@ -417,6 +417,15 @@ class DesignCheckIntegrationTest extends VariationsBase {
                 .isEqualTo(404);
     }
 
+    /** The typed evidence of a check (AI-MM01) is off here, as by default: there is no such page, for reading or for explaining. */
+    @Test
+    void withTheEvidenceOffThereIsNoSuchPage() throws Exception {
+        World w = world();
+        String evidence = "/app-api/design-checks/" + check(w.lead(), w, "Plain mug", null, Color.PINK) + "/evidence";
+        assertThat(call(w.lead(), evidence).getStatus()).isEqualTo(404);
+        assertThat(write(w.lead(), evidence).getStatus()).isEqualTo(404);
+    }
+
     private static String levelOf(List<Map<String, Object>> findings) {
         return findings.stream().map(f -> AuditTypes.Level.of(String.valueOf(f.get("level"))).map(AuditTypes.Level::weight).orElse(2)).anyMatch(weight -> weight >= 3)
                 ? "FIX" : "WATCH";
