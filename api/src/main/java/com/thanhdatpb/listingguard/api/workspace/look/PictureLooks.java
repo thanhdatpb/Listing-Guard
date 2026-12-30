@@ -38,9 +38,9 @@ public class PictureLooks {
 
     /**
      * What the model saw in a picture; {@code status} is DONE or FAILED. {@code logos} are the nearest logos of the gallery, {@code compared} whether the
-     * picture was compared with one (ADR-118).
+     * picture was compared with one (ADR-118). {@code sha256} is that of the bytes looked at, {@code model} the engine's, null when it did not name itself.
      */
-    public record Look(UUID pictureId, String status, List<LookReading.Found> found, List<Likeness> logos, boolean compared) {
+    public record Look(UUID pictureId, String status, List<LookReading.Found> found, List<Likeness> logos, boolean compared, String sha256, String model) {
         public boolean done() {
             return "DONE".equals(status);
         }
@@ -162,12 +162,12 @@ public class PictureLooks {
         String logos = gallery == null ? "NULL AS logos, FALSE AS compared FROM workspace_picture_look k "
                 : "v.logos::text AS logos, v.compared_with IS NOT NULL AS compared FROM workspace_picture_look k LEFT JOIN workspace_picture_vector v "
                         + "ON v.client_id = k.client_id AND v.picture_id = k.picture_id AND v.sha256 = k.sha256 ";
-        jdbc.query("SELECT k.picture_id, k.status, k.objects::text AS objects, " + logos + "WHERE k.client_id = ? AND k.list_version = ? AND k.picture_id IN ("
-                + placeholders(pictureIds.size()) + ")", rs -> {
+        jdbc.query("SELECT k.picture_id, k.status, k.objects::text AS objects, k.sha256, k.model, " + logos
+                + "WHERE k.client_id = ? AND k.list_version = ? AND k.picture_id IN (" + placeholders(pictureIds.size()) + ")", rs -> {
             UUID id = rs.getObject("picture_id", UUID.class);
             String nearest = rs.getString("logos");
             looks.put(id, new Look(id, rs.getString("status"), read(rs.getString("objects"), FOUND), nearest == null ? List.of() : gallery.read(nearest),
-                    rs.getBoolean("compared")));
+                    rs.getBoolean("compared"), rs.getString("sha256"), rs.getString("model")));
         }, args(clientId, objects.version(), pictureIds));
         return looks;
     }

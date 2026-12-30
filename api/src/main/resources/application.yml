@@ -82,6 +82,10 @@ listing-guard:
       # ADR-133: a person confirms even the text the machine read in full, and the page says that objects and logos were not checked. For a server that only reads
       # text ("trademark-setup.sh pictures text" sets it). It is also so when the AI sidecar says it leaves out the object search (AI_SIDECAR_ENGINES).
       confirm-read-text: ${LISTING_GUARD_WORKSPACE_DESIGN_CHECK_CONFIRM_READ_TEXT:false}
+      # AI-MM01: the typed evidence of a design check at /app-api/design-checks/{id}/evidence, read only, with an explanation on request (which needs the
+      # LLM context settings above its own). Off by default: it is a 404 then. docs/architecture/ai-multimodal-intelligence.md.
+      evidence:
+        enabled: ${LISTING_GUARD_WORKSPACE_DESIGN_CHECK_EVIDENCE_ENABLED:false}
     # ADR-112: listed objects (a phone, a sneaker...) drawn in the pictures of listings and of the design check. Off by default; needs the pictures (assets
     # above). Without the AI sidecar every picture says it was not checked. It adds no finding to an audit and blocks nothing.
     design-objects:

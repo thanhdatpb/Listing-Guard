@@ -20,6 +20,14 @@ name stops the start ([ADR-133](../docs/adr/ADR-133-reading-the-text-of-designs-
 `503` with `{"error": "off"}` and no `Retry-After`, `/health` says `off: true`, and the application does not wait for its answer. `look` also serves the
 logo search.
 
+## Light print on a transparent ground
+
+A picture that can be seen through is read as printed on white, so white or very light ink is not there at all. With
+`AI_SIDECAR_OCR_DARK_COPY=true` (off by default) a picture that has a solid light pixel is also read on a dark ground, and
+the lines the first reading does not have are added; `/health` then says `ocr.darkCopy: true`. It costs a second reading for
+such pictures only. A picture read before the setting keeps its reading until a person has it read again. Measured in
+[the multimodal evaluation](../docs/quality/ai/multimodal-evaluation.md).
+
 ## Limits
 
 | Input | Limit | Over it |

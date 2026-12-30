@@ -1332,6 +1332,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/design-checks/{id}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["readDesignEvidence"];
+        put?: never;
+        post: operations["explainDesignEvidence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/design-checks/{id}/confirm": {
         parameters: {
             query?: never;
@@ -4318,6 +4334,177 @@ export interface components {
         DesignGiveBody: {
             /** Format: uuid */
             sellerId: string;
+        };
+        AppResponseDesignEvidence: {
+            data: components["schemas"]["DesignEvidence"];
+            meta: components["schemas"]["Meta"];
+        };
+        ContextAdvisory: {
+            /** @enum {string} */
+            status: "AVAILABLE" | "ABSTAINED" | "NO_FINDINGS" | "NOT_NEEDED" | "DISABLED" | "BUSY" | "BUDGET_EXHAUSTED" | "UNAVAILABLE" | "INVALID_OUTPUT";
+            promptVersion: string;
+            catalogVersion: string;
+            rulesetVersion: string;
+            explanations: components["schemas"]["Explanation"][];
+            policyReading: components["schemas"]["PolicySource"][];
+            usage: components["schemas"]["Usage"];
+            knowledgeReading: components["schemas"]["KnowledgeAdvice"][];
+        };
+        DesignEvidence: {
+            schema: string;
+            checkId: string;
+            designId: string;
+            /** Format: int32 */
+            revision: number;
+            newest: boolean;
+            current: boolean;
+            state: string;
+            gaps: components["schemas"]["DesignEvidenceGap"][];
+            asset: components["schemas"]["DesignEvidenceAsset"];
+            typedText: string | null;
+            reading: components["schemas"]["DesignEvidenceReading"];
+            comparison: components["schemas"]["DesignEvidenceComparison"];
+            findings: components["schemas"]["DesignEvidenceFinding"][];
+            visual: components["schemas"]["DesignEvidenceVisual"];
+            hypotheses: components["schemas"]["DesignEvidenceHypotheses"];
+            caveat: string;
+        };
+        DesignEvidenceAsset: {
+            sha256: string;
+            mime: string;
+            /** Format: int32 */
+            width: number;
+            /** Format: int32 */
+            height: number;
+            /** Format: int64 */
+            bytes: number;
+        };
+        DesignEvidenceComparison: {
+            catalogVersion: string | null;
+            rulesetVersion: string;
+            checkedAt: string;
+        };
+        DesignEvidenceFinding: {
+            kind: string;
+            /** Format: int32 */
+            reference: number;
+            pack: string;
+            ruleId: string;
+            level: string;
+            source: string;
+            field: string;
+            mark: string | null;
+            serialNumber: string | null;
+        };
+        DesignEvidenceGap: {
+            code: string;
+            message: string;
+        };
+        DesignEvidenceHypotheses: {
+            kind: string;
+            advisory: components["schemas"]["ContextAdvisory"];
+        };
+        DesignEvidenceLine: {
+            text: string;
+            unsure: boolean;
+            /** Format: int32 */
+            times: number;
+            regions: components["schemas"]["DesignEvidenceRegion"][];
+        };
+        DesignEvidenceReading: {
+            kind: string;
+            status: string;
+            engine: string | null;
+            lines: components["schemas"]["DesignEvidenceLine"][];
+        };
+        DesignEvidenceRegion: {
+            /** Format: int32 */
+            left: number;
+            /** Format: int32 */
+            top: number;
+            /** Format: int32 */
+            right: number;
+            /** Format: int32 */
+            bottom: number;
+        };
+        DesignEvidenceSignal: {
+            kind: string;
+            type: string;
+            code: string;
+            label: string;
+            serialNumber: string | null;
+            answered: boolean;
+        };
+        DesignEvidenceVisual: {
+            status: string;
+            model: string | null;
+            listVersion: string | null;
+            signals: components["schemas"]["DesignEvidenceSignal"][];
+        };
+        Explanation: {
+            finding: components["schemas"]["FeedbackAddress"];
+            evidenceReferences: string[];
+            /** @enum {string} */
+            context: "POSSIBLE_ORDINARY_USAGE" | "POSSIBLE_BRAND_REFERENCE" | "RELATED_NAME" | "DESIGN_TEXT" | "UNCERTAIN";
+            contextExplanation: string;
+            /** @enum {string} */
+            productRelevance: "NICE_OVERLAP" | "NICE_NO_OVERLAP" | "UNKNOWN";
+            productExplanation: string;
+            uncertain: boolean;
+            missingEvidence: ("CATALOG_UNVERIFIED" | "REGISTRATION_UNVERIFIED" | "GOODS_SERVICES" | "PRODUCT" | "OCR" | "IMAGE_LOGO" | "POLICY" | "CONFLICT")[];
+            /** @enum {string} */
+            nextAction: "CHECK_CONTEXT" | "VERIFY_SCOPE" | "CHECK_DESIGN" | "HUMAN_REVIEW";
+            recommendation: string;
+            humanReview: boolean;
+        };
+        FeedbackAddress: {
+            pack: string;
+            /** Format: uuid */
+            checkId: string;
+            /** Format: int32 */
+            findingIndex: number;
+        };
+        KnowledgeAdvice: {
+            finding: components["schemas"]["FeedbackAddress"];
+            /** @enum {string} */
+            status: "READY" | "CONFLICT" | "ABSTAINED" | "UNAVAILABLE";
+            /** @enum {string} */
+            topic: "ORDINARY_USAGE" | "BRAND_REFERENCE" | "PRODUCT_RELEVANCE" | "PRINTED_TEXT" | "EVIDENCE_GAP" | "TAKEDOWN" | "REMEDIATION";
+            guidance: string;
+            humanReview: boolean;
+            citations: components["schemas"]["KnowledgeCitation"][];
+        };
+        KnowledgeCitation: {
+            /** Format: int64 */
+            chunkId: number;
+            /** Format: int64 */
+            documentId: number;
+            /** Format: int32 */
+            version: number;
+            /** @enum {string} */
+            domain: "MARKETPLACE_POLICY" | "IP_REFERENCE" | "INTERNAL_SOP" | "TAKEDOWN_CASE" | "REVIEW_DECISION" | "FALSE_POSITIVE_FEEDBACK" | "BRAND_GUIDANCE" | "PRODUCT_GUIDANCE" | "SELLER_TRAINING" | "REMEDIATION_EXAMPLE";
+            /** @enum {string} */
+            authority: "OFFICIAL_SOURCE" | "APPROVED_INTERNAL_SOP" | "REVIEWED_HISTORICAL_CASE" | "EMPLOYEE_FEEDBACK" | "UNVERIFIED_NOTE" | "SYNTHETIC_FIXTURE";
+            /** @enum {string} */
+            disposition: "CHECK" | "ACCEPTED_IN_CASE" | "REJECTED_IN_CASE";
+            sourceHash: string;
+        };
+        PolicySource: {
+            /** Format: int64 */
+            chunkId: number;
+            url: string;
+            version: string;
+            sourceHash: string;
+        };
+        Usage: {
+            model: string;
+            /** Format: int32 */
+            inputTokens: number;
+            /** Format: int32 */
+            outputTokens: number;
+            /** Format: int64 */
+            latencyMillis: number;
+            estimatedCostUsd: number;
         };
         DesignConfirmBody: {
             text: string;
@@ -9445,6 +9632,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseDesignCheckAnswer"];
+                };
+            };
+        };
+    };
+    readDesignEvidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseDesignEvidence"];
+                };
+            };
+        };
+    };
+    explainDesignEvidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseDesignEvidence"];
                 };
             };
         };

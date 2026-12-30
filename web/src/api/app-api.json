@@ -3152,6 +3152,58 @@
         }
       }
     },
+    "/app-api/design-checks/{id}/evidence" : {
+      "get" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "readDesignEvidence",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignEvidence"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "app-api-design-check-controller" ],
+        "operationId" : "explainDesignEvidence",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseDesignEvidence"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/design-checks/{id}/confirm" : {
       "post" : {
         "tags" : [ "app-api-design-check-controller" ],
@@ -10686,6 +10738,480 @@
           "sellerId" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }
+      },
+      "AppResponseDesignEvidence" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DesignEvidence"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "ContextAdvisory" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string",
+            "enum" : [ "AVAILABLE", "ABSTAINED", "NO_FINDINGS", "NOT_NEEDED", "DISABLED", "BUSY", "BUDGET_EXHAUSTED", "UNAVAILABLE", "INVALID_OUTPUT" ]
+          },
+          "promptVersion" : {
+            "type" : "string"
+          },
+          "catalogVersion" : {
+            "type" : "string"
+          },
+          "rulesetVersion" : {
+            "type" : "string"
+          },
+          "explanations" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Explanation"
+            }
+          },
+          "policyReading" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PolicySource"
+            }
+          },
+          "usage" : {
+            "$ref" : "#/components/schemas/Usage"
+          },
+          "knowledgeReading" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KnowledgeAdvice"
+            }
+          }
+        }
+      },
+      "DesignEvidence" : {
+        "type" : "object",
+        "properties" : {
+          "schema" : {
+            "type" : "string"
+          },
+          "checkId" : {
+            "type" : "string"
+          },
+          "designId" : {
+            "type" : "string"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "newest" : {
+            "type" : "boolean"
+          },
+          "current" : {
+            "type" : "boolean"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "gaps" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignEvidenceGap"
+            }
+          },
+          "asset" : {
+            "$ref" : "#/components/schemas/DesignEvidenceAsset"
+          },
+          "typedText" : {
+            "type" : [ "string", "null" ]
+          },
+          "reading" : {
+            "$ref" : "#/components/schemas/DesignEvidenceReading"
+          },
+          "comparison" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/DesignEvidenceComparison"
+          },
+          "findings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignEvidenceFinding"
+            }
+          },
+          "visual" : {
+            "$ref" : "#/components/schemas/DesignEvidenceVisual"
+          },
+          "hypotheses" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/DesignEvidenceHypotheses"
+          },
+          "caveat" : {
+            "type" : "string"
+          }
+        }
+      },
+      "DesignEvidenceAsset" : {
+        "type" : "object",
+        "properties" : {
+          "sha256" : {
+            "type" : "string"
+          },
+          "mime" : {
+            "type" : "string"
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "height" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "bytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "DesignEvidenceComparison" : {
+        "type" : "object",
+        "properties" : {
+          "catalogVersion" : {
+            "type" : [ "string", "null" ]
+          },
+          "rulesetVersion" : {
+            "type" : "string"
+          },
+          "checkedAt" : {
+            "type" : "string"
+          }
+        }
+      },
+      "DesignEvidenceFinding" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string"
+          },
+          "reference" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pack" : {
+            "type" : "string"
+          },
+          "ruleId" : {
+            "type" : "string"
+          },
+          "level" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "field" : {
+            "type" : "string"
+          },
+          "mark" : {
+            "type" : [ "string", "null" ]
+          },
+          "serialNumber" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "DesignEvidenceGap" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "DesignEvidenceHypotheses" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string"
+          },
+          "advisory" : {
+            "$ref" : "#/components/schemas/ContextAdvisory"
+          }
+        }
+      },
+      "DesignEvidenceLine" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string"
+          },
+          "unsure" : {
+            "type" : "boolean"
+          },
+          "times" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "regions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignEvidenceRegion"
+            }
+          }
+        }
+      },
+      "DesignEvidenceReading" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "engine" : {
+            "type" : [ "string", "null" ]
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignEvidenceLine"
+            }
+          }
+        }
+      },
+      "DesignEvidenceRegion" : {
+        "type" : "object",
+        "properties" : {
+          "left" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "top" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "right" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "bottom" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "DesignEvidenceSignal" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "serialNumber" : {
+            "type" : [ "string", "null" ]
+          },
+          "answered" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "DesignEvidenceVisual" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          },
+          "model" : {
+            "type" : [ "string", "null" ]
+          },
+          "listVersion" : {
+            "type" : [ "string", "null" ]
+          },
+          "signals" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DesignEvidenceSignal"
+            }
+          }
+        }
+      },
+      "Explanation" : {
+        "type" : "object",
+        "properties" : {
+          "finding" : {
+            "$ref" : "#/components/schemas/FeedbackAddress"
+          },
+          "evidenceReferences" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "context" : {
+            "type" : "string",
+            "enum" : [ "POSSIBLE_ORDINARY_USAGE", "POSSIBLE_BRAND_REFERENCE", "RELATED_NAME", "DESIGN_TEXT", "UNCERTAIN" ]
+          },
+          "contextExplanation" : {
+            "type" : "string"
+          },
+          "productRelevance" : {
+            "type" : "string",
+            "enum" : [ "NICE_OVERLAP", "NICE_NO_OVERLAP", "UNKNOWN" ]
+          },
+          "productExplanation" : {
+            "type" : "string"
+          },
+          "uncertain" : {
+            "type" : "boolean"
+          },
+          "missingEvidence" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "CATALOG_UNVERIFIED", "REGISTRATION_UNVERIFIED", "GOODS_SERVICES", "PRODUCT", "OCR", "IMAGE_LOGO", "POLICY", "CONFLICT" ]
+            }
+          },
+          "nextAction" : {
+            "type" : "string",
+            "enum" : [ "CHECK_CONTEXT", "VERIFY_SCOPE", "CHECK_DESIGN", "HUMAN_REVIEW" ]
+          },
+          "recommendation" : {
+            "type" : "string"
+          },
+          "humanReview" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "FeedbackAddress" : {
+        "type" : "object",
+        "properties" : {
+          "pack" : {
+            "type" : "string"
+          },
+          "checkId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "findingIndex" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "KnowledgeAdvice" : {
+        "type" : "object",
+        "properties" : {
+          "finding" : {
+            "$ref" : "#/components/schemas/FeedbackAddress"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "READY", "CONFLICT", "ABSTAINED", "UNAVAILABLE" ]
+          },
+          "topic" : {
+            "type" : "string",
+            "enum" : [ "ORDINARY_USAGE", "BRAND_REFERENCE", "PRODUCT_RELEVANCE", "PRINTED_TEXT", "EVIDENCE_GAP", "TAKEDOWN", "REMEDIATION" ]
+          },
+          "guidance" : {
+            "type" : "string"
+          },
+          "humanReview" : {
+            "type" : "boolean"
+          },
+          "citations" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KnowledgeCitation"
+            }
+          }
+        }
+      },
+      "KnowledgeCitation" : {
+        "type" : "object",
+        "properties" : {
+          "chunkId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "documentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "domain" : {
+            "type" : "string",
+            "enum" : [ "MARKETPLACE_POLICY", "IP_REFERENCE", "INTERNAL_SOP", "TAKEDOWN_CASE", "REVIEW_DECISION", "FALSE_POSITIVE_FEEDBACK", "BRAND_GUIDANCE", "PRODUCT_GUIDANCE", "SELLER_TRAINING", "REMEDIATION_EXAMPLE" ]
+          },
+          "authority" : {
+            "type" : "string",
+            "enum" : [ "OFFICIAL_SOURCE", "APPROVED_INTERNAL_SOP", "REVIEWED_HISTORICAL_CASE", "EMPLOYEE_FEEDBACK", "UNVERIFIED_NOTE", "SYNTHETIC_FIXTURE" ]
+          },
+          "disposition" : {
+            "type" : "string",
+            "enum" : [ "CHECK", "ACCEPTED_IN_CASE", "REJECTED_IN_CASE" ]
+          },
+          "sourceHash" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PolicySource" : {
+        "type" : "object",
+        "properties" : {
+          "chunkId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "url" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "string"
+          },
+          "sourceHash" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Usage" : {
+        "type" : "object",
+        "properties" : {
+          "model" : {
+            "type" : "string"
+          },
+          "inputTokens" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "outputTokens" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "latencyMillis" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "estimatedCostUsd" : {
+            "type" : "number"
           }
         }
       },
