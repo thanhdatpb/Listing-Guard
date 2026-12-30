@@ -39,9 +39,12 @@ public final class DesignEvidenceView {
     public record Asset(String sha256, String mime, int width, int height, long bytes) {
     }
 
-    /** What was read on the picture: NOT_READ, DONE, EMPTY, INCOMPLETE or FAILED, by the engine it names; a line read several times is given once. */
+    /**
+     * What was read on the picture: NOT_READ, DONE, EMPTY, INCOMPLETE or FAILED, with the stored engine or model identifier.
+     * {@code humanReview} is UNCONFIRMED, CONFIRMED or CONFIRMED_NO_TEXT, for this revision only.
+     */
     @Schema(name = "DesignEvidenceReading")
-    public record Reading(String kind, String status, @Schema(nullable = true) String engine, List<ReadLine> lines) {
+    public record Reading(String kind, String status, @Schema(nullable = true) String engine, List<ReadLine> lines, String humanReview) {
     }
 
     /** {@code unsure} when the reader had little confidence in every occurrence; {@code regions} in pixels of the picture, empty when none were kept. */

@@ -20,6 +20,7 @@ import com.thanhdatpb.listingguard.api.listingreview.ContextAdvisory;
 import com.thanhdatpb.listingguard.api.listingreview.ContextIntelligence;
 import com.thanhdatpb.listingguard.api.perf.CountingDataSourceConfig;
 import com.thanhdatpb.listingguard.api.perf.QueryCounter;
+import com.thanhdatpb.listingguard.api.workspace.assets.AssetStore;
 import com.thanhdatpb.listingguard.api.workspace.assets.ImageTextReader;
 import com.thanhdatpb.listingguard.api.workspace.look.PictureLooks;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectRole;
@@ -36,6 +37,7 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -70,6 +72,8 @@ class DesignEvidenceIntegrationTest extends VariationsBase {
     private ImageTextReader reader;
     @Autowired
     private PictureLooks looks;
+    @Autowired
+    private AssetStore assets;
     @MockitoBean
     private OcrReader ocr;
     @MockitoBean
@@ -181,6 +185,9 @@ class DesignEvidenceIntegrationTest extends VariationsBase {
         assertThat(send(designer(w), post(evidenceOf(id))).getStatus()).as("another designer").isEqualTo(404);
         assertThat(send(w.seller(), get(evidenceOf(id))).getStatus()).as("a seller it was not given to").isEqualTo(404);
         assertThat(send(w.reviewer(), get(evidenceOf(id))).getStatus()).isEqualTo(403);
+        projectStore.putMember(w.client(), w.beta().id(), w.outsider().getId(), ProjectRole.DESIGNER, null);
+        assertThat(send(w.outsider(), get(evidenceOf(id))).getStatus()).as("designer in another project").isEqualTo(404);
+        assertThat(send(w.outsider(), post(evidenceOf(id))).getStatus()).as("designer in another project").isEqualTo(404);
         assertThat(send(designer, get(evidenceOf(UUID.randomUUID().toString()))).getStatus()).isEqualTo(404);
         World elsewhere = world();
         assertThat(send(elsewhere.owner(), get(evidenceOf(id))).getStatus()).as("another client").isEqualTo(404);
@@ -258,6 +265,74 @@ class DesignEvidenceIntegrationTest extends VariationsBase {
     }
 
     @Test
+    void emptyReadingWithNoVisualFindingsStillNeedsAnAuthorizedConfirmation() throws Exception {
+        when(ocr.state()).thenReturn(SidecarState.READY);
+        when(ocr.read(any())).thenReturn(ImageTextFixtures.reading());
+        when(looker.look(any())).thenReturn(new LookReading(LookReading.Status.DONE, "fake@1", List.of()));
+        serve("design-no-text", "quorra vale");
+        World w = world();
+        ConsoleAccount designer = designer(w);
+        String id = check(designer, w, null, Color.GREEN);
+        String page = "/app-api/design-checks/" + id;
+        readUntilDone(id);
+        lookUntilDone(id);
+
+        JsonNode before = evidence(designer, id);
+        assertThat(before.at("/reading/status").asText()).isEqualTo("EMPTY");
+        assertThat(before.at("/reading/humanReview").asText()).isEqualTo("UNCONFIRMED");
+        assertThat(before.at("/visual/status").asText()).isEqualTo("DONE");
+        assertThat(before.at("/visual/signals")).isEmpty();
+        assertThat(before.path("findings")).isEmpty();
+        assertThat(before.path("state").asText()).isEqualTo("PARTIAL");
+        assertThat(codes(before)).contains("NO_TEXT_FOUND");
+
+        var give = send(designer, post(page + "/give").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(java.util.Map.of("sellerId", w.seller().getId()))));
+        assertThat(data(give).path("notice").asText()).contains("confirm the text");
+        assertThat(send(designer(w), post(page + "/confirm").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"text\":\"\"}")).getStatus()).isEqualTo(404);
+        assertThat(data(send(designer, post(page + "/confirm").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"text\":\"\"}"))).path("outcome").asText()).isEqualTo("DONE");
+
+        JsonNode confirmed = evidence(designer, id);
+        assertThat(confirmed.at("/reading/status").asText()).isEqualTo("EMPTY");
+        assertThat(confirmed.at("/reading/humanReview").asText()).isEqualTo("CONFIRMED_NO_TEXT");
+        assertThat(confirmed.path("state").asText()).isEqualTo("PARTIAL");
+        assertThat(confirmed.path("findings")).isEmpty();
+
+        String next = upload(designer, w, page + "/versions", "Moonlit otter", Color.BLUE);
+        readUntilDone(next);
+        JsonNode other = evidence(designer, next);
+        assertThat(other.at("/asset/sha256").asText()).isNotEqualTo(before.at("/asset/sha256").asText());
+        assertThat(other.at("/reading/humanReview").asText()).isEqualTo("UNCONFIRMED");
+        assertThat(other.at("/reading/status").asText()).isEqualTo("EMPTY");
+        assertThat(other.path("typedText").asText()).isEqualTo("Moonlit otter");
+        assertThat(other.path("state").asText()).isEqualTo("PARTIAL");
+        assertThat(evidence(designer, id).path("current").asBoolean()).isFalse();
+    }
+
+    @Test
+    void aReplacedStorageObjectCannotSupplyOcrOrVisualEvidenceForTheOldAsset() throws Exception {
+        when(ocr.state()).thenReturn(SidecarState.READY);
+        when(ocr.read(any())).thenReturn(ImageTextFixtures.reading("OTHER PICTURE"));
+        when(looker.look(any())).thenReturn(new LookReading(LookReading.Status.DONE, "fake@1", List.of()));
+        World w = world();
+        ConsoleAccount designer = designer(w);
+        String id = check(designer, w, null, Color.GREEN);
+        assets.put(new AssetStore.Key(w.client(), w.alpha().id(), UUID.fromString(id)), ImageTextFixtures.picture(Color.BLACK));
+
+        readUntilDone(id);
+        lookUntilDone(id);
+        JsonNode read = evidence(designer, id);
+        assertThat(read.at("/reading/status").asText()).isEqualTo("FAILED");
+        assertThat(read.at("/reading/lines")).isEmpty();
+        assertThat(read.at("/visual/status").asText()).isEqualTo("FAILED");
+        assertThat(read.at("/visual/signals")).isEmpty();
+        assertThat(read.path("state").asText()).isEqualTo("UNAVAILABLE");
+        assertThat(send(designer, get("/app-api/design-checks/" + id + "/file")).getStatus()).isEqualTo(404);
+    }
+
+    @Test
     void anOlderPictureAndAChangedCatalogAreNotCurrent() throws Exception {
         World w = world();
         ConsoleAccount designer = designer(w);
@@ -281,6 +356,10 @@ class DesignEvidenceIntegrationTest extends VariationsBase {
         JsonNode outdated = evidence(designer, second);
         assertThat(outdated.path("current").asBoolean()).isFalse();
         assertThat(codes(outdated)).contains("CHECK_OUTDATED");
+
+        jdbc.update("UPDATE workspace_design_check SET catalog_version = ?, ruleset_version = 'older' WHERE id = ?",
+                now.at("/comparison/catalogVersion").asText(), UUID.fromString(second));
+        assertThat(codes(evidence(designer, second))).contains("CHECK_OUTDATED");
 
         jdbc.update("UPDATE workspace_design_check SET catalog_version = NULL, ruleset_version = NULL WHERE id = ?", UUID.fromString(second));
         JsonNode unknown = evidence(designer, second);
@@ -311,5 +390,30 @@ class DesignEvidenceIntegrationTest extends VariationsBase {
         JsonNode dropped = explain(designer, id);
         assertThat(dropped.path("hypotheses").isNull()).isTrue();
         assertThat(codes(dropped)).contains("CHANGED_DURING_ANALYSIS");
+    }
+
+    @Test
+    void anExplanationRequiresTheSameAssetAndCurrentPermissionsWhenItReturns() throws Exception {
+        serve("design-explain-fresh", "quorra vale");
+        World w = world();
+        watch(w.team(), "Zorvex Quilt");
+        ConsoleAccount designer = designer(w);
+        String id = check(designer, w, "Zorvex Quilt", Color.ORANGE);
+        UUID checkId = UUID.fromString(id);
+
+        explaining(() -> jdbc.update("UPDATE workspace_design_check SET ruleset_version = 'older' WHERE id = ?", checkId));
+        JsonNode stale = explain(designer, id);
+        assertThat(stale.path("hypotheses").isNull()).isTrue();
+        assertThat(codes(stale)).contains("CHECK_OUTDATED", "CHANGED_DURING_ANALYSIS");
+
+        data(send(designer, post("/app-api/design-checks/" + id + "/check")));
+        String digest = evidence(designer, id).at("/asset/sha256").asText();
+        explaining(() -> jdbc.update("UPDATE workspace_design_check SET sha256 = repeat('0', 64) WHERE id = ?", checkId));
+        assertThat(send(designer, post(evidenceOf(id))).getStatus()).isEqualTo(404);
+        jdbc.update("UPDATE workspace_design_check SET sha256 = ? WHERE id = ?", digest, checkId);
+
+        List<ContextIntelligence.Input> invoked = explaining(() -> projectStore.removeMember(w.client(), w.alpha().id(), designer.getId()));
+        assertThat(send(designer, post(evidenceOf(id))).getStatus()).isIn(403, 404);
+        assertThat(invoked).hasSize(1);
     }
 }

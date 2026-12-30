@@ -28,6 +28,14 @@ the lines the first reading does not have are added; `/health` then says `ocr.da
 such pictures only. A picture read before the setting keeps its reading until a person has it read again. Measured in
 [the multimodal evaluation](../docs/quality/ai/multimodal-evaluation.md).
 
+## Quarter-turn retry
+
+`AI_SIDECAR_OCR_ROTATION_RETRY=true` enables the experimental retry. It runs when every region from the first OCR
+result is tall and below 0.60 confidence. It tests up to two quarter turns and keeps a retry only if its confident
+horizontal regions cover the original regions. Returned boxes use the upright image's coordinates. An image that
+needs the dark-ground pass follows that path alone. `/health` reports `ocr.rotationRetry: true` when enabled.
+The flag defaults to off. See [the AI-MM02 measurement](../docs/quality/ai/ocr-reliability-v2.md).
+
 ## Limits
 
 | Input | Limit | Over it |

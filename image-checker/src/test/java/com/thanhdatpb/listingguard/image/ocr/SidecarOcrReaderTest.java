@@ -125,6 +125,24 @@ class SidecarOcrReaderTest {
     }
 
     @Test
+    void malformedObservationsAreNotTreatedAsSuccessfulReads() throws IOException {
+        byte[] image = picture("png", 40, 20);
+        for (String malformed : List.of(
+                GOOD.replace("0.91", "1.1"),
+                GOOD.replace("[1,2,30,12]", "[1.5,2,30,12]"),
+                GOOD.replace("[1,2,30,12]", "[1,2,1,12]"),
+                GOOD.replace("[1,2,30,12]", "[1,2,3000000000,12]"),
+                GOOD.replace("MOONLIT OTTER CLUB", " "))) {
+            body = malformed;
+            assertThat(reader().read(image).status()).as(malformed).isEqualTo(OcrReading.Status.NOT_READY);
+        }
+        body = GOOD.substring(0, GOOD.length() - 2) + ",{\"text\":\"unplaced\",\"confidence\":0.95,\"box\":[0,2,0,12]}]}";
+        OcrReading partial = reader().read(image);
+        assertThat(partial.lines()).hasSize(1);
+        assertThat(ImageText.assemble(partial).status()).isEqualTo(ImageText.Status.INCOMPLETE);
+    }
+
+    @Test
     void anInputTheSidecarRefusesIsRefused() throws IOException {
         status = 415;
 

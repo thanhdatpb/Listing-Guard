@@ -74,7 +74,7 @@ public class PictureLooks {
     };
 
     private static final String NOT_LOOKED = " AND NOT EXISTS (SELECT 1 FROM workspace_picture_look k WHERE k.client_id = p.client_id AND k.picture_id = p.id "
-            + "AND k.list_version = ?%1$s) ORDER BY p.created_at, p.id LIMIT 1)";
+            + "AND k.sha256 = p.sha256 AND k.list_version = ?%1$s) ORDER BY p.created_at, p.id LIMIT 1)";
 
     /** With a gallery of logos a picture without vectors was not looked at either, unless it cannot be read. */
     private static final String WITH_VECTORS = " AND (k.status = 'FAILED' OR EXISTS (SELECT 1 FROM workspace_picture_vector v WHERE v.client_id = k.client_id "
@@ -251,7 +251,7 @@ public class PictureLooks {
                 return vectors && gallery.compareNext();
             }
             Waiting picture = next.get();
-            Optional<byte[]> bytes = store.read(new AssetStore.Key(picture.clientId(), picture.owner(), picture.id()));
+            Optional<byte[]> bytes = store.read(new AssetStore.Key(picture.clientId(), picture.owner(), picture.id()), picture.sha256());
             // an object that is gone can never be looked at, and it must not stand in front of the others
             LookReading reading = bytes.map(vectors ? looker::lookWithVectors : looker::look).orElseGet(() -> LookReading.without(LookReading.Status.REFUSED));
             if (reading.status() == LookReading.Status.NOT_ENABLED) {

@@ -14,10 +14,10 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** What the design evidence (AI-MM01) says was analysed, over the versioned made-up cases of {@code eval/multimodal/v1}. */
+/** What the design evidence (AI-MM02) says was analysed, over the versioned made-up cases of {@code eval/multimodal/v2}. */
 class DesignEvidenceScreenTest {
 
-    private static final Path CASES = Path.of("..", "eval", "multimodal", "v1", "cases.json");
+    private static final Path CASES = Path.of("..", "eval", "multimodal", "v2", "cases.json");
 
     @Test
     void everyCaseNamesWhatWasNotAnalysed() throws IOException {

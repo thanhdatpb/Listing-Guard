@@ -800,7 +800,7 @@ public class ListingAuditor {
         boolean typed = designFindings(env, typedText, texts, found, design, List.of(ImageText.plain(pictureText)));
         boolean picture = pictureFindings(env, new AuditStore.Pictures(null, List.of(new AuditStore.Picture(pictureId, pictureStatus, pictureText))), found, design,
                 texts.values());
-        boolean read = pictureStatus != null && !pictureStatus.equals(ImageText.Status.FAILED.name()) && !pictureStatus.equals(ImageText.Status.INCOMPLETE.name());
+        boolean read = ImageText.hasConfidentText(pictureStatus, pictureText);
         // without a served catalog only the watchlists were asked: a listing in that case is not clean either (TrademarkReason.WATCHLIST_ONLY)
         boolean served = design.scans() && env.context.catalogVersion() != null;
         return new DesignDraft(kept(found, Set::of), typed && picture && served, typed && picture && served && read);

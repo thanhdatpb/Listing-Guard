@@ -63,6 +63,16 @@ public class ConsoleAccountRoles {
         return found;
     }
 
+    /** Revalidates the same session after a long-running action, bypassing its cached account. */
+    public Optional<ConsoleAccount> refresh(ConsoleUser user) {
+        var request = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        if (request != null) {
+            request.removeAttribute(REQUEST_KEY + user.clientId() + ":" + user.email(),
+                    org.springframework.web.context.request.RequestAttributes.SCOPE_REQUEST);
+        }
+        return account(user).filter(account -> account.getSessionEpoch() == user.sessionEpoch());
+    }
+
     private static final String REQUEST_KEY = ConsoleAccountRoles.class.getName() + ".account:";
 
     /** Whether the signed-in account may change its client's shared settings. */

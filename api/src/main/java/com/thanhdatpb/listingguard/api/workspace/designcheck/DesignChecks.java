@@ -25,8 +25,6 @@ import com.thanhdatpb.listingguard.api.workspace.project.ProjectPermissions.Oper
 import com.thanhdatpb.listingguard.image.SmallPicture;
 import com.thanhdatpb.listingguard.image.ocr.ImageText;
 import com.thanhdatpb.listingguard.image.upload.UploadedImage;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -36,7 +34,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -107,14 +104,28 @@ public class DesignChecks implements ReadingQueue {
                         Level level, Boolean trademarkRan, boolean complete, Version version, Handoff handoff, Instant checkedAt, Instant createdAt,
                         Fingerprint compared) {
 
-        /** Whether the text on the picture was read in full, but before the places of its lines were kept: it has no marks until it is read again. */
+        public Check {
+            // Older rows may have been saved as complete even when OCR returned no confident text.
+            if (!ImageText.hasConfidentText(ocrStatus, ocrText)) {
+                complete = false;
+                if (level == Level.OK) {
+                    level = Level.WATCH;
+                }
+            }
+        }
+
+        /** Whether the text on the picture was read, but before the places of its lines were kept. */
         public boolean readWithoutPlaces() {
             return ImageText.Status.DONE.name().equals(ocrStatus) && ocrBoxes == null;
         }
 
-        /** Whether the machine read the text on the picture in full: read, and neither failed nor cut. */
+        /** Whether OCR returned usable text for the design check. An empty reading needs human confirmation. */
         public boolean readFull() {
-            return ocrStatus != null && !ocrStatus.equals(ImageText.Status.FAILED.name()) && !ocrStatus.equals(ImageText.Status.INCOMPLETE.name());
+            return ImageText.hasConfidentText(ocrStatus, ocrText);
+        }
+
+        public boolean mayReadAgain() {
+            return ocrStatus != null && (!readFull() || readWithoutPlaces());
         }
 
         /** How this version stands with a seller, null when it was never given to one. */
@@ -447,7 +458,7 @@ public class DesignChecks implements ReadingQueue {
             Instant now = clock.instant();
             Verdict verdict = verdict(actor.clientId(), draft.projectId(), draft.marketplace(), draft.typed(), draft.products(), id, null, null);
             AssetStore.Key key = new AssetStore.Key(actor.clientId(), draft.projectId(), id);
-            String sha = sha256(bytes);
+            String sha = AssetStore.sha256(bytes);
             Version version = draft.before() == null ? new Version(id, 1, true)
                     : new Version(draft.before().version().designId(), draft.before().version().number() + 1, true);
             Check made = new Check(id, actor.clientId(), draft.projectId(), draft.uploadedBy(), draft.name(), draft.marketplace(), image.mime(), bytes.length,
@@ -529,7 +540,7 @@ public class DesignChecks implements ReadingQueue {
 
     /** The bytes of the picture of a check the person sees; empty when there is no such check or its object is gone. */
     public Optional<Picture> picture(Actor actor, UUID id) {
-        return find(actor, id).flatMap(check -> store.read(new AssetStore.Key(check.clientId(), check.projectId(), check.id()))
+        return find(actor, id).flatMap(check -> store.read(new AssetStore.Key(check.clientId(), check.projectId(), check.id()), check.sha256())
                 .map(bytes -> new Picture(check.mime(), bytes)));
     }
 
@@ -631,7 +642,7 @@ public class DesignChecks implements ReadingQueue {
             throw new DesignCheckException(DesignCheckException.Reason.FORBIDDEN);
         }
         String status = check.ocrStatus();
-        if (status == null || status.equals(ImageText.Status.DONE.name()) && !check.readWithoutPlaces()) {
+        if (!check.mayReadAgain()) {
             throw new DesignCheckException(DesignCheckException.Reason.NOTHING_TO_READ);
         }
         Verdict verdict = verdict(check.clientId(), check.projectId(), check.marketplace(), check.typedText(), check.products(), check.id(), null, null);
@@ -697,7 +708,7 @@ public class DesignChecks implements ReadingQueue {
      * @throws DesignCheckException FORBIDDEN for a listing the person may not edit, and the refusals of a picture (LISTING_FULL, BUSY, NOT_A_PICTURE)
      */
     ListingAssets.Attached put(Actor actor, Check check, Listing listing) {
-        byte[] bytes = store.read(new AssetStore.Key(check.clientId(), check.projectId(), check.id()))
+        byte[] bytes = store.read(new AssetStore.Key(check.clientId(), check.projectId(), check.id()), check.sha256())
                 .orElseThrow(() -> new DesignCheckException(DesignCheckException.Reason.NOT_FOUND));
         try {
             ListingAssets.Attached attached = assets.attachDesign(actor, listing, bytes, check.ocrStatus(), check.ocrEngine(), check.ocrText(),
@@ -725,9 +736,10 @@ public class DesignChecks implements ReadingQueue {
 
     @Override
     public Optional<byte[]> bytes(UUID id) {
-        return jdbc.query("SELECT client_id, project_id FROM workspace_design_check WHERE id = ?",
-                        (rs, n) -> new AssetStore.Key(rs.getObject("client_id", UUID.class), rs.getObject("project_id", UUID.class), id), id).stream().findFirst()
-                .flatMap(store::read);
+        return jdbc.query("SELECT client_id, project_id, sha256 FROM workspace_design_check WHERE id = ?", (rs, n) -> {
+            AssetStore.Key key = new AssetStore.Key(rs.getObject("client_id", UUID.class), rs.getObject("project_id", UUID.class), id);
+            return Map.entry(key, rs.getString("sha256"));
+        }, id).stream().findFirst().flatMap(asset -> store.read(asset.getKey(), asset.getValue()));
     }
 
     /** Keeps what the job read and checks the design again with it; a check read meanwhile (or removed) is left as it is. */
@@ -746,15 +758,16 @@ public class DesignChecks implements ReadingQueue {
         } catch (RuntimeException e) {
             // the reading is kept all the same, so that the picture does not stand in front of the others; a check that did not run is never OK
             log.warn("Design check {} not checked after its reading ({})", id, e.getClass().getSimpleName());
-            verdict = new Verdict(List.of(), Level.WATCH, false, false, new Fingerprint(null, null));
+            verdict = new Verdict(check.findings(), check.level() == Level.FIX ? Level.FIX : Level.WATCH,
+                    false, false, new Fingerprint(null, null));
         }
         // a version that is with a seller is read all the same: what the machine finds late is shown to both
         int changed = jdbc.update("UPDATE workspace_design_check SET ocr_status = ?, ocr_engine = ?, ocr_text = ?, ocr_boxes = ?::jsonb, findings = ?::jsonb, "
                         + "level = ?, trademark_ran = ?, complete = ?, checked_at = ?, catalog_version = ?, ruleset_version = ? "
-                        + "WHERE client_id = ? AND id = ? AND ocr_status IS NULL", read.status().name(),
+                        + "WHERE client_id = ? AND id = ? AND sha256 = ? AND typed_text IS NOT DISTINCT FROM ? AND ocr_status IS NULL", read.status().name(),
                 clip(read.engine(), 255), text, PictureBoxes.json(read.boxes()), json(verdict.findings()), verdict.level().name(), verdict.trademarkRan(),
                 verdict.complete(), Timestamp.from(clock.instant()), verdict.compared().catalogVersion(), verdict.compared().rulesetVersion(), check.clientId(),
-                check.id());
+                check.id(), check.sha256(), check.typedText());
         if (changed > 0) {
             log.info("Reading {} kept for design check {}", read.status(), id);
         }
@@ -852,11 +865,4 @@ public class DesignChecks implements ReadingQueue {
         return text == null || text.length() <= max ? text : text.substring(0, max);
     }
 
-    private static String sha256(byte[] bytes) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
-    }
 }

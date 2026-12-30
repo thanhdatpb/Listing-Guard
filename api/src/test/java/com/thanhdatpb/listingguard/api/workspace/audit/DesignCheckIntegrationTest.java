@@ -271,6 +271,66 @@ class DesignCheckIntegrationTest extends VariationsBase {
     }
 
     @Test
+    void emptyOcrForLightPrintCannotMakeTheDesignComplete() throws Exception {
+        serve("light-print", "quorra vale");
+        when(ocr.state()).thenReturn(SidecarState.READY);
+        when(ocr.read(any())).thenReturn(ImageTextFixtures.reading());
+        World w = world();
+        ConsoleAccount designer = designer(w, "light-print");
+        var request = multipart("/app-api/design-checks")
+                .file(new MockMultipartFile("file", "light.png", "image/png", ImageTextFixtures.lightPrint()));
+        request.param("project", w.alpha().id().toString()).param("name", "Light print").param("marketplace", "ETSY");
+        nextRequest();
+        var response = mvc.perform(request.with(signedIn(userOf(designer))).with(csrf().asHeader())).andReturn().getResponse();
+        assertThat(response.getStatus()).isEqualTo(200);
+        JsonNode answer = json.readTree(response.getContentAsString(StandardCharsets.UTF_8)).path("data");
+        assertThat(answer.path("outcome").asText()).isEqualTo("DONE");
+        String id = answer.path("id").asText();
+        readUntilDone(id);
+
+        assertThat(row(id)).containsEntry("ocr_status", "EMPTY").containsEntry("complete", false).containsEntry("level", "WATCH");
+        String page = "/app-api/design-checks/" + id;
+        JsonNode empty = data(designer, page);
+        assertThat(empty.path("readFull").asBoolean()).isFalse();
+        assertThat(empty.path("handoff").path("canConfirm").asBoolean()).isTrue();
+        assertThat(empty.path("handoff").path("left").asText()).contains("confirm the text");
+
+        // Rows written before AI-MM02 must also show the correct standing without a migration.
+        jdbc.update("UPDATE workspace_design_check SET complete = true, level = 'OK' WHERE id = ?", UUID.fromString(id));
+        JsonNode legacy = data(designer, page);
+        assertThat(legacy.path("complete").asBoolean()).isFalse();
+        assertThat(legacy.path("level").asText()).isEqualTo("WATCH");
+
+        nextRequest();
+        var confirmation = mvc.perform(post(page + "/confirm").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"text\":\"MOONLIT OTTER\"}").with(signedIn(userOf(designer))).with(csrf().asHeader())).andReturn().getResponse();
+        assertThat(confirmation.getStatus()).isEqualTo(200);
+        assertThat(json.readTree(confirmation.getContentAsString(StandardCharsets.UTF_8)).at("/data/outcome").asText()).isEqualTo("DONE");
+        JsonNode confirmed = data(designer, page);
+        assertThat(confirmed.path("handoff").path("left").isNull()).isTrue();
+        assertThat(confirmed.path("complete").asBoolean()).isFalse();
+        assertThat(confirmed.path("typedText").asText()).isEqualTo("MOONLIT OTTER");
+    }
+
+    @Test
+    void unsureOcrKeepsHighFindingsWhileRequiringTextReview() throws Exception {
+        serve("low-confidence", "quorra vale");
+        when(ocr.state()).thenReturn(SidecarState.READY);
+        when(ocr.read(any())).thenReturn(new OcrReading(OcrReading.Status.DONE, "fake",
+                List.of(new OcrReading.Line("QUORRA VALE", 0.55, 2, 2, 58, 12)), false));
+        World w = world();
+        ConsoleAccount designer = designer(w, "unsure");
+        String id = check(designer, w, "Unsure ink", null, Color.WHITE);
+        readUntilDone(id);
+
+        assertThat(row(id)).containsEntry("ocr_status", "DONE").containsEntry("complete", false).containsEntry("level", "FIX");
+        JsonNode page = data(designer, "/app-api/design-checks/" + id);
+        assertThat(page.path("lines").get(0).path("unsure").asBoolean()).isTrue();
+        assertThat(page.path("handoff").path("canConfirm").asBoolean()).isTrue();
+        assertThat(page.path("canReadAgain").asBoolean()).isTrue();
+    }
+
+    @Test
     void theTypedTextAndThePictureTextGiveTheFindingsOfThePrintedTextOfAListing() throws Exception {
         when(ocr.state()).thenReturn(SidecarState.READY);
         serve("design-same", "quorra vale");

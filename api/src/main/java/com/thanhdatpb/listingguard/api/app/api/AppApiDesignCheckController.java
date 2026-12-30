@@ -70,7 +70,7 @@ class AppApiDesignCheckController {
                                                                                  @PathVariable UUID id) {
         DesignEvidenceScreen screen = evidence();
         Viewer viewer = support.viewer(user, request);
-        return support.ok(screen.explain(viewer, id).orElseThrow(support::missing), request);
+        return support.ok(screen.explain(viewer, user, id).orElseThrow(support::missing), request);
     }
 
     private DesignEvidenceScreen evidence() {
