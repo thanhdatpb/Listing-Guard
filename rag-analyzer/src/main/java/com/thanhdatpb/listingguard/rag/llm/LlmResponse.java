@@ -7,9 +7,15 @@ import java.math.BigDecimal;
  * @param inputTokens  tokens the vendor counted for the request
  * @param outputTokens tokens the vendor counted for the answer
  * @param reportedCost optional provider-reported amount in its documented units, without inference or conversion
+ * @param usageKnown   both token counters were present and valid
  * @param finishReason why the model stopped, as the vendor reports it (for example {@code stop})
  */
-public record LlmResponse(String text, int inputTokens, int outputTokens, String finishReason, BigDecimal reportedCost) {
+public record LlmResponse(String text, int inputTokens, int outputTokens, String finishReason, BigDecimal reportedCost,
+                          boolean usageKnown) {
+
+    public LlmResponse(String text, int inputTokens, int outputTokens, String finishReason, BigDecimal reportedCost) {
+        this(text, inputTokens, outputTokens, finishReason, reportedCost, true);
+    }
 
     public LlmResponse(String text, int inputTokens, int outputTokens, String finishReason) {
         this(text, inputTokens, outputTokens, finishReason, null);

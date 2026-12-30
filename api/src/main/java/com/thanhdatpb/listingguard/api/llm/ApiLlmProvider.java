@@ -11,35 +11,24 @@ import com.thanhdatpb.listingguard.rag.llm.LlmRequest;
 import com.thanhdatpb.listingguard.rag.llm.LlmResponse;
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Set;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
-import org.springframework.http.MediaType;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
 
 /** ADR-011 PR 3. The transport validates the completion; policy findings and citations are verified separately. */
 public final class ApiLlmProvider implements LlmProvider {
     private static final Duration MAX_TIMEOUT = Duration.ofSeconds(30);
     private static final int MAX_TOKENS = 1_500;
     private static final int MAX_TEXT_CHARS = 65_536;
-    private static final int MAX_HTTP_BYTES = 512 * 1024;
     private static final int MAX_USAGE_TOKENS = 10_000_000;
     private static final Set<String> LOOPBACK = Set.of("localhost", "127.0.0.1", "[::1]");
 
     private final ObjectMapper json = new ObjectMapper().enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
-    private final RestClient client;
+    private final HttpClient http;
     private final URI endpoint;
     private final String model;
     private final String key;
@@ -61,7 +50,7 @@ public final class ApiLlmProvider implements LlmProvider {
         this.model = model;
         this.key = key.strip();
         this.jsonMode = jsonMode;
-        this.client = RestClient.builder().requestFactory(new JdkClientHttpRequestFactory(http)).build();
+        this.http = http;
     }
 
     @Override
@@ -78,58 +67,7 @@ public final class ApiLlmProvider implements LlmProvider {
         byte[] payload = OpenAiCompatibleProvider.chatPayload(json, model, request, jsonMode)
                 .toString().getBytes(StandardCharsets.UTF_8);
         Duration timeout = request.timeout().compareTo(MAX_TIMEOUT) > 0 ? MAX_TIMEOUT : request.timeout();
-        // Bound the caller's wait even if the provider sends headers and then stops sending body bytes.
-        var exchange = new FutureTask<>(() -> exchange(payload, request.maxOutputTokens()));
-        Thread.startVirtualThread(exchange);
-        try {
-            return exchange.get(timeout.toNanos(), TimeUnit.NANOSECONDS);
-        } catch (TimeoutException e) {
-            exchange.cancel(true);
-            throw failure(Kind.TIMEOUT, "Policy LLM request timed out");
-        } catch (InterruptedException e) {
-            exchange.cancel(true);
-            Thread.currentThread().interrupt();
-            throw failure(Kind.TIMEOUT, "Interrupted while waiting for policy LLM");
-        } catch (ExecutionException e) {
-            if (e.getCause() instanceof LlmException known) {
-                throw known;
-            }
-            throw failure(Kind.BAD_STATUS, "Cannot read the policy LLM response");
-        }
-    }
-
-    private LlmResponse exchange(byte[] payload, int maxTokens) {
-        try {
-            return client.post().uri(endpoint).headers(headers -> headers.setBearerAuth(key))
-                    // The streaming callback bypasses RestClient's message-converter debug dump of the body.
-                    .contentType(MediaType.APPLICATION_JSON).contentLength(payload.length)
-                    .body(output -> output.write(payload))
-                    .exchange((sent, reply) -> {
-                        try (var input = reply.getBody()) {
-                            int status = reply.getStatusCode().value();
-                            if (status == 429) {
-                                throw failure(Kind.RATE_LIMIT, "Policy LLM returned HTTP 429");
-                            }
-                            if (!reply.getStatusCode().is2xxSuccessful()) {
-                                throw failure(Kind.BAD_STATUS, "Policy LLM returned HTTP " + status);
-                            }
-                            byte[] body = input.readNBytes(MAX_HTTP_BYTES + 1);
-                            if (body.length > MAX_HTTP_BYTES) {
-                                throw failure(Kind.TRUNCATED, "Policy LLM response exceeded the byte limit");
-                            }
-                            return parse(readObject(body), maxTokens);
-                        }
-                    });
-        } catch (RestClientException e) {
-            for (Throwable cause = e; cause != null; cause = cause.getCause()) {
-                if (cause instanceof HttpTimeoutException || cause instanceof SocketTimeoutException
-                        || cause instanceof InterruptedException) {
-                    throw failure(Kind.TIMEOUT, "Policy LLM request timed out or was interrupted");
-                }
-            }
-            // Transport and JSON exceptions may contain URLs, headers or response excerpts. Do not propagate them.
-            throw failure(Kind.BAD_STATUS, "Cannot read the policy LLM response");
-        }
+        return parse(readObject(LlmHttp.post(http, endpoint, key, payload, timeout)), request.maxOutputTokens());
     }
 
     private LlmResponse parse(JsonNode root, int maxTokens) {
@@ -156,7 +94,7 @@ public final class ApiLlmProvider implements LlmProvider {
             throw failure(Kind.TRUNCATED, "Policy LLM answer exceeded the output limit");
         }
         readObject(text.getBytes(StandardCharsets.UTF_8));
-        return new LlmResponse(text, tokens(usage.path("prompt_tokens")), tokens(outputTokens), "stop", cost(usage.path("cost")));
+        return usageResponse(text, "stop", usage);
     }
 
     private JsonNode readObject(byte[] value) {
@@ -171,12 +109,16 @@ public final class ApiLlmProvider implements LlmProvider {
         throw failure(Kind.INVALID_OUTPUT, "Policy LLM requires a single valid JSON object");
     }
 
+    static LlmResponse usageResponse(String text, String finish, JsonNode usage) {
+        int input = tokens(usage.path("prompt_tokens"));
+        int output = tokens(usage.path("completion_tokens"));
+        return new LlmResponse(text, Math.max(0, input), Math.max(0, output), finish, cost(usage.path("cost")),
+                input >= 0 && output >= 0);
+    }
+
     private static int tokens(JsonNode node) {
-        if (node.isIntegralNumber() && node.canConvertToInt()) {
-            int value = node.intValue();
-            return value >= 0 && value <= MAX_USAGE_TOKENS ? value : 0;
-        }
-        return 0;
+        return node.isIntegralNumber() && node.canConvertToInt() && node.intValue() >= 0
+                && node.intValue() <= MAX_USAGE_TOKENS ? node.intValue() : -1;
     }
 
     private static BigDecimal cost(JsonNode node) {
@@ -190,7 +132,7 @@ public final class ApiLlmProvider implements LlmProvider {
         return null;
     }
 
-    private static URI endpoint(String baseUrl) {
+    static URI endpoint(String baseUrl) {
         if (baseUrl != null) {
             try {
                 URI base = URI.create(baseUrl);
@@ -204,7 +146,7 @@ public final class ApiLlmProvider implements LlmProvider {
                 // Do not propagate a URI error that might contain credentials.
             }
         }
-        throw new IllegalArgumentException("Set a valid HTTPS listing-guard.analyzer.llm.base-url");
+        throw new IllegalArgumentException("Set an HTTPS LLM base URL or an HTTP loopback fixture");
     }
 
     private static LlmException failure(Kind kind, String message) {

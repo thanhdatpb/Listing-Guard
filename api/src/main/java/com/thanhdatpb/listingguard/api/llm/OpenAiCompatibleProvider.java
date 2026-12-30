@@ -11,9 +11,6 @@ import com.thanhdatpb.listingguard.rag.llm.LlmResponse;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
@@ -39,9 +36,8 @@ public final class OpenAiCompatibleProvider implements LlmProvider {
         if (key == null || key.isBlank()) {
             throw new IllegalArgumentException("The API key of LLM provider '" + id + "' is empty");
         }
-        String base = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         this.id = id;
-        this.endpoint = URI.create(base + "/chat/completions");
+        this.endpoint = ApiLlmProvider.endpoint(baseUrl);
         this.model = model;
         this.key = key.strip();
         this.jsonMode = jsonMode;
@@ -56,29 +52,8 @@ public final class OpenAiCompatibleProvider implements LlmProvider {
     public LlmResponse complete(LlmRequest request) {
         ObjectNode body = chatPayload(json, model, request, jsonMode);
 
-        HttpRequest httpRequest = HttpRequest.newBuilder(endpoint).timeout(request.timeout())
-                .header("Authorization", "Bearer " + key).header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8)).build();
-        HttpResponse<byte[]> response;
-        try {
-            response = http.send(httpRequest, HttpResponse.BodyHandlers.ofByteArray());
-        } catch (HttpTimeoutException e) {
-            throw new LlmException(LlmException.Kind.TIMEOUT, "LLM provider " + id + " timed out");
-        } catch (IOException e) {
-            // a connect timeout is an IOException too; the text of the exception is not used: it can name the URL
-            throw new LlmException(LlmException.Kind.BAD_STATUS, "Cannot reach LLM provider " + id);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new LlmException(LlmException.Kind.TIMEOUT, "Interrupted while waiting for LLM provider " + id);
-        }
-        int status = response.statusCode();
-        if (status == 429) {
-            throw new LlmException(LlmException.Kind.RATE_LIMIT, "LLM provider " + id + " answered HTTP 429");
-        }
-        if (status < 200 || status > 299) {
-            throw new LlmException(LlmException.Kind.BAD_STATUS, "LLM provider " + id + " answered HTTP " + status);
-        }
-        return parse(response.body());
+        byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
+        return parse(LlmHttp.post(http, endpoint, key, payload, request.timeout()), request.maxOutputTokens());
     }
 
     static ObjectNode chatPayload(ObjectMapper json, String model, LlmRequest request, boolean jsonMode) {
@@ -97,7 +72,7 @@ public final class OpenAiCompatibleProvider implements LlmProvider {
         return body;
     }
 
-    private LlmResponse parse(byte[] body) {
+    private LlmResponse parse(byte[] body, int maxTokens) {
         JsonNode root;
         try {
             root = json.readTree(body);
@@ -105,7 +80,11 @@ public final class OpenAiCompatibleProvider implements LlmProvider {
             throw new LlmException(LlmException.Kind.BAD_STATUS, "LLM provider " + id + " returned an answer that is not JSON");
         }
         JsonNode choice = root == null ? null : root.path("choices").path(0);
-        JsonNode content = choice == null ? null : choice.path("message").path("content");
+        JsonNode message = choice == null ? null : choice.path("message");
+        if (choice != null && ("content_filter".equals(choice.path("finish_reason").asText()) || message.hasNonNull("refusal"))) {
+            throw new LlmException(LlmException.Kind.REFUSED, "LLM provider refused the request");
+        }
+        JsonNode content = message == null ? null : message.path("content");
         if (content == null || !content.isTextual()) {
             throw new LlmException(LlmException.Kind.BAD_STATUS, "LLM provider " + id + " returned no answer text");
         }
@@ -113,7 +92,10 @@ public final class OpenAiCompatibleProvider implements LlmProvider {
         if ("length".equals(finish)) {
             throw new LlmException(LlmException.Kind.TRUNCATED, "LLM provider " + id + " cut the answer at the token limit");
         }
-        JsonNode usage = root.path("usage");
-        return new LlmResponse(content.asText(), usage.path("prompt_tokens").asInt(0), usage.path("completion_tokens").asInt(0), finish);
+        var answer = ApiLlmProvider.usageResponse(content.textValue(), finish, root.path("usage"));
+        if (answer.outputTokens() > maxTokens) {
+            throw new LlmException(LlmException.Kind.TRUNCATED, "LLM provider exceeded the output token limit");
+        }
+        return answer;
     }
 }
