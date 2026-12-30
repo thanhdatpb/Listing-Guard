@@ -1,0 +1,12 @@
+[
+  {"topic": "ORDINARY_USAGE", "product": "mug", "expected": ["ou-2", "ou-4"], "status": "READY"},
+  {"topic": "BRAND_REFERENCE", "product": null, "expected": ["br-2", "br-4"], "status": "READY"},
+  {"topic": "BRAND_REFERENCE", "product": null, "brand": "Zyvaro Quest", "expected": ["br-brand", "br-2", "br-4"], "status": "READY"},
+  {"topic": "PRODUCT_RELEVANCE", "product": "apparel", "expected": ["pr-2", "pr-4"], "status": "READY"},
+  {"topic": "PRINTED_TEXT", "product": null, "expected": ["pt-2", "pt-4"], "status": "READY"},
+  {"topic": "EVIDENCE_GAP", "product": null, "expected": ["eg-2", "eg-4"], "status": "READY"},
+  {"topic": "TAKEDOWN", "product": null, "expected": ["td-2"], "status": "READY"},
+  {"topic": "REMEDIATION", "product": null, "expected": ["rm-2", "rm-4"], "status": "CONFLICT"},
+  {"topic": "PRODUCT_RELEVANCE", "product": "accessory", "expected": [], "status": "ABSTAINED"},
+  {"topic": "ORDINARY_USAGE", "product": null, "expected": [], "status": "ABSTAINED"}
+]

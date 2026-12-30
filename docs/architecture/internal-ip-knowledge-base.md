@@ -84,9 +84,43 @@ Lỗi ghi chunk rollback cả revision lẫn lịch thu hồi bản trước. Th
    Khi thiếu nguồn, citation sai provenance hoặc candidate overflow, kho tri thức abstain. Lỗi truy xuất báo
    unavailable. Phần deterministic đã chạy trước và kết quả riêng của policy reading vẫn được giữ.
 
-Giữ pgvector cho corpus policy cũ, tái dùng cột vector khi kiểm thử embedding. Các chủ đề fixture có nhãn hữu hạn
-và đánh giá lexical scoped đã có thể chạy offline, nên không thêm vector ranking/hybrid cho đường knowledge.
-Việc gắn topic thủ công và giới hạn ứng viên giúp tránh chi phí bổ sung trên ngân sách VPS 8 GB RAM / 160 GB SSD.
+## AI-KB02 · Xếp hạng semantic và hybrid
+
+`listing-guard.policies.knowledge.retrieval` (`LISTING_GUARD_POLICIES_KNOWLEDGE_RETRIEVAL`) chọn `LEXICAL` (mặc định),
+`SEMANTIC` hoặc `HYBRID`. Điều kiện đủ tư cách, giới hạn 40 ứng viên, phát hiện `CONFLICT`, abstain, tối đa 3 nguồn và
+kiểm citation giống nhau ở cả ba. Chế độ chỉ đổi thứ tự của phần đã đủ tư cách: authority, rồi project, product, brand
+vẫn đứng trước điểm, sau đó đến ID; case có outcome vẫn được trích section quyết định review.
+
+- `SEMANTIC`: độ tương đồng cosine giữa vector của chunk và vector của một câu hỏi do server viết sẵn cho topic, thêm
+  token product khi hợp lệ. Không văn bản listing nào được embed.
+- `HYBRID`: reciprocal rank fusion (k = 60; Cormack, Clarke và Büttcher, 2009) của thứ hạng `ts_rank` và thứ hạng tương
+  đồng, tính theo tài liệu: mỗi tài liệu lấy điểm từ khóa cao nhất và độ tương đồng cao nhất trong các chunk được xét,
+  còn chunk được trích là chunk có hạng kết hợp cao nhất. Bằng điểm thì chia cùng một hạng, nên tài liệu không khớp từ
+  khóa nào không bị xếp theo ID.
+
+Vector do AI sidecar cục bộ sinh (`all-MiniLM-L6-v2` pin theo revision, 384 chiều, ADR-081) và nằm ở bảng
+`knowledge_chunk_vector` (V129), tách khỏi vector 768 chiều của corpus policy. Mỗi dòng gắn `model_id` và checksum của
+chunk, nên vector của model khác hoặc của nội dung cũ không được đọc. Chunk dài hơn 8.000 ký tự chỉ được embed phần
+đầu (model chỉ đọc 256 word piece đầu). Không có chỉ mục gần đúng: một lượt đọc chỉ so các chunk của tối đa 40 tài
+liệu. Không có sidecar hoặc còn một chunk ứng viên chưa có vector hiện hành thì lượt đọc đó xếp `LEXICAL`. Câu hỏi
+không được trả lời trong 1 giây thì lượt đọc đó, và các lượt trong 5 giây tiếp theo, xếp `LEXICAL`.
+
+Vector được tạo ngay sau khi nạp fixture (khi chế độ khác `LEXICAL` và có sidecar), hoặc bằng lệnh của operator. Lệnh
+tạo tối đa 2.000 chunk còn thiếu của một tenant đang hoạt động mỗi lượt; chạy lại đến khi báo 0. Sidecar chỉ có trong
+mạng nội bộ của Compose, nên chạy job `ingest` trong mạng đó (sau khi đã build image `api`):
+
+```bash
+docker compose --profile ai up -d --wait ai-sidecar
+docker compose --profile ai run --rm -e LISTING_GUARD_AI_SIDECAR_BASE_URL=http://ai-sidecar:8000 ingest \
+  --listing-guard.knowledge.fixture-tenant="$FIXTURE_TENANT_UUID" \
+  --listing-guard.knowledge.fixture-marketplace=ETSY \
+  --knowledge-index
+```
+
+`docker-compose.prod.yml` không có job `ingest`: kho này mới chỉ nạp fixture trên database kiểm thử.
+
+Rollback: đặt lại `LEXICAL` rồi khởi động lại API; bảng vector có thể để nguyên, không cần migration ngược. Chỉ mới
+đo trên fixture tổng hợp ([đánh giá](internal-ip-knowledge-evaluation.md)), nên môi trường phục vụ giữ `LEXICAL`.
 
 ## Điều kiện dữ liệu sản xuất
 
@@ -96,7 +130,8 @@ phê duyệt hoặc thu hồi. Cần quy định thời hạn giữ revision, th
 lịch soát lại hồ sơ và xử lý yêu cầu xóa. Dùng nguồn đã làm sạch quyền riêng tư, loại thông tin khách hàng và nhân viên,
 credential, secret, token và listing chưa được phê duyệt. Nội dung case đang điều tra cần kiểm duyệt riêng.
 
-Fixture không chứng minh chất lượng pháp lý, semantic search, hiểu xung đột trong văn bản hoặc tải VPS.
+Fixture không chứng minh chất lượng pháp lý, chất lượng tìm theo nghĩa trên tri thức thật, hiểu xung đột trong văn bản
+hoặc tải VPS.
 Knowledge reading của API thử nghiệm chạy khi Context Intelligence có phần giải thích cho finding. Takedown và remediation có
 fixtures, schema và truy xuất, chưa có điểm tích hợp reviewer riêng. Đánh giá production cần holdout kín do IP
 reviewer giữ và benchmark trên corpus được cấp phép.

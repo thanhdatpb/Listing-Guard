@@ -42,4 +42,39 @@ Các lượt truy xuất là phép đo local, số mẫu nhỏ và đã dùng Te
 `pg_column_size` từ document/chunk, chưa tính index, WAL, backup hay peak RAM. Token là số cố định do mock
 trả về. Kết quả chưa đủ để suy ra chất lượng AI hoặc hiệu năng VPS trong môi trường thật.
 
+## AI-KB02 · Ba chế độ trên v2
+
+Bộ [knowledge/v2](../../eval/listing/knowledge/v2/) thêm tài liệu nhiễu, tài liệu đúng nhưng diễn đạt lại (không chứa
+từ khóa của topic) và tài liệu không đủ tư cách được viết gần giống hệt câu hỏi (pending, hết hạn, chưa hiệu lực, đã
+thu hồi, khác tenant, marketplace, project, product hoặc brand). v1 giữ nguyên, vẫn 8/8.
+
+```bash
+./mvnw -B -pl api -am test -Dskip.web=true \
+  -Dtest=KnowledgeRetrievalModesIntegrationTest,KnowledgeRankingTest \
+  -Dsurefire.failIfNoSpecifiedTests=false
+# đo model thật: bật một AI sidecar cục bộ rồi thêm -Dlg.knowledge.sidecar=http://127.0.0.1:18000
+```
+
+Báo cáo nằm ở `api/target/eval-listing/knowledge-v2/retrieval.json`. CI dùng vector `hashing` chỉ để kiểm hạ tầng, nên
+báo cáo ở đó ghi chất lượng semantic **UNVERIFIED**. Số dưới đây đo ngày 2026-12-30 trên máy phát triển (Windows,
+PostgreSQL 16 trong Testcontainers, sidecar chỉ nạp engine `embed`) với model pin ở trên, 10 truy vấn, 61 chunk.
+
+| Phép đo | LEXICAL | SEMANTIC | HYBRID |
+| --- | --- | --- | --- |
+| Recall@3 | 10/16 | 16/16 | 16/16 |
+| Precision@3 (trần của bộ này là 16/23) | 10/23 | 16/23 | 16/23 |
+| MRR | 1,0 | 1,0 | 1,0 |
+| Độ phủ nguồn liên quan | 9/14 | 14/14 | 14/14 |
+| Truy vấn đúng trạng thái, gồm `CONFLICT` và `ABSTAINED` | 10/10 | 10/10 | 10/10 |
+| Tài liệu không đủ tư cách được trả | 0 | 0 | 0 |
+| Citation hợp lệ | 23/23 | 23/23 | 23/23 |
+| p50 / p95 một lượt đọc, 50 mẫu | 2,3 / 3,2 ms | 18,6 / 21,4 ms | 16,2 / 18,5 ms |
+
+61 vector chiếm 105.896 byte theo `pg_column_size`; bảng chỉ chứa 61 vector đó cùng khóa chính chiếm 180.224 byte.
+Container sidecar dùng khoảng 450 MiB sau khi đo.
+
+Giới hạn: fixture được viết cùng lúc với cách xếp hạng nên có thiên lệch; ít truy vấn; không phải holdout kín; không
+có tri thức thật; đo cục bộ, chưa đo VPS hay tải đồng thời. Trên bộ này `HYBRID` không hơn `SEMANTIC`. Kết quả chưa đủ
+để đổi mặc định.
+
 [Mô hình và giới hạn AI-KB01](internal-ip-knowledge-base.md)

@@ -75,6 +75,8 @@ public class PolicyIngestRunner implements CommandLineRunner {
                 throw new IllegalArgumentException("Knowledge retirement requires a document key and revision");
             }
             log.info("Knowledge fixture retired: {}", service.retireFixture(scope, revision[0], Integer.parseInt(revision[1])));
+        } else if (command.equals("--knowledge-index")) {
+            log.info("Knowledge vectors written: {}", service.indexKnowledge(scope));
         } else {
             throw new IllegalArgumentException("Unknown knowledge operation");
         }

@@ -24,7 +24,7 @@ public final class SidecarEmbeddingProvider implements EmbeddingProvider {
     static final String MODEL = "sentence-transformers/all-MiniLM-L6-v2@1110a243fdf4706b3f48f1d95db1a4f5529b4d41";
     static final int DIMENSIONS = 384;
     static final int MAX_TEXTS_PER_CALL = 64;
-    static final int MAX_TEXT_CHARS = 8_000;
+    public static final int MAX_TEXT_CHARS = 8_000;
 
     private final ObjectMapper json = new ObjectMapper();
     private final SidecarClient client;
