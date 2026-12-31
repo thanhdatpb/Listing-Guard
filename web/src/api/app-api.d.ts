@@ -4335,6 +4335,20 @@ export interface components {
             /** Format: uuid */
             sellerId: string;
         };
+        ActionPlan: {
+            field: string | null;
+            /** @enum {string|null} */
+            match: "EXACT" | "PHRASE" | "FUZZY" | "PLURAL" | "SOUND_ALIKE" | "WORD_ORDER_VARIANT" | "CONTEXT" | null;
+            mark: string | null;
+            serialNumber: string | null;
+            identified: string;
+            why: string;
+            evidence: string[];
+            uncertainty: string[];
+            review: string;
+            evidenceNeeded: string[];
+            sellerOption: string;
+        };
         AppResponseDesignEvidence: {
             data: components["schemas"]["DesignEvidence"];
             meta: components["schemas"]["Meta"];
@@ -4457,6 +4471,7 @@ export interface components {
             nextAction: "CHECK_CONTEXT" | "VERIFY_SCOPE" | "CHECK_DESIGN" | "HUMAN_REVIEW";
             recommendation: string;
             humanReview: boolean;
+            actionPlan: components["schemas"]["ActionPlan"];
         };
         FeedbackAddress: {
             pack: string;

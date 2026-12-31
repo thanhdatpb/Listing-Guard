@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thanhdatpb.listingguard.api.listingreview.ContextAdvisory.Action;
+import com.thanhdatpb.listingguard.api.listingreview.ContextAdvisory.ActionPlan;
 import com.thanhdatpb.listingguard.api.listingreview.ContextAdvisory.Explanation;
 import com.thanhdatpb.listingguard.api.listingreview.ContextAdvisory.Gap;
 import com.thanhdatpb.listingguard.api.listingreview.ContextAdvisory.KnowledgeAdvice;
@@ -44,6 +45,8 @@ public class ContextIntelligence {
     static final String VERSION = "listing-context-1";
     private static final int OUTPUT_TOKENS = 512;
     private static final Set<LlmDataClass> DATA = Set.of(LlmDataClass.LISTING_TEXT);
+    /** The matches that read the mark as it is written; the others are of a similar spelling or order. */
+    private static final Set<MatchType> AS_WRITTEN = Set.of(MatchType.EXACT, MatchType.PHRASE);
     private static final ObjectMapper JSON = new ObjectMapper()
             .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
@@ -66,9 +69,29 @@ public class ContextIntelligence {
 
     public enum Surface { TEXT, BRAND, SEARCH_TERMS, PRINTED_TEXT }
 
-    /** Only derived facts enter the model request. Addresses and catalog identifiers stay on the server. */
+    /**
+     * Only derived facts enter the model request. Addresses, catalog identifiers and {@code field}, {@code mark}, {@code serialNumber},
+     * {@code deadStatusDays} (the age of a USPTO status that says every record of the mark is dead; null otherwise) and {@code watched} (a watchlist
+     * entry, which is reported under its name also when the listing only has an alias of it), which only the action plan uses, stay on the server.
+     */
     public record Fact(FeedbackAddress address, Surface surface, MatchType match, boolean famousName, boolean ordinaryCue, boolean goodsProductCue,
-                       Relevance relevance, List<Gap> gaps) {
+                       Relevance relevance, List<Gap> gaps, String field, String mark, String serialNumber, Long deadStatusDays, boolean watched) {
+        /** A finding whose place and mark are not told: the action plan names neither. */
+        public Fact(FeedbackAddress address, Surface surface, MatchType match, boolean famousName, boolean ordinaryCue, boolean goodsProductCue,
+                    Relevance relevance, List<Gap> gaps) {
+            this(address, surface, match, famousName, ordinaryCue, goodsProductCue, relevance, gaps, null, null, null, null, false);
+        }
+
+        Fact with(Gap gap) {
+            if (gaps.contains(gap)) {
+                return this;
+            }
+            var more = new ArrayList<>(gaps);
+            more.add(gap);
+            return new Fact(address, surface, match, famousName, ordinaryCue, goodsProductCue, relevance, List.copyOf(more), field, mark, serialNumber,
+                    deadStatusDays, watched);
+        }
+
         boolean needsContext() {
             return surface != Surface.TEXT || famousName || ordinaryCue || relevance != Relevance.NICE_OVERLAP
                     || match != MatchType.EXACT || gaps.contains(Gap.CONFLICT);
@@ -196,7 +219,8 @@ public class ContextIntelligence {
             return result(Status.BUDGET_EXHAUSTED, input);
         }
         if (input.facts().size() == 1 && !input.facts().getFirst().needsContext()) {
-            return result(Status.NOT_NEEDED, input);
+            // a clear match needs no model: the server's own sentences say what to check (AI-CTX02)
+            return fallback(Status.NOT_NEEDED, input, locale, null);
         }
         var body = JSON.createObjectNode().put("marketplace", input.marketplace());
         var rows = body.putArray("findings");
@@ -254,13 +278,8 @@ public class ContextIntelligence {
             if (!conflicts.contains(row.finding())) {
                 return row;
             }
-            var gaps = new ArrayList<>(row.missingEvidence());
-            if (!gaps.contains(Gap.CONFLICT)) {
-                gaps.add(Gap.CONFLICT);
-            }
-            return new Explanation(row.finding(), row.evidenceReferences(), Lens.UNCERTAIN,
-                    sentences.get(locale, "review.context.lens." + Lens.UNCERTAIN), row.productRelevance(), row.productExplanation(),
-                    true, List.copyOf(gaps), Action.HUMAN_REVIEW, sentences.get(locale, "review.context.action." + Action.HUMAN_REVIEW), true);
+            Fact fact = input.facts().stream().filter(each -> each.address().equals(row.finding())).findFirst().orElseThrow();
+            return explanation(locale, fact.with(Gap.CONFLICT), Lens.UNCERTAIN, Action.HUMAN_REVIEW);
         }).toList();
         return new ContextAdvisory(advisory.status(), advisory.promptVersion(), advisory.catalogVersion(), advisory.rulesetVersion(),
                 explanations, advisory.policyReading(), advisory.usage(), reading);
@@ -310,10 +329,33 @@ public class ContextIntelligence {
         if (fact.goodsProductCue()) {
             references.add("MATCHED_GOODS_SERVICES");
         }
+        if (fact.deadStatusDays() != null) {
+            references.add("TSDR_STATUS_DEAD");
+        }
         return new Explanation(fact.address(), List.copyOf(references), lens,
                 sentences.get(locale, "review.context.lens." + lens), fact.relevance(),
                 sentences.get(locale, "review.context.relevance." + (fact.goodsProductCue() ? "GOODS_WORDING" : fact.relevance())), true, fact.gaps(), action,
-                sentences.get(locale, "review.context.action." + action), action == Action.HUMAN_REVIEW || !fact.gaps().isEmpty());
+                sentences.get(locale, "review.context.action." + action), action == Action.HUMAN_REVIEW || !fact.gaps().isEmpty(),
+                plan(locale, fact, references));
+    }
+
+    /** Every sentence comes from the facts of the request; what a model chose changes none of them. */
+    private ActionPlan plan(Locale locale, Fact fact, List<String> references) {
+        boolean printed = fact.surface() == Surface.PRINTED_TEXT;
+        String field = fact.field() != null ? fact.field().replaceFirst("\\[.*", "") : printed ? "printed_text" : "listing";
+        String label = sentences.getOr(locale, "review.field." + field, "review.field.listing");
+        // a famous name or a watchlist entry is matched under its name, also when the listing only has a misspelling, a nickname or an alias of it
+        String how = fact.mark() == null ? "other" : fact.match() == null || fact.famousName() || fact.watched() ? "mark"
+                : AS_WRITTEN.contains(fact.match()) ? "exact" : "similar";
+        return new ActionPlan(fact.field(), fact.match(), fact.mark(), fact.serialNumber(),
+                sentences.get(locale, "review.plan.identified." + how, label, fact.mark()),
+                sentences.get(locale, "review.plan.why." + fact.surface()),
+                references.stream().map(reference -> sentences.get(locale, "review.plan.evidence." + reference,
+                        "TSDR_STATUS_DEAD".equals(reference) ? new Object[] {fact.deadStatusDays()} : new Object[0])).toList(),
+                fact.gaps().stream().map(gap -> sentences.get(locale, "review.plan.uncertain." + gap)).toList(),
+                printed ? sentences.get(locale, "review.plan.where.printed") : sentences.get(locale, "review.plan.where", label),
+                fact.gaps().stream().map(gap -> sentences.get(locale, "review.plan.need." + gap)).toList(),
+                sentences.get(locale, "review.plan.change." + fact.surface()));
     }
 
     private static ContextAdvisory result(Status status, Input input) {
