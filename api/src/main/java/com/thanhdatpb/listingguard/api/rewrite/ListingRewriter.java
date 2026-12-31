@@ -29,6 +29,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -41,8 +42,10 @@ import org.springframework.stereotype.Service;
  * <p>The model proposes; the checks decide. Each candidate is applied to a copy of the listing and judged by {@link ListingEvaluator}:
  * every listing rule must run and none may report an ERROR, the trademark check must be complete and must not report a finding the
  * original did not have, and the copy must have fewer problems than the original. A candidate that is empty, unchanged, longer in
- * words, stuffed with a repeated word, or built on a tag that no longer holds the old value is dropped before the checks run. Nothing
- * unverified is ever returned: when the model or a check cannot run the outcome is {@link Status#UNAVAILABLE} and carries no candidate.
+ * words, stuffed with a repeated word, or built on a tag that no longer holds the old value is dropped before the checks run. A candidate
+ * the checks accept is still dropped when it has a rule finding of any level that the listing did not have, or when it states a
+ * fact the listing does not or what the listing denies ({@link RewriteFacts}). Nothing unverified is ever returned: when the model
+ * or a check cannot run the outcome is {@link Status#UNAVAILABLE} and carries no candidate.
  *
  * <p>With {@code max-rounds} above 1 (ADR-050) a round that was read but had no candidate that passed is followed by another call,
  * which tells the model why each candidate was rejected: the step, the rule, the field and the limit, and for a new trademark finding
@@ -57,7 +60,8 @@ import org.springframework.stereotype.Service;
 public class ListingRewriter {
 
     private static final Logger log = LoggerFactory.getLogger(ListingRewriter.class);
-    private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)*");
+    // possessive: without it a text of thousands of apostrophes overflows the stack
+    private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{N}]++(?:['’][\\p{L}\\p{N}]++)*+");
     private static final int MAX_REPEAT = 2;
     private static final int MAX_VALUE_CHARS = 200;
     private static final int MAX_FEEDBACK_CHARS = 300;
@@ -205,9 +209,10 @@ public class ListingRewriter {
         List<RewritePrompt.Rejected> rejected = new ArrayList<>();
         boolean incomplete = false;
         int number = 0;
+        RewriteFacts.Facts facts = RewriteFacts.facts(listing);
         for (RewritePrompt.Raw candidate : raw) {
             number++;
-            Verdict verdict = verify(clientId, marketplace, listing, title, tags, base, candidate, safe.size() + 1, seen);
+            Verdict verdict = verify(clientId, marketplace, listing, title, tags, base, candidate, safe.size() + 1, seen, facts);
             if (verdict.safe() != null) {
                 safe.add(verdict.safe());
             } else {
@@ -246,7 +251,7 @@ public class ListingRewriter {
     }
 
     private Verdict verify(UUID clientId, String marketplace, ObjectNode listing, String title, List<IndexedTag> tags,
-                           Evaluation base, RewritePrompt.Raw raw, int number, Set<String> seen) {
+                           Evaluation base, RewritePrompt.Raw raw, int number, Set<String> seen, RewriteFacts.Facts facts) {
         String newTitle = null;
         if (raw.title() != null) {
             newTitle = raw.title().strip();
@@ -275,10 +280,28 @@ public class ListingRewriter {
             return Verdict.shape("", "the same proposal as an earlier candidate");
         }
         Evaluation judged = evaluator.evaluate(clientId, marketplace, copy);
-        if (accepted(base, judged)) {
-            return Verdict.passed(new RewriteCandidate(number, newTitle, changes));
+        if (!accepted(base, judged)) {
+            return rejection(base, judged);
         }
-        return rejection(base, judged);
+        // the preview refuses a rewrite with a rule finding the listing did not have, of any level: so it is not proposed
+        List<Reason> added = added(base, listing, judged, copy);
+        if (!added.isEmpty()) {
+            return new Verdict(null, added, false, false);
+        }
+        // the last gate: no check can tell whether "cotton" is true, so what the listing does not state is not proposed
+        if (newTitle != null) {
+            String fact = RewriteFacts.problem(newTitle, title, facts);
+            if (fact != null) {
+                return Verdict.shape("title", fact);
+            }
+        }
+        for (RewriteCandidate.TagChange change : changes) {
+            String fact = RewriteFacts.problem(change.to(), change.from(), facts);
+            if (fact != null) {
+                return Verdict.shape("tags[" + change.index() + "]", fact);
+            }
+        }
+        return Verdict.passed(new RewriteCandidate(number, newTitle, changes));
     }
 
     /** Why the checks did not accept a candidate: the steps that failed, in the words of the checks. Never the name of a mark. */
@@ -312,8 +335,25 @@ public class ListingRewriter {
         return new Verdict(null, reasons, withhold, !judged.complete());
     }
 
+    /** A reason for each rule finding of the copy that the listing did not have: another rule, place or term. */
+    private static List<Reason> added(Evaluation base, ObjectNode listing, Evaluation judged, ObjectNode copy) {
+        Set<String> texts = Set.copyOf(RewriteFacts.texts(listing));
+        Set<String> known = base.rules().findings().stream().map(finding -> about(finding, texts)).collect(Collectors.toSet());
+        Set<String> copied = Set.copyOf(RewriteFacts.texts(copy));
+        return judged.rules().findings().stream().filter(finding -> !known.contains(about(finding, copied)))
+                .map(finding -> new Reason("listing_rule", finding.ruleId(), finding.field() == null ? "" : finding.field(),
+                        cut(finding.message(), MAX_FEEDBACK_CHARS)))
+                .toList();
+    }
+
+    /** A finding by its rule, its place and, when it names a term rather than a whole text of the listing, the term. */
+    private static String about(Finding finding, Set<String> texts) {
+        String term = finding.value() == null || texts.contains(finding.value()) ? "" : finding.value().toLowerCase(Locale.ROOT);
+        return finding.ruleId() + "|" + finding.field() + "|" + term;
+    }
+
     /** The rules and the trademark check agree: complete, no ERROR, no new trademark finding, and fewer problems than before. */
-    static boolean accepted(Evaluation base, Evaluation judged) {
+    public static boolean accepted(Evaluation base, Evaluation judged) {
         return judged.complete() && judged.errors().isEmpty()
                 && base.trademarkSignatures().containsAll(judged.trademarkSignatures())
                 && judged.problems() < base.problems();

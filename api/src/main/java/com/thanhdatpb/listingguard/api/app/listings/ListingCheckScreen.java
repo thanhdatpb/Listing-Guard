@@ -11,6 +11,7 @@ import com.thanhdatpb.listingguard.api.app.listings.ListingCheckView.Finding;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCheckView.Fix;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCheckView.FixAll;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCheckView.MappingStep;
+import com.thanhdatpb.listingguard.api.app.listings.ListingCheckView.OpenFinding;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCheckView.Preview;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCheckView.Reported;
 import com.thanhdatpb.listingguard.api.app.listings.ListingCheckView.Row;
@@ -33,12 +34,20 @@ import com.thanhdatpb.listingguard.api.feedback.FindingFeedbackService;
 import com.thanhdatpb.listingguard.api.feedback.Reviewer;
 import com.thanhdatpb.listingguard.api.plan.PlanNotAllowedException;
 import com.thanhdatpb.listingguard.api.plan.QuotaExceededException;
+import com.thanhdatpb.listingguard.api.rewrite.ListingEvaluator;
 import com.thanhdatpb.listingguard.api.rewrite.ListingRewriter;
 import com.thanhdatpb.listingguard.api.rewrite.RewriteCandidate;
+import com.thanhdatpb.listingguard.api.rewrite.RewriteFacts;
+import com.thanhdatpb.listingguard.api.trademark.TrademarkCheckService;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkRulesets;
+import com.thanhdatpb.listingguard.api.trademark.TrademarkUnavailableException;
 import com.thanhdatpb.listingguard.api.workspace.audit.InformationFindings;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectModels.ProjectRole;
+import com.thanhdatpb.listingguard.core.finding.Severity;
 import com.thanhdatpb.listingguard.ruleengine.RuleRun;
+import com.thanhdatpb.listingguard.trademark.Completeness;
+import com.thanhdatpb.listingguard.trademark.RiskLevel;
+import com.thanhdatpb.listingguard.trademark.TrademarkResult;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -48,10 +57,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -104,6 +115,7 @@ public class ListingCheckScreen {
     private final FindingFeedbackService feedback;
     private final TrademarkRulesets rulesets;
     private final CheckService checks;
+    private final TrademarkCheckService trademarks;
     private final ConsoleMessages messages;
     private final Environment environment;
     private final ObjectProvider<ListingRewriter> rewriters;
@@ -113,6 +125,7 @@ public class ListingCheckScreen {
 
     public ListingCheckScreen(RowCheckService rows, QuickCheckMapping mappings, ListingCheckResults results, ListingCheckMetrics metrics,
                               FindingFeedbackService feedback, TrademarkRulesets rulesets, CheckService checks,
+                              TrademarkCheckService trademarks,
                               ConsoleMessages messages, Environment environment, ObjectProvider<ListingRewriter> rewriters,
                               @Value("${listing-guard.quick-check.minutes-per-finding:2}") int minutesPerFinding,
                               BulkProperties bulkProperties) {
@@ -123,6 +136,7 @@ public class ListingCheckScreen {
         this.feedback = feedback;
         this.rulesets = rulesets;
         this.checks = checks;
+        this.trademarks = trademarks;
         this.messages = messages;
         this.environment = environment;
         this.rewriters = rewriters;
@@ -200,14 +214,109 @@ public class ListingCheckScreen {
         requireRole(viewer);
         ListingCheckResults.Entry entry = entry(viewer, session, id);
         FixCandidate candidate = candidate(entry, row, fixCode);
+        BulkResult.Row original = entry.result().rows().get(row - 1);
+        ObjectNode before = candidate.input().listing().deepCopy();
         ObjectNode after = candidate.listing();
-        RuleRun rechecked = evaluate(viewer, entry.marketplace(), after);
-        if (stillPresent(rechecked, candidate.item())) {
+        // what the preview says is what the checks say now: the catalog and the rules may have moved since the scan
+        Checked was = checked(viewer, entry, before);
+        Checked now = checked(viewer, entry, after);
+        if (!verified(candidate.item(), was, now)) {
             throw new Refusal(422, "fix-not-safe");
         }
-        return new Preview(level(entry.result().rows().get(row - 1)),
-                level(rechecked, candidate.item() == null ? null : entry.result().rows().get(row - 1)),
-                candidate.input().listing().deepCopy(), after, true);
+        // the variation check compares the titles of a family and is not run again here, so its findings can be out of date
+        boolean stale = original.detail().variation().kind() != BulkResult.Kind.NONE && !before.path("title").equals(after.path("title"));
+        String verification = !now.marked() ? "TRADEMARK_NOT_CHECKED" : stale ? "VARIATIONS_NOT_CHECKED" : "RECHECKED";
+        return new Preview(level(was, original, false), level(now, original, stale), before, after, true, verification,
+                resolved(was, now), remaining(now, original), RewriteFacts.newWords(before, after));
+    }
+
+    /** One listing judged now: the rules, and the trademark check, absent when its pack or the catalog is not there. */
+    private record Checked(RuleRun rules, Optional<TrademarkResult> marks) {
+
+        ListingEvaluator.Evaluation evaluation() {
+            return new ListingEvaluator.Evaluation(rules, marks.orElseThrow());
+        }
+
+        /** Whether the trademark check ran to the end: only then can a finding be said to be gone. */
+        boolean marked() {
+            return marks.map(result -> result.completeness() == Completeness.COMPLETE).orElse(false);
+        }
+    }
+
+    private Checked checked(Viewer viewer, ListingCheckResults.Entry entry, ObjectNode listing) {
+        RuleRun rules = evaluate(viewer, entry.marketplace(), listing);
+        try {
+            return new Checked(rules, Optional.of(trademarks.evaluate(viewer.clientId(),
+                    new CheckRequest(entry.marketplace(), listing), entry.productType())));
+        } catch (TrademarkUnavailableException | PlanNotAllowedException e) {
+            return new Checked(rules, Optional.empty());
+        }
+    }
+
+    /**
+     * What may be shown as a verified change: the rules ran, the finding a rule fix is for is gone, and no trademark finding is new.
+     * The words of a rewrite are a model's, so it must also pass what the rewriter asked of it, run again now, and add no rule finding.
+     */
+    private static boolean verified(Item fixed, Checked was, Checked now) {
+        if (!now.rules().complete() || fixed != null && stillPresent(now.rules(), fixed)) {
+            return false;
+        }
+        if (was.marks().isEmpty() || now.marks().isEmpty()) {
+            return fixed != null;
+        }
+        if (fixed != null) {
+            return was.evaluation().trademarkSignatures().containsAll(now.evaluation().trademarkSignatures());
+        }
+        return ListingRewriter.accepted(was.evaluation(), now.evaluation()) && ruleKeys(was.rules()).containsAll(ruleKeys(now.rules()));
+    }
+
+    private static Set<String> ruleKeys(RuleRun run) {
+        return run.findings().stream().map(finding -> finding.ruleId() + "|" + finding.field()).collect(Collectors.toSet());
+    }
+
+    /**
+     * A finding of a run: what it is about wherever it stands (a tag that moves keeps its value or its mark), whether it counts
+     * towards a level, and how the preview names it.
+     */
+    private record Open(String about, boolean counts, OpenFinding finding) {
+    }
+
+    private static Stream<Open> open(Checked checked) {
+        Stream<Open> rules = checked.rules().findings().stream().map(finding -> {
+            String field = finding.field() == null ? "" : finding.field();
+            String kind = field.replaceAll("\\[\\d+]", "");
+            return new Open("listing-rules|" + finding.ruleId() + "|" + kind + (kind.equals(field) ? "" : "|" + finding.value()),
+                    finding.severity() == Severity.ERROR || finding.severity() == Severity.WARNING,
+                    new OpenFinding("listing-rules", finding.ruleId(), finding.severity().name().toLowerCase(Locale.ROOT), field,
+                            clip(finding.message(), 240), null));
+        });
+        Stream<Open> marks = checked.marks().stream().flatMap(result -> result.findings().stream()).map(finding -> new Open(
+                "trademark-risk|" + ListingEvaluator.Evaluation.signature(finding),
+                finding.risk() == RiskLevel.HIGH || finding.risk() == RiskLevel.MEDIUM,
+                new OpenFinding("trademark-risk", finding.ruleId(), finding.risk().name().toLowerCase(Locale.ROOT),
+                        finding.evidence().field() == null ? "" : finding.evidence().field(), clip(finding.message(), 240),
+                        finding.evidence().matchedMark() != null ? finding.evidence().matchedMark() : finding.evidence().normalizedToken())));
+        return Stream.concat(rules, marks);
+    }
+
+    /** What counted before and is not found at all now; a finding that only dropped to a lower level is not gone. */
+    private static List<OpenFinding> resolved(Checked was, Checked now) {
+        Set<String> found = open(now).map(Open::about).collect(Collectors.toSet());
+        // a tag changed where it stands can keep the finding of the same rule, although its value is another one
+        Set<String> places = ruleKeys(now.rules());
+        // without a complete trademark check now, none of its findings can be said to be gone
+        return open(was).filter(Open::counts).filter(open -> now.marked() || !"trademark-risk".equals(open.finding().pack()))
+                .filter(open -> !found.contains(open.about()))
+                .filter(open -> !"listing-rules".equals(open.finding().pack())
+                        || !places.contains(open.finding().ruleId() + "|" + open.finding().field()))
+                .map(Open::finding).distinct().toList();
+    }
+
+    private static List<OpenFinding> remaining(Checked now, BulkResult.Row original) {
+        Stream<OpenFinding> variation = original.detail().variation().items().stream()
+                .filter(item -> "error".equals(item.level()) || "warning".equals(item.level()))
+                .map(item -> new OpenFinding("variation", item.ruleId(), item.level(), item.field(), clip(item.message(), 240), null));
+        return Stream.concat(open(now).filter(Open::counts).map(Open::finding), variation).distinct().toList();
     }
 
     public Applied apply(Viewer viewer, String session, UUID id, int row, String fixCode) {
@@ -522,23 +631,35 @@ public class ListingCheckScreen {
     }
 
     private static boolean stillPresent(RuleRun run, Item item) {
-        if (item == null) {
-            return !run.complete() || !run.findings().isEmpty();
-        }
         return !run.complete() || run.findings().stream()
                 .anyMatch(finding -> finding.ruleId().equals(item.ruleId()) && finding.field().equals(item.field()));
     }
 
-    private static String level(RuleRun run, BulkResult.Row original) {
-        if (!run.complete() || run.findings().stream().anyMatch(finding -> finding.severity().name().equals("ERROR"))) {
+    /**
+     * The level of a listing from the checks run for a preview, with what the scan found about its variations. When those can be
+     * out of date ({@code stale}), the listing is not called ready.
+     */
+    private static String level(Checked checked, BulkResult.Row original, boolean stale) {
+        BulkResult.Variation variation = original.detail().variation();
+        if (!checked.rules().complete() || has(checked.rules(), Severity.ERROR) || !checked.marked()
+                || has(checked.marks().orElseThrow(), RiskLevel.HIGH)
+                || variation.kind() == BulkResult.Kind.INCOMPLETE || variation.kind() == BulkResult.Kind.NOT_RUN
+                || hasLevel(variation.items(), "error")) {
             return "BLOCKED";
         }
-        if (run.findings().stream().anyMatch(finding -> finding.severity().name().equals("WARNING"))
-                || original != null && original.detail() != null
-                        && original.detail().trademark().items().stream().anyMatch(item -> "medium".equals(item.level()))) {
+        if (stale || has(checked.rules(), Severity.WARNING) || has(checked.marks().orElseThrow(), RiskLevel.MEDIUM)
+                || hasLevel(variation.items(), "warning")) {
             return "WARNING";
         }
         return "READY";
+    }
+
+    private static boolean has(RuleRun run, Severity severity) {
+        return run.findings().stream().anyMatch(finding -> finding.severity() == severity);
+    }
+
+    private static boolean has(TrademarkResult result, RiskLevel risk) {
+        return result.findings().stream().anyMatch(finding -> finding.risk() == risk);
     }
 
     private static String level(BulkResult.Row row) {
@@ -587,6 +708,9 @@ public class ListingCheckScreen {
                 continue;
             }
             var outcome = rewriter.suggest(viewer.clientId(), viewer.accountId(), marketplace.code(), input.listing(), null);
+            // a preview shows no rewrite that adds a rule finding of any level (verified), so none is offered
+            Set<String> found = outcome.candidates().isEmpty() ? Set.of()
+                    : ruleKeys(evaluate(viewer, marketplace.code(), input.listing()));
             for (RewriteCandidate rewrite : outcome.candidates()) {
                 ObjectNode proposed = input.listing().deepCopy();
                 if (rewrite.title() != null) {
@@ -602,7 +726,7 @@ public class ListingCheckScreen {
                     }
                     tags.set(rawIndex, com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.textNode(change.to()));
                 }
-                if (!valid) {
+                if (!valid || !found.containsAll(ruleKeys(evaluate(viewer, marketplace.code(), proposed)))) {
                     continue;
                 }
                 String before = input.listing().path("title").asText("");

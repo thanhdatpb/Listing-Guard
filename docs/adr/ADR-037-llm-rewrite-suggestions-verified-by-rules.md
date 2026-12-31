@@ -145,6 +145,28 @@ the prompt; the evaluate paths store nothing and charge no quota; the use of a s
 for the client's own run; with the feature off (default) or with no provider there is no bean, no route and no button in the
 editor or in bulk; both bundles hold every new key.
 
+## Amendment (2026-12-30): facts a rewrite may not change, and a preview that checks again
+
+- A candidate the checks accept is still dropped when it states or denies a number, or a word about material, origin,
+  certification, safety, personalization, affiliation, size or quantity, that no text of the listing states or denies the
+  same way, or when it states what the listing or the text it replaces denies ("not waterproof", "lead free", "not
+  suitable for outdoor use"). It may not drop what limits a material ("faux", "plated", "blend"), promise "X safe" of
+  something no sentence says it of, join words said apart into "hand painted" or "made in X", or move a number to another
+  unit. A denial is read one clause at a time, and a list under "not suitable for:" is read with it. The words and the
+  negations are bounded English lists (`RewriteFacts`): a floor, not proof that a proposal is true. In later rounds
+  (ADR-050) the model is told the reason.
+- A candidate with a rule finding of any level that the listing did not have (another rule, place or term) is also dropped
+  by the rewriter, not only by the preview, so a later round can still propose one that passes.
+- The preview of a fix or of a rewrite on the Quick Check screen runs the rules and the trademark check again on the
+  listing before and after, with the product type the person chose. It refuses a change that adds a trademark finding,
+  and a rewrite that no longer passes `accepted` or adds a rule finding. The level it shows comes from those runs and
+  from the variation findings of the scan. It also names what goes away, what stays, and every word the listing did not
+  have. Before this, a preview could say `READY` while a `HIGH` trademark finding stayed.
+- The variation check is not run again. A title change on a row of a variation family is shown as
+  `VARIATIONS_NOT_CHECKED` and is not called `READY`. A trademark check that did not run to the end is shown as
+  `TRADEMARK_NOT_CHECKED`, and no trademark finding is then called resolved.
+- Nothing is applied or stored: the seller copies the text, and a new check is the authority.
+
 ## Open questions
 
 - The free-tier limits of ADR-036 are shared with the trademark judge: a seller who presses the button spends a request that

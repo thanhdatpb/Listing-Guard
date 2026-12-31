@@ -11770,6 +11770,27 @@
           },
           "applicable" : {
             "type" : "boolean"
+          },
+          "verification" : {
+            "type" : "string"
+          },
+          "resolved" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuickCheckListingOpenFinding"
+            }
+          },
+          "remaining" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuickCheckListingOpenFinding"
+            }
+          },
+          "newWords" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         }
       },
@@ -19448,6 +19469,29 @@
           },
           "meta" : {
             "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "QuickCheckListingOpenFinding" : {
+        "type" : "object",
+        "properties" : {
+          "pack" : {
+            "type" : "string"
+          },
+          "ruleId" : {
+            "type" : "string"
+          },
+          "level" : {
+            "type" : "string"
+          },
+          "field" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "evidence" : {
+            "type" : [ "string", "null" ]
           }
         }
       }

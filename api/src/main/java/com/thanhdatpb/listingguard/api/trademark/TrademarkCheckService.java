@@ -155,7 +155,15 @@ public class TrademarkCheckService {
 
     /** {@link #evaluate} of a stored listing, with its Nice classes and the words of its printed text taken as {@link #checkListing} takes them. */
     public TrademarkResult evaluateListing(UUID clientId, UUID projectId, CheckRequest request, Set<Integer> projectDefault, String designText) {
-        return scanOnly(clientId, projectId, request, projectDefault, designText);
+        return scanOnly(clientId, projectId, request, null, projectDefault, designText);
+    }
+
+    /**
+     * {@link #evaluate(UUID, CheckRequest)} with the product type a person chose for the check, so that a preview of a change is judged
+     * with the classes the check itself used. Stores, caches and counts nothing.
+     */
+    public TrademarkResult evaluate(UUID clientId, CheckRequest request, String productType) {
+        return scanOnly(clientId, null, request, productType, null, null);
     }
 
     /**
@@ -338,7 +346,7 @@ public class TrademarkCheckService {
      * @throws com.thanhdatpb.listingguard.api.plan.PlanNotAllowedException if the client's plan has no {@code trademark-risk} pack
      */
     public TrademarkResult evaluate(UUID clientId, CheckRequest request) {
-        return scanOnly(clientId, null, request, null, null);
+        return scanOnly(clientId, null, request, null, null, null);
     }
 
     /**
@@ -349,7 +357,7 @@ public class TrademarkCheckService {
      * @throws com.thanhdatpb.listingguard.api.plan.PlanNotAllowedException if the client's plan has no {@code trademark-risk} pack
      */
     public TrademarkResult evaluate(UUID clientId, UUID projectId, CheckRequest request) {
-        return scanOnly(clientId, projectId, request, null, null);
+        return scanOnly(clientId, projectId, request, null, null, null);
     }
 
     /**
@@ -435,17 +443,20 @@ public class TrademarkCheckService {
         }
     }
 
-    private TrademarkResult scanOnly(UUID clientId, UUID projectId, CheckRequest request, Set<Integer> projectDefault, String designText) {
+    private TrademarkResult scanOnly(UUID clientId, UUID projectId, CheckRequest request, String requestedProductType,
+                                     Set<Integer> projectDefault, String designText) {
         plans.requirePack(clientId, Pack.TRADEMARK_RISK);
         Normalizer normalizer = normalizers.get(request.marketplace());
         Listing listing = normalizer.normalize(request.listing());
         String marketplace = normalizer.marketplace().toUpperCase(Locale.ROOT);
+        String productType = productType(requestedProductType);
         WatchlistService.Active watchlist = watchlists == null ? WatchlistService.Active.NONE : watchlists.activeFor(clientId, projectId);
-        ListingClasses classes = listingClasses(marketplace, listing, projectDefault).orElse(null);
+        // as in a stored check: a product type the person chose wins over what the listing says
+        ListingClasses classes = productType != null ? null : listingClasses(marketplace, listing, projectDefault).orElse(null);
         var components = withClasses(watchlist.watchlist().fingerprintComponents(), classes);
         TrademarkScanner scanner = runtime.demoServing(clientId, marketplace, components).map(TrademarkCatalogRuntime.Serving::scanner)
                 .orElseGet(() -> prepare(marketplace, watchlist, components).scanner());
-        return scanner.scan(input(listing, null), watchlist.watchlist(), classes, scanner.cuesIn(designText));
+        return scanner.scan(input(listing, productType), watchlist.watchlist(), classes, scanner.cuesIn(designText));
     }
 
     /**

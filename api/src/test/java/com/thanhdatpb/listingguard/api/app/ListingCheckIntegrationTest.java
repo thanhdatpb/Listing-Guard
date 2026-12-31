@@ -11,6 +11,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.console.ConsoleLocaleResolver;
 import com.thanhdatpb.listingguard.api.trademark.PilotCatalogTestConfig;
+import com.thanhdatpb.listingguard.api.trademark.watchlist.WatchlistModels.EntryInput;
+import com.thanhdatpb.listingguard.api.trademark.watchlist.WatchlistService;
 import com.thanhdatpb.listingguard.api.perf.CountingDataSourceConfig;
 import com.thanhdatpb.listingguard.api.perf.QueryCounter;
 import jakarta.servlet.http.Cookie;
@@ -20,6 +22,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +48,8 @@ class ListingCheckIntegrationTest extends AppApiTestBase {
     JdbcTemplate jdbc;
     @Autowired
     Clock clock;
+    @Autowired
+    WatchlistService watchlists;
 
     private String token(MockHttpSession session) throws Exception {
         return body(mvc.perform(get("/app-api/nav").session(session).with(signedIn(user("seller"))))
@@ -182,6 +187,60 @@ class ListingCheckIntegrationTest extends AppApiTestBase {
         JsonNode rescanned = body(scan(session, csrf, data)).path("data");
         assertThat(rescanned.path("rows").get(0).path("level").asText()).isEqualTo(row.path("level").asText());
         assertThat(rescanned.path("cachedRows").asInt()).isGreaterThan(0);
+    }
+
+    @Test
+    void aPreviewNeverCallsARowReadyWhileAWatchedMarkStaysInIt() throws Exception {
+        String mark = "Zorvexquill";
+        watchlists.replace(CLIENT, List.of(new EntryInput(mark, List.of(), List.of(), null, null, true)), "api-key:test", null);
+        try {
+            var session = new MockHttpSession();
+            String csrf = token(session);
+            String data = "SKU\tTitle\tDescription\tTags\tPrice\tQuantity\tCategory\tWho made\tWhen made\n"
+                    + "S-9\t" + mark + " ceramic mug\tA ceramic mug.\tmug,mug,ceramic\t19.99\t5\tHome & Living\ti_did\tmade_to_order\n";
+            JsonNode scan = body(scan(session, csrf, data)).path("data");
+            assertThat(scan.path("rows").get(0).path("level").asText()).isEqualTo("BLOCKED");
+            String fixRequest = json.createObjectNode().put("id", scan.path("id").asText()).put("row", 1)
+                    .put("fixCode", scan.path("rows").get(0).path("fixes").get(0).path("code").asText()).toString();
+
+            QueryCounter.Counted<MvcResult> counted = QueryCounter.count(() -> mvc.perform(post("/app-api/check/listings/preview-fix")
+                    .session(session).with(signedIn(user("seller"))).header("X-XSRF-TOKEN", csrf).contentType("application/json")
+                    .content(fixRequest)).andExpect(status().isOk()).andReturn());
+
+            assertThat(counted.count()).as(counted.describe()).isLessThanOrEqualTo(15);
+            JsonNode preview = body(counted.result()).path("data");
+            assertThat(preview.path("levelAfter").asText()).isEqualTo("BLOCKED");
+            assertThat(preview.path("verification").asText()).isEqualTo("RECHECKED");
+            assertThat(preview.path("remaining").toString()).containsIgnoringCase(mark).contains("trademark-risk");
+            assertThat(preview.path("resolved")).isNotEmpty();
+            assertThat(preview.path("newWords")).isEmpty();
+        } finally {
+            watchlists.replace(CLIENT, List.of(), "api-key:test", null);
+        }
+    }
+
+    /** Removing a tag moves the ones after it: a finding of a moved tag is the same finding, not a resolved one. */
+    @Test
+    void aPreviewDoesNotCallAFindingResolvedOnlyBecauseItsTagMoved() throws Exception {
+        String tooLong = "an extremely long tag name over the limit";
+        var session = new MockHttpSession();
+        String csrf = token(session);
+        String data = "SKU\tTitle\tDescription\tTags\tPrice\tQuantity\tCategory\tWho made\tWhen made\n"
+                + "S-3\tHandmade ceramic mug\tA ceramic mug.\tmug,mug," + tooLong + "\t19.99\t5\tHome & Living\ti_did\tmade_to_order\n";
+        JsonNode scan = body(scan(session, csrf, data)).path("data");
+        JsonNode duplicate = java.util.stream.StreamSupport.stream(scan.path("rows").get(0).path("fixes").spliterator(), false)
+                .filter(fix -> fix.path("action").asText().equals("REMOVE") && fix.path("before").asText().equals("mug"))
+                .findFirst().orElseThrow();
+        String fixRequest = json.createObjectNode().put("id", scan.path("id").asText()).put("row", 1)
+                .put("fixCode", duplicate.path("code").asText()).toString();
+
+        JsonNode preview = body(mvc.perform(post("/app-api/check/listings/preview-fix").session(session)
+                .with(signedIn(user("seller"))).header("X-XSRF-TOKEN", csrf).contentType("application/json")
+                .content(fixRequest)).andExpect(status().isOk()).andReturn()).path("data");
+
+        assertThat(preview.path("resolved")).isNotEmpty();
+        assertThat(preview.path("resolved").findValuesAsText("field")).containsOnly("tags[1]");
+        assertThat(preview.path("remaining").findValuesAsText("field")).contains("tags[1]");
     }
 
     @Test

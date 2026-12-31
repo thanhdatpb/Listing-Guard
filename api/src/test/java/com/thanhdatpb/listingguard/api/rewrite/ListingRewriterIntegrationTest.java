@@ -68,7 +68,8 @@ class ListingRewriterIntegrationTest {
         for (String tag : tags.split("\\R", -1)) {
             array.add(tag);
         }
-        raw.put("description", "A synthetic mug.");
+        // the candidates speak of cotton, so the listing states it: a rewrite may not add a material of its own
+        raw.put("description", "A cotton mug.");
         raw.put("price", "19.99");
         raw.put("quantity", 5L);
         raw.put("category", "Home");
@@ -126,6 +127,31 @@ class ListingRewriterIntegrationTest {
         assertThat(outcome.status()).isEqualTo(Status.NONE_SAFE);
         assertThat(outcome.candidates()).isEmpty();
         assertThat(stored("rewrite_suggestion_run", client)).isEqualTo(1);
+    }
+
+    @Test
+    void aCandidateTheChecksAcceptIsStillDroppedWhenItStatesAFactTheListingDoesNot() {
+        TestClient client = client();
+        llm.reply(answer(
+                candidate("Organic cotton shirt"),
+                candidate("Dishwasher safe shirt"),
+                candidate("Plain cotton shirt")));
+
+        RewriteOutcome outcome = rewriter.suggest(client.id(), null, "ETSY", listing(TOO_LONG, "mug\nceramic"), null);
+
+        assertThat(outcome.candidates()).singleElement().satisfies(safe -> assertThat(safe.title()).isEqualTo("Plain cotton shirt"));
+    }
+
+    @Test
+    void aCandidateWithARuleFindingTheListingDidNotHaveIsDroppedWhateverItsLevel() {
+        TestClient client = client();
+        llm.reply(answer(
+                candidate("Clearance cotton shirt"), // one promotional term for another: a warning the listing did not have
+                candidate("Plain cotton shirt")));
+
+        RewriteOutcome outcome = rewriter.suggest(client.id(), null, "ETSY", listing(TOO_LONG + " sale", "mug\nceramic"), null);
+
+        assertThat(outcome.candidates()).singleElement().satisfies(safe -> assertThat(safe.title()).isEqualTo("Plain cotton shirt"));
     }
 
     @Test

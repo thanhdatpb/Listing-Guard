@@ -70,8 +70,29 @@ public final class ListingCheckView {
     public record FixRequest(UUID id, int row, String fixCode) {
     }
 
+    /**
+     * A finding the preview speaks of, from the checks run for the preview: {@code pack} is {@code listing-rules}, {@code trademark-risk}
+     * or {@code variation}, {@code evidence} is the matched mark of a trademark finding.
+     */
+    @Schema(name = "QuickCheckListingOpenFinding")
+    public record OpenFinding(String pack, String ruleId, String level, String field, String message,
+                              @Schema(nullable = true) String evidence) {
+    }
+
+    /**
+     * What a change does, by the checks run now: {@code verification} is {@code RECHECKED}, {@code TRADEMARK_NOT_CHECKED} when the
+     * trademark check did not run to the end, or {@code VARIATIONS_NOT_CHECKED} when the title of a row of a variation family changes
+     * (the variation check is not run again); {@code resolved} findings go away, {@code remaining} ones stay, and {@code newWords}
+     * are the words the listing did not have.
+     */
     @Schema(name = "QuickCheckListingPreview")
-    public record Preview(String levelBefore, String levelAfter, ObjectNode before, ObjectNode after, boolean applicable) {
+    public record Preview(String levelBefore, String levelAfter, ObjectNode before, ObjectNode after, boolean applicable,
+                          String verification, List<OpenFinding> resolved, List<OpenFinding> remaining, List<String> newWords) {
+        public Preview {
+            resolved = List.copyOf(resolved);
+            remaining = List.copyOf(remaining);
+            newWords = List.copyOf(newWords);
+        }
     }
 
     @Schema(name = "QuickCheckListingApplied")
