@@ -5,6 +5,7 @@ import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.servers.Server;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,7 +25,8 @@ class AppWebOpenApi {
                     spec.setInfo(new Info().title("Listing Guard App API").version("internal"));
                     spec.setSecurity(List.of());
                     spec.getComponents().setSecuritySchemes(null);
-                    spec.setServers(null);
+                    // Keep the internal contract same-origin instead of letting Springdoc infer a request host.
+                    spec.setServers(List.of(new Server().url("/")));
                     // Springdoc 3 does not resolve these two Jackson 2 record envelopes under Boot 4.
                     // Keep the published internal contract explicit until its model converter supports them.
                     restoreFixResponse(spec, "/app-api/check/listings/preview-fix", "Preview", false);
