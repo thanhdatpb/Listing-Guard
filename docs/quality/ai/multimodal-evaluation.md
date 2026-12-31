@@ -10,7 +10,7 @@ Số đo lặp lại, bộ ca v2 và cờ thử nghiệm đọc lại chữ xoay
 | Bộ | Nội dung | Chạy bằng |
 | --- | --- | --- |
 | `design-cases-1` | 57 ảnh 1500×1500: 14 kiểu, mỗi kiểu 4 ảnh, thêm 1 ảnh trống | [measure_design_cases.py](../../../eval/ocr/measure_design_cases.py), lệnh ở [README](../../../eval/ocr/README.md) |
-| `design-evidence-cases-1` | 14 tình huống về gap và trạng thái, 3 tình huống gộp dòng | [cases.json](../../../eval/multimodal/v1/cases.json), đọc bởi `DesignEvidenceScreenTest` |
+| `design-evidence-cases-1` | 14 tình huống về gap và trạng thái, 3 tình huống gộp dòng | [cases.json](../../../eval/multimodal/v1/cases.json), giữ làm lịch sử; `DesignEvidenceScreenTest` hiện đọc bộ v2 |
 
 ## Đo trên máy phát triển
 

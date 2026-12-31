@@ -48,6 +48,8 @@ class SyntheticTrademarkEvalTest {
     // The floors are what the scanner did on 2026-12-11. Raise one when the scanner improves; never lower one to pass.
     private static final int HIGH_CONFIDENCE_NOW = 166;
     private static final int FLOOR_NOW_NOT_OK = 139;
+    // Measured 2026-12-31: a HIGH that turns MEDIUM is still reported but no longer blocks publication, so it has a floor of its own.
+    private static final int FLOOR_NOW_STAYS_NOW = 117;
     private static final int HIGH_CONFIDENCE_OK = 18;
     private static final int FLOOR_OK_NOT_NOW = 5;
 
@@ -89,6 +91,9 @@ class SyntheticTrademarkEvalTest {
 
         assertThat(now.size() - missed.size()).as("'%s' records not reported as '%s'; missed: %s", NOW, OK, missed)
                 .isGreaterThanOrEqualTo(FLOOR_NOW_NOT_OK);
+        List<String> demoted = ids(now.stream().filter(o -> !o.actual().equals(NOW)).toList());
+        assertThat(now.size() - demoted.size()).as("'%s' records still reported as '%s'; not: %s", NOW, NOW, demoted)
+                .isGreaterThanOrEqualTo(FLOOR_NOW_STAYS_NOW);
         assertThat(ok.size() - alarmed.size()).as("'%s' records not reported as '%s'; alarmed: %s", OK, NOW, alarmed)
                 .isGreaterThanOrEqualTo(FLOOR_OK_NOT_NOW);
     }
