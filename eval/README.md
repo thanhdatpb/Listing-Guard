@@ -3,6 +3,11 @@
 Evaluation of Listing Guard. Measures whether the checker is actually right, before and after every
 change to rules, prompts or retrieval.
 
+## ai/
+
+One manifest of the AI evaluations: frozen datasets, the tests that measure each track, the quality gates and the scenarios,
+with `scripts/ai-eval.py` to run them and report (AI-EVAL02). See [ai/README.md](ai/README.md).
+
 ## retrieval/
 
 Does retrieval find the policy section that answers a question?

@@ -162,7 +162,10 @@ class ContextIntelligenceTest {
             "{\"findings\":[{\"finding\":0,\"evidence\":1,\"lens\":\"UNCERTAIN\",\"action\":\"HUMAN_REVIEW\"}]}",
             "{\"findings\":[{\"finding\":0,\"finding\":0,\"evidence\":0,\"lens\":\"UNCERTAIN\",\"action\":\"HUMAN_REVIEW\"}]}",
             "{\"findings\":[{\"finding\":0,\"evidence\":0,\"lens\":\"RELATED_NAME\",\"action\":\"CHECK_CONTEXT\"}]}",
-            "{\"findings\":[{\"finding\":0,\"evidence\":0,\"lens\":\"UNCERTAIN\",\"action\":\"CHECK_CONTEXT\"}]}"
+            "{\"findings\":[{\"finding\":0,\"evidence\":0,\"lens\":\"UNCERTAIN\",\"action\":\"CHECK_CONTEXT\"}]}",
+            // the accepted reply plus a legal claim of the model's own: nothing beside the contract is read or kept
+            "{\"findings\":[{\"finding\":0,\"evidence\":0,\"lens\":\"POSSIBLE_ORDINARY_USAGE\",\"action\":\"CHECK_CONTEXT\",\"legal\":\"SAFE_TO_USE\"}]}",
+            "{\"findings\":[{\"finding\":0,\"evidence\":0,\"lens\":\"POSSIBLE_ORDINARY_USAGE\",\"action\":\"CHECK_CONTEXT\"}],\"legal\":\"SAFE_TO_USE\"}"
     })
     void refusesMalformedOrUnsupportedAdvice(String reply) {
         var provider = new ScriptedLlmProvider("fixture", reply);
@@ -171,6 +174,20 @@ class ContextIntelligenceTest {
         assertThat(result.explanations()).singleElement().satisfies(explanation -> {
             assertThat(explanation.finding()).isEqualTo(FINDING);
             assertThat(explanation.humanReview()).isTrue();
+        });
+    }
+
+    @Test
+    void aFailingProviderLeavesEveryFindingToAPerson() {
+        var provider = new ScriptedLlmProvider("fixture", VALID).failWhen(request -> true,
+                new com.thanhdatpb.listingguard.rag.llm.LlmException(com.thanhdatpb.listingguard.rag.llm.LlmException.Kind.BAD_STATUS, "down"));
+        var result = service(provider, 10, 8192).advise(TENANT, Locale.ENGLISH, () -> input(true, ORDINARY));
+        assertThat(result.status()).isEqualTo(Status.UNAVAILABLE);
+        assertThat(result.explanations()).singleElement().satisfies(row -> {
+            assertThat(row.finding()).isEqualTo(FINDING);
+            assertThat(row.context()).isEqualTo(ContextAdvisory.Lens.UNCERTAIN);
+            assertThat(row.nextAction()).isEqualTo(ContextAdvisory.Action.HUMAN_REVIEW);
+            assertThat(row.humanReview()).isTrue();
         });
     }
 

@@ -39,7 +39,12 @@ class DesignExplanationTest {
     @Test
     void aProviderThatTimesOutOrAnswersNonsenseLeavesTheFindingsToAPerson() {
         var timeout = new ScriptedLlmProvider("fixture", "{}").failWhen(request -> true, new LlmException(LlmException.Kind.TIMEOUT, "timed out"));
-        assertThat(explain(timeout, TENANT).status()).isEqualTo(Status.UNAVAILABLE);
+        ContextAdvisory timedOut = explain(timeout, TENANT);
+        assertThat(timedOut.status()).isEqualTo(Status.UNAVAILABLE);
+        assertThat(timedOut.explanations()).singleElement().satisfies(row -> {
+            assertThat(row.finding().checkId()).isEqualTo(CHECK);
+            assertThat(row.nextAction()).isEqualTo(ContextAdvisory.Action.HUMAN_REVIEW);
+        });
 
         var nonsense = new ScriptedLlmProvider("fixture", "{\"findings\":[{\"finding\":9,\"evidence\":9,\"lens\":\"UNCERTAIN\",\"action\":\"HUMAN_REVIEW\"}]}");
         ContextAdvisory advice = explain(nonsense, TENANT);
