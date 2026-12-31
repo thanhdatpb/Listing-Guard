@@ -56,7 +56,8 @@ public class ListingEvaluator {
             return signatures;
         }
 
-        static String signature(TrademarkFinding finding) {
+        /** What a trademark finding is about, whatever the place of its tag: the rule, the kind of field and the mark. */
+        public static String signature(TrademarkFinding finding) {
             var evidence = finding.evidence();
             String field = evidence.field() == null ? "" : evidence.field().replaceAll("\\[\\d+]", "");
             String what = evidence.matchedMark() != null ? evidence.matchedMark() : evidence.normalizedToken();

@@ -68,6 +68,11 @@ class AppWebOpenApi {
         data.addProperty("after", typed("object"));
         if (!applied) {
             data.addProperty("applicable", typed("boolean"));
+            spec.getComponents().addSchemas("QuickCheckListingOpenFinding", openFinding());
+            data.addProperty("verification", new StringSchema());
+            data.addProperty("resolved", arrayOf(new Schema<>().$ref("#/components/schemas/QuickCheckListingOpenFinding")));
+            data.addProperty("remaining", arrayOf(new Schema<>().$ref("#/components/schemas/QuickCheckListingOpenFinding")));
+            data.addProperty("newWords", arrayOf(new StringSchema()));
         }
         spec.getComponents().addSchemas(dataName, data);
         spec.getComponents().addSchemas(responseName, typed("object")
@@ -76,6 +81,24 @@ class AppWebOpenApi {
         spec.getPaths().get(path).getPost().getResponses().get("200")
                 .setContent(new Content().addMediaType("application/json", new MediaType()
                         .schema(new Schema<>().$ref("#/components/schemas/" + responseName))));
+    }
+
+    /** {@link com.thanhdatpb.listingguard.api.app.listings.ListingCheckView.OpenFinding}; only {@code evidence} may be null. */
+    private static Schema<?> openFinding() {
+        Schema<?> schema = typed("object");
+        for (String property : List.of("pack", "ruleId", "level", "field", "message")) {
+            schema.addProperty(property, new StringSchema());
+        }
+        Schema<?> evidence = typed("string");
+        evidence.addType("null");
+        schema.addProperty("evidence", evidence);
+        return schema;
+    }
+
+    private static Schema<?> arrayOf(Schema<?> items) {
+        Schema<?> schema = typed("array");
+        schema.setItems(items);
+        return schema;
     }
 
     private static Schema<?> typed(String type) {

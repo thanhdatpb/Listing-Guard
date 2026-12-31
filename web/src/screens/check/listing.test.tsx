@@ -17,7 +17,8 @@ const scan: QuickCheckListingScan = {
   id: ID, marketplace: 'ETSY', productType: '', counts: { total: 2, ready: 1, warning: 0, blocked: 1, unreadable: 0 }, cachedRows: 0,
   estimate: { findings: 1, minutes: 2, formula: '' }, reportLink: '',
   rows: [
-    { index: 1, line: 2, level: 'BLOCKED', findings: [{ position: 0, pack: 'rules', ruleId: 'R1', level: 'BLOCKED', field: 'title', start: 0, end: 4, message: 'Tiêu đề quá dài', evidence: 'Mug mug', explanation: 'Giải thích', explanationUrl: '' }],
+    { index: 1, line: 2, level: 'BLOCKED', findings: [{ position: 0, pack: 'rules', ruleId: 'R1', level: 'error', field: 'title', start: 0, end: 4, message: 'Tiêu đề quá dài', evidence: 'Mug mug', explanation: 'Giải thích', explanationUrl: '' },
+      { position: -1, pack: 'rules', ruleId: 'R2', level: 'info', field: 'tags', start: -1, end: -1, message: 'Ghi chú', evidence: '', explanation: '', explanationUrl: '' }],
       fixes: [{ code: 'F1', source: 'rules', field: 'title', action: 'REPLACE', before: 'Mug mug', after: 'Mug', description: 'Bỏ từ lặp' }] },
     { index: 2, line: 3, level: 'READY', findings: [], fixes: [] },
   ],
@@ -38,7 +39,9 @@ function serve() {
     if (url.endsWith('/mapping')) return ok(step);
     if (url.endsWith('/scan') && needMapping && !(init?.body && String(init.body).includes('mapping'))) return new Response(JSON.stringify({ code: 'columns' }), { status: 400 });
     if (url.endsWith('/scan')) return ok(scan);
-    if (url.endsWith('/preview-fix')) return ok({ levelBefore: 'BLOCKED', levelAfter: 'READY', before: { title: 'Mug mug' }, after: { title: 'Mug' }, applicable: true });
+    if (url.endsWith('/preview-fix')) return ok({ levelBefore: 'BLOCKED', levelAfter: 'WARNING', before: { title: 'Mug mug' }, after: { title: 'Mug' }, applicable: true,
+      verification: 'VARIATIONS_NOT_CHECKED', resolved:[{ pack: 'listing-rules', ruleId: 'R1', level: 'error', field: 'title', message: 'Tiêu đề quá dài', evidence: null }],
+      remaining: [{ pack: 'trademark-risk', ruleId: 'T1', level: 'medium', field: 'title', message: 'Trùng nhãn', evidence: 'mug' }], newWords: ['plain'] });
     if (url.endsWith('/apply-fix')) return ok({ applied: true, levelBefore: 'BLOCKED', levelAfter: 'READY', before: { title: 'Mug mug' }, after: { title: 'Mug' } });
     if (url.endsWith('/sample')) return ok({ marketplace: 'ETSY', productType: '', delimiter: 'TAB', rows: 1, data: 'SKU\tTitle\nA\tMug' });
     return ok(context);
@@ -64,7 +67,10 @@ test('the sample fills the box, the check shows the rows with the words of the l
   fireEvent.click(screen.getByRole('button', { name: 'app.check.lrun' }));
   expect(await screen.findByText('app.check.lcounts')).toBeTruthy();
   expect(calls.find(call => call.url.endsWith('/scan'))?.body).toEqual({ data: 'SKU\tTitle\nA\tMug', marketplace: 'ETSY', productType: '' });
-  expect(screen.getByText(/Tiêu đề quá dài/)).toBeTruthy();
+  // a finding's own level has its own word, not the word of an unreadable row
+  expect(screen.getByText(/Tiêu đề quá dài/).textContent).toContain('app.check.level.blocked');
+  // and a finding that only informs is noted, not called fine
+  expect(screen.getByText(/Ghi chú/).textContent).toContain('app.hist.level.info');
   expect((await axe(container)).violations).toEqual([]);
 });
 
@@ -76,6 +82,11 @@ test('a fix is previewed, then applied; the changed field is shown before and af
   fireEvent.click(await screen.findByRole('button', { name: 'app.check.lfix.preview' }));
   expect(await screen.findByRole('group', { name: 'app.check.lfix.result' })).toBeTruthy();
   expect(calls.find(call => call.url.endsWith('/preview-fix'))?.body).toEqual({ id: ID, row: 1, fixCode: 'F1' });
+  expect(screen.getByText('app.check.lfix.resolved')).toBeTruthy();
+  expect(screen.getByText(/Trùng nhãn/).textContent).toContain('app.check.level.warning');
+  expect(screen.getByText('app.check.lfix.newwords')).toBeTruthy();
+  expect(screen.getByText('app.check.lfix.textonly')).toBeTruthy();
+  expect(screen.getByText('app.check.lfix.novariations')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'app.check.lfix.apply' }));
   expect(await screen.findByText('app.check.lfix.applied')).toBeTruthy();
 });

@@ -4703,6 +4703,10 @@ export interface components {
             before: Record<string, never>;
             after: Record<string, never>;
             applicable: boolean;
+            verification: string;
+            resolved: components["schemas"]["QuickCheckListingOpenFinding"][];
+            remaining: components["schemas"]["QuickCheckListingOpenFinding"][];
+            newWords: string[];
         };
         QuickCheckListingMappingRequest: {
             marketplace: string;
@@ -7350,6 +7354,14 @@ export interface components {
         AppResponseAdsSpLatestResults: {
             data: components["schemas"]["AdsSpLatestResults"];
             meta: components["schemas"]["Meta"];
+        };
+        QuickCheckListingOpenFinding: {
+            pack: string;
+            ruleId: string;
+            level: string;
+            field: string;
+            message: string;
+            evidence: string | null;
         };
     };
     responses: never;

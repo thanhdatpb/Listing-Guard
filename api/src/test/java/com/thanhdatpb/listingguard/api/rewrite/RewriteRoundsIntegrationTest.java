@@ -97,7 +97,8 @@ class RewriteRoundsIntegrationTest {
         ObjectNode raw = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
         raw.put("title", title);
         raw.putArray("tags").add("mug").add("ceramic");
-        raw.put("description", "SECRET-DESCRIPTION-9");
+        // "cotton" is stated here so that the safe title states nothing new; the description is never sent to the model
+        raw.put("description", "SECRET-DESCRIPTION-9 cotton");
         raw.put("price", "19.99");
         raw.put("quantity", 5L);
         raw.put("category", "Home");

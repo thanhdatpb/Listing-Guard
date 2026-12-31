@@ -27,11 +27,14 @@ const MAX_FILE = 5 * 1024 * 1024;
 type Shown = { row: number; fix: string; preview: QuickCheckListingPreview; applied: QuickCheckListingApplied | null };
 type Record_ = Record<string, unknown>;
 
+/** The word of a row's level, or of one finding's: a rule's severity or a trademark risk. */
 function levelWord(level: string, t: Translate) {
   switch (level) {
     case 'READY': return t('app.check.level.ready');
-    case 'WARNING': return t('app.check.level.warning');
-    case 'BLOCKED': return t('app.check.level.blocked');
+    case 'WARNING': case 'warning': case 'medium': return t('app.check.level.warning');
+    case 'BLOCKED': case 'error': case 'high': return t('app.check.level.blocked');
+    // a finding that only informs is not "fine": it says it was only noted
+    case 'info': case 'low': return t('app.hist.level.info');
     default: return t('app.check.level.unreadable');
   }
 }
@@ -157,6 +160,12 @@ export default function ListingCheck({ t, csrf }: { t: Translate; csrf: string }
   const busy = run.isPending || fixAll.isPending;
   const certain = rows.some(row => row.fixes.length > 0);
 
+  const openList = (title: string, findings: QuickCheckListingPreview['remaining']) => findings.length > 0 && <>
+    <p className="m-0 font-semibold">{title}</p>
+    <ul className="m-0 grid gap-1 pl-4">{findings.map((finding, index) =>
+      <li key={index}>{levelWord(finding.level, t)} · {finding.field && `${finding.field} · `}{finding.message}{finding.evidence && ` (${finding.evidence})`}</li>)}</ul>
+  </>;
+
   const detail = (row: QuickCheckListingRow) => <div className="grid gap-3 border-t border-border p-3">
     {row.findings.map((finding, index) => <div key={index} className="grid gap-1">
       <p className="m-0"><strong>{levelWord(finding.level, t)}</strong> · {finding.field && `${finding.field} · `}{finding.message}</p>
@@ -179,6 +188,12 @@ export default function ListingCheck({ t, csrf }: { t: Translate; csrf: string }
         <p className="m-0">{levelWord(shown.preview.levelBefore, t)} → {levelWord((shown.applied ?? shown.preview).levelAfter, t)}</p>
         <ul className="m-0 grid gap-1 pl-4">{changes((shown.preview.before ?? {}) as Record_, (shown.applied?.after ?? shown.preview.after) as Record_).map(item =>
           <li key={item.key}>{item.key}: <del>{item.before}</del> <ins>{item.after}</ins></li>)}</ul>
+        {openList(t('app.check.lfix.resolved'), shown.preview.resolved)}
+        {openList(t('app.check.lfix.remaining'), shown.preview.remaining)}
+        {shown.preview.newWords.length > 0 && <p className="m-0">{fill(t('app.check.lfix.newwords'), shown.preview.newWords.join(', '))}</p>}
+        {shown.preview.verification === 'TRADEMARK_NOT_CHECKED' && <p className="m-0 text-danger">{t('app.check.lfix.nomarks')}</p>}
+        {shown.preview.verification === 'VARIATIONS_NOT_CHECKED' && <p className="m-0 text-danger">{t('app.check.lfix.novariations')}</p>}
+        <p className="m-0 text-ink-muted">{t('app.check.lfix.textonly')}</p>
         {shown.applied
           ? <p className="m-0 text-ink-muted" role="status">{t('app.check.lfix.applied')}</p>
           : <span><button type="button" className="primary" disabled={apply.isPending} onClick={() => apply.mutate(shown)}>{t('app.check.lfix.apply')}</button></span>}
