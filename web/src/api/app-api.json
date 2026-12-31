@@ -4,6 +4,9 @@
     "title" : "Listing Guard App API",
     "version" : "internal"
   },
+  "servers" : [ {
+    "url" : "/"
+  } ],
   "security" : [ ],
   "paths" : {
     "/app-api/ads/accounts/{account}/policy" : {
