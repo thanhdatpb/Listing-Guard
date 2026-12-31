@@ -25,19 +25,28 @@ public final class PolicyKnowledge {
         OFFICIAL_SOURCE, APPROVED_INTERNAL_SOP, REVIEWED_HISTORICAL_CASE, EMPLOYEE_FEEDBACK, UNVERIFIED_NOTE, SYNTHETIC_FIXTURE
     }
 
+    /** How eligible knowledge is ranked (AI-KB02). Eligibility, the candidate limit and conflicts are the same in every mode. */
+    public enum Retrieval { LEXICAL, SEMANTIC, HYBRID }
+
     public enum Topic {
-        ORDINARY_USAGE("ordinary ambiguity descriptive"),
-        BRAND_REFERENCE("brand reference confusion"),
-        PRODUCT_RELEVANCE("product category relevance"),
-        PRINTED_TEXT("ocr print image"),
-        EVIDENCE_GAP("evidence missing verify"),
-        TAKEDOWN("takedown notice removal"),
-        REMEDIATION("remediation correction revision");
+        ORDINARY_USAGE("ordinary ambiguity descriptive",
+                "Is this word used in its ordinary descriptive meaning rather than as a brand?"),
+        BRAND_REFERENCE("brand reference confusion",
+                "Does this text refer to a brand, and could a buyer be confused about an affiliation?"),
+        PRODUCT_RELEVANCE("product category relevance", "Is the mark relevant to this product category?"),
+        PRINTED_TEXT("ocr print image", "Text printed on the design or read from the image"),
+        EVIDENCE_GAP("evidence missing verify", "Which evidence is missing and must be verified before deciding?"),
+        TAKEDOWN("takedown notice removal", "A takedown notice or the removal of a listing"),
+        REMEDIATION("remediation correction revision", "How a listing was corrected or revised");
 
+        /** Lexical search terms. */
         final String terms;
+        /** What the semantic ranking compares with; written by the server, so no listing text is embedded. */
+        final String question;
 
-        Topic(String terms) {
+        Topic(String terms, String question) {
             this.terms = terms.replace(" ", " OR ");
+            this.question = question;
         }
     }
 
@@ -136,8 +145,12 @@ public final class PolicyKnowledge {
         return canonical.isEmpty() ? null : PolicyIngestService.sha256(canonical.getBytes(StandardCharsets.UTF_8));
     }
 
+    static boolean isToken(String value) {
+        return value != null && value.matches("[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}");
+    }
+
     static String token(String value) {
-        if (value == null || !value.matches("[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}")) {
+        if (!isToken(value)) {
             throw new IllegalArgumentException("Invalid knowledge identifier");
         }
         return value;

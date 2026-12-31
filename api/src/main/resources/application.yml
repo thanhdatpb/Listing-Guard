@@ -571,6 +571,11 @@ listing-guard:
       min-chars: 200
     search-endpoint:
       enabled: false
+    knowledge:
+      # How reviewed knowledge is ranked (AI-KB02, docs/architecture/internal-ip-knowledge-base.md): LEXICAL, SEMANTIC or HYBRID.
+      # The last two need the AI sidecar and the vectors it makes (on ingestion, or --knowledge-index); without them a read
+      # is lexical. LEXICAL stays the default until the quality of another one is certified.
+      retrieval: ${LISTING_GUARD_POLICIES_KNOWLEDGE_RETRIEVAL:LEXICAL}
   llm:
     # Free-tier LLM providers and the trademark context judge (ADR-036, docs/llm.md). Everything is off by default: with enabled=false
     # no key is read and no request is made. Providers are tried in this order. A provider without a key is skipped.

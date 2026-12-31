@@ -175,7 +175,7 @@ public class PolicyIngestService {
         }
         List<float[]> vectors = embeddings instanceof DisabledEmbeddingProvider ? null : embedChunks(chunks);
         var rows = rows(chunks, fixture.sourceReference(), vectors);
-        return transactions.execute(ignored -> {
+        DocumentResult result = transactions.execute(ignored -> {
             knowledge.lockActiveTenant(scope);
             var concurrent = knowledge.existing(scope, fixture);
             if (concurrent != null) {
@@ -185,10 +185,17 @@ public class PolicyIngestService {
             repository.replaceChunks(id, scope.marketplace(), rows);
             return new DocumentResult(scope.marketplace(), fixture.id(), Outcome.INGESTED, rows.size());
         });
+        // after the commit, so no database transaction waits for the sidecar
+        knowledge.indexQuietly(scope.tenant());
+        return result;
     }
 
     boolean retireFixture(Scope scope, String key, int version) {
         return knowledge.retire(scope, key, version);
+    }
+
+    int indexKnowledge(Scope scope) {
+        return knowledge.index(scope.tenant());
     }
 
     private DocumentResult replay(Scope scope, Fixture fixture, String hash, PolicyKnowledgeStore.Revision existing) {
