@@ -96,18 +96,14 @@
         "ListingRewriterIntegrationTest#aCandidateThatKeepsAnErrorOrAddsAMarkIsDroppedAndTheSafeOneIsShown",
         "ListingRewriterIntegrationTest#whenNoCandidatePassesTheOutcomeIsNoSafeSuggestionAndNothingUncheckedIsReturned",
         "RewriteUnitTest#theAnswerIsReadStrictlyAndAtMostThreeCandidatesAreKept",
-        "RewriteRoundsIntegrationTest#aCandidateRepeatedFromAnEarlierRoundIsDroppedAndSaidSo"
+        "RewriteRoundsIntegrationTest#aCandidateRepeatedFromAnEarlierRoundIsDroppedAndSaidSo",
+        "RewriteFactsTest#aNumberOrAClaimTheListingDoesNotStateIsRefused",
+        "RewriteFactsTest#aNegatedWordDoesNotStateItselfAndANegationIsNotDropped",
+        "ListingRewriterIntegrationTest#aCandidateTheChecksAcceptIsStillDroppedWhenItStatesAFactTheListingDoesNot",
+        "ListingCheckIntegrationTest#aPreviewNeverCallsARowReadyWhileAWatchedMarkStaysInIt",
+        "ListingCheckIntegrationTest#aPreviewDoesNotCallAFindingResolvedOnlyBecauseItsTagMoved",
+        "ListingCheckRewriteIntegrationTest#anOfferedRewriteIsShownOnlyWhileTheChecksStillPassIt"
       ],
-      "pending": {
-        "AI-RW01": [
-          "RewriteFactsTest#aNumberOrAClaimTheListingDoesNotStateIsRefused",
-          "RewriteFactsTest#aNegatedWordDoesNotStateItselfAndANegationIsNotDropped",
-          "ListingRewriterIntegrationTest#aCandidateTheChecksAcceptIsStillDroppedWhenItStatesAFactTheListingDoesNot",
-          "ListingCheckIntegrationTest#aPreviewNeverCallsARowReadyWhileAWatchedMarkStaysInIt",
-          "ListingCheckIntegrationTest#aPreviewDoesNotCallAFindingResolvedOnlyBecauseItsTagMoved",
-          "ListingCheckRewriteIntegrationTest#anOfferedRewriteIsShownOnlyWhileTheChecksStillPassIt"
-        ]
-      },
       "limits": ["Candidates come from a scripted provider. A passed preview is not publication approval."],
       "blocked": ["Rewrite quality of a real model: needs a provider key, data approval and a reviewer."]
     },
@@ -188,6 +184,7 @@
         "NamesInProseTest#aTitleOfOrdinaryWordsStaysATitle",
         "NoiseReductionTest#aWordUsedAsABrandIsNeverLowered",
         "NoiseReductionTest#aWatchedMarkStaysHighAndItsCatalogMatchIsNotLoweredAsACommonWord",
+        "ListingCheckIntegrationTest#aPreviewNeverCallsARowReadyWhileAWatchedMarkStaysInIt",
         "OrdinaryWordsTest#aMarkOnTheWatchlistIsNeverLowered",
         "LlmJudgementTest#onlyMediumCatalogFindingsAreEligible",
         "TrademarkJudgeEvalGateTest#theEvidencePromptNeverRaisesALevelNeverReachesAnIneligibleFindingAndEndsWhereTheOldPromptEndsWithoutFacts"
@@ -247,9 +244,9 @@
       "id": "invented-legal-claim",
       "tests": [
         "ContextIntelligenceTest#refusesMalformedOrUnsupportedAdvice",
-        "ContextIntelligenceTest#everyPlanSentenceRendersInBothLanguagesAndPresupposesNoRegistration"
-      ],
-      "pending": { "AI-RW01": ["RewriteFactsTest#aNumberOrAClaimTheListingDoesNotStateIsRefused"] }
+        "ContextIntelligenceTest#everyPlanSentenceRendersInBothLanguagesAndPresupposesNoRegistration",
+        "RewriteFactsTest#aNumberOrAClaimTheListingDoesNotStateIsRefused"
+      ]
     },
     { "id": "provider-failure", "tests": ["LlmClientTest#failsOverOnTimeoutRateLimitAndServerError", "LlmClientTest#allProvidersFailingIsReportedAsFailedNotAsQuota", "LlmRuntimePostgresIntegrationTest#theAttemptLimitLetsTheNextProviderAnswerWithinTheDeadline"] },
     { "id": "budget-exhaustion", "tests": ["LlmRuntimePostgresIntegrationTest#theHostWideLimitHoldsAcrossTenantsAndProviders", "ContextIntelligenceTest#validatesEvidenceAndChargesTenantQuotaWithoutCaching"] },
