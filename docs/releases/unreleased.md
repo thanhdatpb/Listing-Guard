@@ -6,6 +6,8 @@
 
 - Optional evidence of a design check at `/app-api/design-checks/{id}/evidence` (off unless `LISTING_GUARD_WORKSPACE_DESIGN_CHECK_EVIDENCE_ENABLED=true`), and an optional second reading of light print on a transparent ground (`AI_SIDECAR_OCR_DARK_COPY`, off by default). Migration V127 adds two nullable columns to `workspace_design_check`. No change to `/api/v1`, to levels or to what blocks. [AI-MM01](../architecture/ai-multimodal-intelligence.md)
 
+- AI-CTX02: each explanation of a listing review or of a design check now carries an `actionPlan` (what was identified, why it matters, the evidence, what is uncertain, where to look, what evidence is needed next and what the seller could change) in sentences the server writes, in Vietnamese or English. `advisory.status` `NOT_NEEDED` now returns explanations too. When a stored USPTO status says every record of a mark is dead, `evidenceReferences` adds `TSDR_STATUS_DEAD`; the status is now read for all records of the mark, not a sample of five, so the conflict it raises needs all of them. Additive in `/api/v1`; no change to levels or to what blocks. No migration. [Context Intelligence](../architecture/ai-context-intelligence.md)
+
 - Thêm đối chứng PostgreSQL XML/HF cho ruleset 11b và 12n. Runner shadow cô lập hỗ trợ opt-in 12n theo fingerprint đã kiểm tra. Batch exact dài tra theo khóa trên cùng generation và giữ thứ tự trả về. Không cần migration hoặc đổi API. [TM-QA02](../quality/trademark/combined-quality-v2.md)
 
 - Added the opt-in trademark candidate `trademark-risk-2026-12n` for four-token exact catalog phrases, with the same fuzzy budget and priority for existing HIGH findings. [TM-OPT01B evaluation and rollback](../quality/trademark/long-phrase-matching.md)

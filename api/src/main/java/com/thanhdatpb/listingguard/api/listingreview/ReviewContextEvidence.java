@@ -29,6 +29,8 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -41,6 +43,8 @@ class ReviewContextEvidence {
             return new Candidate(finding, field, rule, mark, source, match, color, sourceIds, catalogVersion, rulesetVersion);
         }
     }
+
+    private static final Pattern SERIAL = Pattern.compile("uspto:([0-9]{8})");
 
     private final TrademarkCatalogRuntime runtime;
     private final JudgeEvidenceGatherer gatherer;
@@ -111,21 +115,23 @@ class ReviewContextEvidence {
                 gaps.add(Gap.IMAGE_LOGO);
             }
             Boolean overlap = null;
+            Long deadStatusDays = null;
             boolean ordinary = candidate.color();
             if (mark != null) {
                 if (candidate.match() == MatchType.EXACT && candidate.address() != null) {
                     exactBrands.put(candidate.address(), candidate.mark());
                 }
+                // no source ids: the TSDR status is then read for every record of the mark, so "all dead" is never said of a sample
                 var finding = new Evidence(candidate.field(), 0, 0, null, null, candidate.mark(), candidate.match(), null,
-                        catalogVersion, candidate.rule(), candidate.color(), List.of(), sourceSample);
+                        catalogVersion, candidate.rule(), candidate.color(), List.of(), List.of());
                 // Public catalog/TSDR only. Verified tenant review history is deliberately outside this request.
                 var context = gatherer.gather(new JudgeContext(null, marketplace, productClasses), finding, mark);
                 overlap = context.productClassOverlap();
                 ordinary |= mark.commonWord() || Boolean.TRUE.equals(context.dictionaryWord());
-                if (context.tsdr() != null && context.tsdr().ageDays() <= maxCatalogAgeDays) {
-                    if ("DEAD".equals(context.tsdr().statusClass())) {
-                        gaps.add(Gap.CONFLICT);
-                    }
+                if (context.tsdr() != null && "DEAD".equals(context.tsdr().statusClass())
+                        && context.tsdr().ageDays() <= maxCatalogAgeDays) {
+                    gaps.add(Gap.CONFLICT);
+                    deadStatusDays = context.tsdr().ageDays();
                 }
             }
             boolean sampledProductMatch = mark != null && sourceSample.stream().anyMatch(goodsMatches::contains);
@@ -138,13 +144,21 @@ class ReviewContextEvidence {
             }
             gaps.add(Gap.REGISTRATION_UNVERIFIED);
             facts.add(new Fact(candidate.address(), surface, candidate.match(), "famous_name".equals(candidate.rule()), ordinary, goodsProductCue,
-                    overlap == null ? Relevance.UNKNOWN : overlap ? Relevance.NICE_OVERLAP : Relevance.NICE_NO_OVERLAP, List.copyOf(gaps)));
+                    overlap == null ? Relevance.UNKNOWN : overlap ? Relevance.NICE_OVERLAP : Relevance.NICE_NO_OVERLAP, List.copyOf(gaps),
+                    // a mark merged from several records has one Nice class list but no single registration to name
+                    candidate.field(), candidate.mark(), mark == null || mark.sourceIds().size() != 1 ? null : serial(sourceSample), deadStatusDays,
+                    candidate.source() == FindingSource.WATCHLIST));
         }
         boolean contextual = facts.size() > 1 || facts.stream().anyMatch(Fact::needsContext);
         List<PolicySource> reading = verified && contextual && policyReadingEnabled ? policyReading(marketplace, locale) : List.of();
         List<Fact> snapshot = List.copyOf(facts);
         return new Input(marketplace, catalogVersion, rulesetVersion, verified, snapshot, reading,
                 () -> knowledge.reading(client, marketplace, productType, snapshot, exactBrands, locale));
+    }
+
+    /** The serial number of a record the served catalog confirmed; null when none of its sources is a USPTO one. */
+    private static String serial(List<String> sources) {
+        return sources.stream().map(SERIAL::matcher).filter(Matcher::matches).map(match -> match.group(1)).findFirst().orElse(null);
     }
 
     private List<PolicySource> policyReading(String marketplace, Locale locale) {

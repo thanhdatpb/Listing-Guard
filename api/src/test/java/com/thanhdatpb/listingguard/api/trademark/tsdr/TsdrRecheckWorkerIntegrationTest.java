@@ -567,6 +567,19 @@ class TsdrRecheckWorkerIntegrationTest {
     }
 
     @Test
+    void theAgeOfAnAllDeadStatusUsesTheOldestRecordCheck() {
+        String older = "uspto:90000094";
+        String recent = "uspto:90000095";
+        answerOfTheJob("90000094", deadCode, null, NOW.minus(Duration.ofDays(60)));
+        answerOfTheJob("90000095", deadCode, null, NOW.minus(Duration.ofDays(2)));
+        TsdrJudgeSource judge = new TsdrJudgeSource(settings(Map.of("finding-status.enabled", "true")), store, clock);
+
+        assertThat(judge.latest(List.of(older, recent))).contains(new TsdrState("DEAD", 60));
+        assertThat(judge.latest(List.of(older, recent, "uspto:90000096")))
+                .contains(new TsdrState("UNKNOWN", 2));
+    }
+
+    @Test
     void theOwnerAndTheGoodsAreKnownForTheScreensAndAreInNoLog(CapturedOutput output) {
         server.serve("90000093", Behaviour.OK, FakeTsdrServer.registered("90000093", liveCode, "7000001", List.of("Synthetic Owner LLC"), "025", "Shirts"));
         ask("90000093");

@@ -27,6 +27,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -52,6 +53,9 @@ class ReviewContextEvidenceTest {
         assertThat(input.facts()).singleElement().satisfies(fact -> {
             assertThat(fact.ordinaryCue()).isTrue();
             assertThat(fact.relevance()).isEqualTo(Relevance.NICE_OVERLAP);
+            assertThat(fact.field()).isEqualTo("title");
+            assertThat(fact.mark()).isEqualTo("fixture");
+            assertThat(fact.serialNumber()).isEqualTo("12345678");
         });
 
         var otherSource = evidence.resolve(CLIENT, "ETSY", CATALOG, RULESET, DATE, Completeness.COMPLETE, "apparel", Set.of(25),
@@ -59,6 +63,7 @@ class ReviewContextEvidenceTest {
         assertThat(otherSource.facts()).singleElement().satisfies(fact -> {
             assertThat(fact.ordinaryCue()).isFalse();
             assertThat(fact.relevance()).isEqualTo(Relevance.UNKNOWN);
+            assertThat(fact.serialNumber()).isNull();
         });
         var otherCatalog = evidence.resolve(CLIENT, "ETSY", CATALOG, RULESET, DATE, Completeness.COMPLETE, "apparel", Set.of(25),
                 List.of(candidate(SOURCE, "other-snapshot")), Locale.ENGLISH);
@@ -78,8 +83,30 @@ class ReviewContextEvidenceTest {
         assertThat(result.facts()).singleElement().satisfies(fact -> {
             assertThat(fact.gaps()).contains(Gap.CONFLICT);
             assertThat(fact.lenses()).containsExactly(ContextAdvisory.Lens.UNCERTAIN);
+            assertThat(fact.deadStatusDays()).isEqualTo(1L);
         });
         verifyNoInteractions(privateReviews);
+    }
+
+    @Test
+    void namesNoRegistrationForAMarkOfSeveralRecordsAndReadsTheStatusOfAllOfThem() {
+        var asked = new ArrayList<List<String>>();
+        var gatherer = new JudgeEvidenceGatherer(ids -> {
+            asked.add(ids);
+            return Optional.empty();
+        }, mock(JudgeEvidenceGatherer.ReviewSource.class));
+        var evidence = new ReviewContextEvidence(runtime(SOURCE, "uspto:90000002"), gatherer, CLOCK,
+                mock(AnalyzerPolicyRetrieval.class), mock(ReviewGoodsEvidence.class), mock(ReviewKnowledgeEvidence.class), false, 45);
+        var result = evidence.resolve(CLIENT, "ETSY", CATALOG, RULESET, DATE, Completeness.COMPLETE, "apparel", Set.of(25),
+                List.of(candidate(SOURCE, CATALOG)), Locale.ENGLISH);
+        assertThat(result.facts()).singleElement().satisfies(fact -> {
+            assertThat(fact.relevance()).isEqualTo(Relevance.NICE_OVERLAP);
+            assertThat(fact.serialNumber()).isNull();
+            assertThat(fact.deadStatusDays()).isNull();
+            assertThat(fact.watched()).isFalse();
+        });
+        // the finding names one record; "every record is dead" must not be read off it
+        assertThat(asked).containsExactly(List.of(SOURCE, "uspto:90000002"));
     }
 
     @Test
@@ -109,9 +136,13 @@ class ReviewContextEvidenceTest {
     }
 
     private static TrademarkCatalogRuntime runtime() {
+        return runtime(SOURCE);
+    }
+
+    private static TrademarkCatalogRuntime runtime(String... sources) {
         var runtime = mock(TrademarkCatalogRuntime.class);
         var ruleset = TrademarkRulesetLoader.loadClasspath("rulesets/" + RULESET + ".yaml");
-        var mark = new CatalogMark("fixture", "Fixture", List.of(25), MarkStatus.REGISTERED, true, List.of(SOURCE));
+        var mark = new CatalogMark("fixture", "Fixture", List.of(25), MarkStatus.REGISTERED, true, List.of(sources));
         var scanner = new TrademarkScanner(ruleset, new InMemoryTrademarkCatalog(CATALOG, List.of(mark)));
         when(runtime.serving("ETSY")).thenReturn(new TrademarkCatalogRuntime.Serving(scanner, null, 1, CATALOG));
         return runtime;

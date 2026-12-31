@@ -78,10 +78,14 @@ public class TsdrJudgeSource implements JudgeEvidenceGatherer.TsdrSource {
         if (live.isPresent()) {
             return Optional.of(state("LIVE", live.get()));
         }
-        TsdrStatusStore.Latest newest = latest.values().stream().max(Comparator.comparing(TsdrStatusStore.Latest::checkedAt)).orElseThrow();
+        var checkedAt = Comparator.comparing(TsdrStatusStore.Latest::checkedAt);
         boolean everyRecordKnown = latest.size() == ids.size() && new HashSet<>(latest.keySet()).equals(serials);
         boolean allDead = latest.values().stream().allMatch(status -> status.statusClass() == TsdrStatusStore.StatusClass.DEAD);
-        return Optional.of(state(everyRecordKnown && allDead ? "DEAD" : "UNKNOWN", newest));
+        if (everyRecordKnown && allDead) {
+            // A claim about every record is only as current as the least recent check.
+            return latest.values().stream().min(checkedAt).map(status -> state("DEAD", status));
+        }
+        return latest.values().stream().max(checkedAt).map(status -> state("UNKNOWN", status));
     }
 
     private TsdrState state(String statusClass, TsdrStatusStore.Latest status) {

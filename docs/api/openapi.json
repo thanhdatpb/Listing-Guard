@@ -25,6 +25,54 @@
       }
     },
     "schemas" : {
+      "ActionPlan" : {
+        "properties" : {
+          "evidence" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "evidenceNeeded" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "field" : {
+            "type" : [ "string", "null" ]
+          },
+          "identified" : {
+            "type" : "string"
+          },
+          "mark" : {
+            "type" : [ "string", "null" ]
+          },
+          "match" : {
+            "enum" : [ "EXACT", "PHRASE", "FUZZY", "PLURAL", "SOUND_ALIKE", "WORD_ORDER_VARIANT", "CONTEXT" ],
+            "type" : [ "string", "null" ]
+          },
+          "review" : {
+            "type" : "string"
+          },
+          "sellerOption" : {
+            "type" : "string"
+          },
+          "serialNumber" : {
+            "type" : [ "string", "null" ]
+          },
+          "uncertainty" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "why" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "AdapterList" : {
         "properties" : {
           "adapters" : {
@@ -651,6 +699,9 @@
       },
       "Explanation" : {
         "properties" : {
+          "actionPlan" : {
+            "$ref" : "#/components/schemas/ActionPlan"
+          },
           "context" : {
             "enum" : [ "POSSIBLE_ORDINARY_USAGE", "POSSIBLE_BRAND_REFERENCE", "RELATED_NAME", "DESIGN_TEXT", "UNCERTAIN" ],
             "type" : "string"

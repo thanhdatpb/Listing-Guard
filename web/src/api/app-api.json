@@ -10744,6 +10744,54 @@
           }
         }
       },
+      "ActionPlan" : {
+        "type" : "object",
+        "properties" : {
+          "field" : {
+            "type" : [ "string", "null" ]
+          },
+          "match" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "EXACT", "PHRASE", "FUZZY", "PLURAL", "SOUND_ALIKE", "WORD_ORDER_VARIANT", "CONTEXT" ]
+          },
+          "mark" : {
+            "type" : [ "string", "null" ]
+          },
+          "serialNumber" : {
+            "type" : [ "string", "null" ]
+          },
+          "identified" : {
+            "type" : "string"
+          },
+          "why" : {
+            "type" : "string"
+          },
+          "evidence" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "uncertainty" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "review" : {
+            "type" : "string"
+          },
+          "evidenceNeeded" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "sellerOption" : {
+            "type" : "string"
+          }
+        }
+      },
       "AppResponseDesignEvidence" : {
         "type" : "object",
         "properties" : {
@@ -11101,6 +11149,9 @@
           },
           "humanReview" : {
             "type" : "boolean"
+          },
+          "actionPlan" : {
+            "$ref" : "#/components/schemas/ActionPlan"
           }
         }
       },

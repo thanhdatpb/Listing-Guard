@@ -1531,7 +1531,11 @@ A key with the right to name its caller may send `X-Listing-Guard-Caller: person
 An authorized client can add `"explain_context": true` to request an advisory on the trademark causes already in the review.
 Read `advisory.status` independently of the review's `level` and `completeness`. A response with `advisory.explanations`
 links each explanation to a cause through the same `feedback` address. Review `missingEvidence` and the suggested
-next action when deciding what to verify. The operator controls which client keys can use the advisory.
+next action when deciding what to verify. Each explanation also has an `actionPlan` in the language of the request:
+what was identified, why it matters, the evidence, what stays uncertain, what to review, what else to check and what
+the seller could change. The server writes these sentences from the review's own evidence, so they do not depend on a
+model; `status` `NOT_NEEDED` (one clear match) therefore returns explanations too. None of them states a risk level or
+clears a listing. The operator controls which client keys can use the advisory.
 [Context Intelligence](architecture/ai-context-intelligence.md)
 
 In a configured fixture tenant, `advisory.knowledgeReading` adds optional source references and reviewer guidance.

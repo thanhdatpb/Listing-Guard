@@ -12,6 +12,8 @@ import com.thanhdatpb.listingguard.api.listingreview.ListingReviewResponse.Feedb
 import com.thanhdatpb.listingguard.api.llm.LlmCache;
 import com.thanhdatpb.listingguard.api.llm.LlmClient;
 import com.thanhdatpb.listingguard.api.llm.LlmUsageStore;
+import com.thanhdatpb.listingguard.api.policy.PolicyKnowledge.Topic;
+import com.thanhdatpb.listingguard.api.policy.PolicyKnowledgeStore;
 import com.thanhdatpb.listingguard.rag.llm.ScriptedLlmProvider;
 import com.thanhdatpb.listingguard.trademark.MatchType;
 import java.math.BigDecimal;
@@ -63,9 +65,77 @@ class ContextIntelligenceTest {
         var service = service(provider, 10, 8192);
         var clear = new Fact(FINDING, Surface.TEXT, MatchType.EXACT, false, false, false, Relevance.NICE_OVERLAP, List.of());
         assertThat(service.advise(TENANT, Locale.ENGLISH, () -> input(true)).status()).isEqualTo(Status.NO_FINDINGS);
-        assertThat(service.advise(TENANT, Locale.ENGLISH, () -> input(true, clear)).status()).isEqualTo(Status.NOT_NEEDED);
+        var deterministic = service.advise(TENANT, Locale.ENGLISH, () -> input(true, clear));
+        assertThat(deterministic.status()).isEqualTo(Status.NOT_NEEDED);
+        assertThat(deterministic.explanations()).singleElement().satisfies(row -> {
+            assertThat(row.nextAction()).isEqualTo(ContextAdvisory.Action.HUMAN_REVIEW);
+            assertThat(row.actionPlan().identified()).isEqualTo("The scan reported a finding in the listing.");
+            assertThat(row.actionPlan().sellerOption()).isNotBlank();
+        });
         assertThat(service.advise(TENANT, Locale.ENGLISH, () -> input(false, ORDINARY)).status()).isEqualTo(Status.ABSTAINED);
         assertThat(provider.requests()).isEmpty();
+    }
+
+    @Test
+    void writesTheActionPlanFromTheServersEvidenceAndTellsTheModelNoneOfIt() {
+        var provider = new ScriptedLlmProvider("fixture", VALID);
+        var fact = new Fact(FINDING, Surface.TEXT, MatchType.EXACT, false, true, false, Relevance.NICE_NO_OVERLAP,
+                List.of(Gap.GOODS_SERVICES, Gap.POLICY), "tags[2]", "Zorvex", "90000001", null, false);
+
+        var advice = service(provider, 10, 8192).advise(TENANT, Locale.ENGLISH, () -> input(true, fact));
+
+        assertThat(advice.status()).isEqualTo(Status.AVAILABLE);
+        var plan = advice.explanations().getFirst().actionPlan();
+        assertThat(plan.identified()).isEqualTo("Words in the tags match the mark \"Zorvex\".");
+        assertThat(plan.serialNumber()).isEqualTo("90000001");
+        assertThat(plan.evidence()).hasSameSizeAs(advice.explanations().getFirst().evidenceReferences());
+        assertThat(plan.uncertainty()).hasSize(2);
+        assertThat(plan.evidenceNeeded()).hasSize(2);
+        assertThat(plan.review()).isEqualTo("Review the tags.");
+        assertThat(provider.requests()).singleElement().satisfies(request -> assertThat(request.system() + request.user())
+                .doesNotContain("Zorvex", "90000001", "tags[2]"));
+
+        var vietnamese = service(provider, 10, 8192).advise(TENANT, Locale.forLanguageTag("vi"), () -> input(true, fact));
+        assertThat(vietnamese.explanations().getFirst().actionPlan().identified()).isEqualTo("Phần tag có từ trùng với nhãn \"Zorvex\".");
+    }
+
+    @Test
+    void aConflictInTheKnowledgeReadingIsInThePlanToo() {
+        var provider = new ScriptedLlmProvider("fixture", VALID);
+        var conflict = new ContextAdvisory.KnowledgeAdvice(FINDING, PolicyKnowledgeStore.Status.CONFLICT, Topic.ORDINARY_USAGE, "conflict", true, List.of());
+        var input = new Input("ETSY", "catalog-1", "rules-1", true, List.of(ORDINARY), List.of(), () -> List.of(conflict));
+
+        var row = service(provider, 10, 8192).advise(TENANT, Locale.ENGLISH, () -> input).explanations().getFirst();
+
+        assertThat(row.context()).isEqualTo(ContextAdvisory.Lens.UNCERTAIN);
+        assertThat(row.missingEvidence()).contains(Gap.CONFLICT);
+        assertThat(row.actionPlan().uncertainty()).contains("The evidence disagrees.");
+    }
+
+    @Test
+    void everyPlanSentenceRendersInBothLanguagesAndPresupposesNoRegistration() {
+        var said = Map.of("exact", "match the mark", "similar", "are similar to the mark", "famous", "to the name", "alias", "to the name",
+                "other", "reported a finding");
+        for (Surface surface : Surface.values()) {
+            for (String how : said.keySet()) {
+                var fact = new Fact(FINDING, surface, how.equals("similar") ? MatchType.FUZZY : MatchType.EXACT, how.equals("famous"), false, true,
+                        Relevance.NICE_OVERLAP, List.of(Gap.values()), "title", how.equals("other") ? null : "Zorvex", null, 3L, how.equals("alias"));
+                for (Locale locale : List.of(Locale.ENGLISH, Locale.forLanguageTag("vi"))) {
+                    // an unverified catalog asks no model, and a sentence missing from a bundle would end as UNAVAILABLE
+                    // a new instance each time: the permit of the call before is given back on its own thread
+                    var advice = service(new ScriptedLlmProvider("fixture", VALID), 10, 8192).advise(TENANT, locale, () -> input(false, fact));
+                    assertThat(advice.status()).as("%s %s %s", surface, how, locale).isEqualTo(Status.ABSTAINED);
+                    var row = advice.explanations().getFirst();
+                    assertThat(row.evidenceReferences()).contains("TSDR_STATUS_DEAD");
+                    assertThat(row.actionPlan().evidence()).anySatisfy(sentence -> assertThat(sentence).contains(": 3."));
+                    if (locale.equals(Locale.ENGLISH)) {
+                        assertThat(row.actionPlan().identified()).contains(said.get(how));
+                        assertThat(String.join(" ", row.actionPlan().uncertainty()) + String.join(" ", row.actionPlan().evidenceNeeded()))
+                                .doesNotContain("the registration", "the record");
+                    }
+                }
+            }
+        }
     }
 
     @Test

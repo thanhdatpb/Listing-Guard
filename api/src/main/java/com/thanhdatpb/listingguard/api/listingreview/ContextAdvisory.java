@@ -7,6 +7,8 @@ import com.thanhdatpb.listingguard.api.policy.PolicyKnowledge.Domain;
 import com.thanhdatpb.listingguard.api.policy.PolicyKnowledge.Topic;
 import com.thanhdatpb.listingguard.api.policy.PolicyKnowledgeStore;
 import com.thanhdatpb.listingguard.api.listingreview.ListingReviewResponse.FeedbackAddress;
+import com.thanhdatpb.listingguard.trademark.MatchType;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -33,7 +35,18 @@ public record ContextAdvisory(Status status, String promptVersion, String catalo
 
     public record Explanation(FeedbackAddress finding, List<String> evidenceReferences, Lens context, String contextExplanation,
                               Relevance productRelevance, String productExplanation, boolean uncertain, List<Gap> missingEvidence,
-                              Action nextAction, String recommendation, boolean humanReview) { }
+                              Action nextAction, String recommendation, boolean humanReview,
+                              @JsonInclude(JsonInclude.Include.NON_NULL) ActionPlan actionPlan) { }
+
+    /**
+     * What a reviewer or seller can do about one finding (AI-CTX02). The server writes every sentence from the evidence of the request: no model writes or
+     * chooses any of it, so it is the same when a model fails or is not asked. It holds no level, no confidence and no clearance.
+     * {@code serialNumber} is there only when the served catalog confirmed the record.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ActionPlan(@Schema(nullable = true) String field, @Schema(nullable = true) MatchType match, @Schema(nullable = true) String mark,
+                             @Schema(nullable = true) String serialNumber, String identified, String why, List<String> evidence, List<String> uncertainty,
+                             String review, List<String> evidenceNeeded, String sellerOption) { }
 
     /** Server-authored guidance and an opaque reference for authorized source review. */
     public record KnowledgeAdvice(FeedbackAddress finding, PolicyKnowledgeStore.Status status, Topic topic, String guidance,

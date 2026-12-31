@@ -40,7 +40,7 @@ diện khi chưa có điều khoản được xác minh là áp dụng cho findi
 | --- | --- |
 | Thiếu `explain_context` | Trả review theo hợp đồng cũ |
 | Thiếu quyền client hoặc provider không được phép nhận dữ liệu listing | DISABLED |
-| Không có finding phù hợp hoặc một match rõ ràng | NO_FINDINGS hoặc NOT_NEEDED |
+| Không có finding phù hợp hoặc một match rõ ràng | NO_FINDINGS, hoặc NOT_NEEDED kèm giải thích do server viết |
 | Catalog thiếu, chưa hoàn tất, cũ hoặc khác snapshot | ABSTAINED |
 | Nhiều finding, từ thông dụng, match ngữ cảnh, Nice chưa rõ, tên nổi tiếng hoặc chữ in | Xem xét gọi model sau khi qua budget |
 | Provider lỗi, hết quota, JSON hoặc evidence sai | Trả trạng thái fallback và giữ kết quả review |
@@ -48,7 +48,7 @@ diện khi chưa có điều khoản được xác minh là áp dụng cho findi
 Cấu hình mặc định `LISTING_GUARD_LLM_CONTEXT_TENANTS` trống. Cụm API giới hạn hai advisory đồng thời mỗi tiến trình,
 8 giây cho toàn bộ bước advisory, và 3 giây cho mỗi provider. Thứ tự failover và quota của provider dùng `LlmClient`.
 Mỗi lần gọi model giới hạn tối đa 512 output token và 8.192 byte prompt mặc định, bao gồm hướng dẫn và schema.
-Quota client mặc định 20 lượt mỗi ngày UTC trong mỗi tiến trình, đặt bằng
+Quota client mặc định 20 lượt mỗi ngày UTC, đặt bằng
 [`LISTING_GUARD_LLM_CONTEXT_REQUESTS_PER_TENANT_DAY`](../quality/ai/runtime-ops01.md). PostgreSQL giữ quota theo ngày UTC
 cho cả giải thích listing và thiết kế, kể cả khi API khởi động lại. Mỗi lượt gọi provider, gồm cả failover, dùng một đơn vị.
 `LISTING_GUARD_LLM_CONTEXT_MAX_CATALOG_AGE_DAYS` mặc định 45 ngày.
@@ -61,6 +61,34 @@ phải được duyệt cùng embedding provider trước khi bật.
 
 AI-KB01 bổ sung trường tùy chọn `advisory.knowledgeReading` cho tenant thử nghiệm. Hướng dẫn và citation được
 server dựng sau bước Context Intelligence, dựa vào knowledge đã lọc scope. [Kho tri thức IP nội bộ](internal-ip-knowledge-base.md)
+
+## AI-CTX02 · Kế hoạch cho người duyệt
+
+Mỗi dòng trong `advisory.explanations` có thêm `actionPlan`, trả lời bằng tiếng Việt hoặc tiếng Anh theo
+`Accept-Language`:
+
+| Câu hỏi | Trường |
+| --- | --- |
+| Đã nhận ra gì | `identified`, kèm `field`, `match`, `mark`, `serialNumber` |
+| Vì sao đáng chú ý | `why` |
+| Bằng chứng nào | `evidence`, cùng thứ tự với `evidenceReferences` |
+| Còn chưa chắc gì | `uncertainty`, cùng thứ tự với `missingEvidence` |
+| Xem phần nào | `review` |
+| Cần thêm bằng chứng nào | `evidenceNeeded` |
+| Người bán có thể đổi gì | `sellerOption` |
+
+Server viết toàn bộ các câu từ bằng chứng của chính request. Model không viết và không chọn câu nào trong kế hoạch,
+nên kế hoạch giữ nguyên khi model lỗi, hết quota hoặc không được gọi (NOT_NEEDED, ABSTAINED). `field`, `mark` và
+`serialNumber` không đi vào prompt. `serialNumber` chỉ có khi catalog đang phục vụ xác nhận đúng record và nhãn đó chỉ
+gồm một record; nhãn gộp nhiều record dùng chung danh sách nhóm Nice. Khi tất cả record của nhãn có kết quả USPTO
+đã lưu ở trạng thái hết hiệu lực và còn trong cửa sổ kiểm tra, `evidenceReferences` có thêm `TSDR_STATUS_DEAD` và
+`evidence` ghi tuổi của lần kiểm tra cũ nhất. Với tên nổi tiếng và mục watchlist, `identified` nói listing được liên hệ với tên
+đó thay vì nói là trùng, vì finding có thể đến từ chữ viết sai, biệt danh hoặc alias. Kế hoạch không nêu mức rủi ro, độ tin cậy hay kết luận
+pháp lý. DISABLED và BUSY vẫn không trả giải thích.
+
+Giới hạn: kế hoạch chưa gắn finding với vùng ảnh cụ thể. Các dòng OCR và vùng của chúng nằm ở evidence của design check.
+
+Rollback: bỏ trường `actionPlan`. Đây là phần thêm vào hợp đồng, không có migration hay cấu hình mới.
 
 ## Đánh giá và giới hạn
 
