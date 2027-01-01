@@ -193,7 +193,7 @@ variable is missing (`:?`). Defaults below are the ones in `docker-compose.prod.
 
 Secrets (never in Git, a command line, a ticket or a log): `POSTGRES_PASSWORD`, `TUNNEL_TOKEN`, `BACKUP_S3_SECRET_ACCESS_KEY`
 and its access key, `SPRING_MAIL_PASSWORD`, `LISTING_GUARD_EMBEDDING_API_KEY`, `LISTING_GUARD_USPTO_ODP_API_KEY`,
-`LISTING_GUARD_TSDR_API_KEY`, `LISTING_GUARD_LLM_GROQ_KEY`, `LISTING_GUARD_LLM_CLOUDFLARE_KEY`, `LISTING_GUARD_LLM_GEMINI_KEY`, the Cloudflare service token's secret, and every client API key.
+`LISTING_GUARD_TSDR_API_KEY`, `LISTING_GUARD_LLM_GROQ_KEY`, `LISTING_GUARD_LLM_CLOUDFLARE_KEY`, `LISTING_GUARD_LLM_GEMINI_KEY`, `LISTING_GUARD_LLM_OPENROUTER_KEY`, the Cloudflare service token's secret, and every client API key.
 
 ### What was missing or off, compared with the template and the runbook
 

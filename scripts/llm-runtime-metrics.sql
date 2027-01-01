@@ -23,7 +23,14 @@ SELECT purpose, provider_id,
        sum(output_tokens) AS confirmed_output_tokens,
        sum(estimated_usd) FILTER (WHERE outcome <> 'UNSENT') AS estimated_usd,
        count(confirmed_usd) AS confirmed_cost_reports,
-       sum(confirmed_usd) AS reported_usd
+       sum(confirmed_usd) AS reported_usd,
+       sum(reasoning_tokens) AS reasoning_tokens,
+       count(*) FILTER (WHERE outcome = 'RATE_LIMIT') AS rate_limited,
+       count(*) FILTER (WHERE http_status IN (401, 402, 403)) AS account_refusals,
+       count(*) FILTER (WHERE http_status >= 500) AS server_errors,
+       -- Not null while the route is waiting after a refusal.
+       (SELECT r.cool_until FROM llm_provider_runtime r
+        WHERE r.provider_id = today.provider_id AND r.cool_until > statement_timestamp()) AS cooling_until
 FROM today
 GROUP BY purpose, provider_id
 ORDER BY purpose, provider_id;

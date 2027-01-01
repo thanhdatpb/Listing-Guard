@@ -1,5 +1,6 @@
 # Feature status, history and roadmap
 
+- [Which model routes may be called](../adr/ADR-146-which-model-routes-may-be-called.md) (ADR-146, AI-INT03), `feature/ai-provider-gateway`: OpenRouter and NVIDIA (off), free-only on by default, vendor request rules, shared account quota, token budgets (V130), the policy analyzer under the same rule. Offline contract and PostgreSQL tests only; no live call was made.
 - [The connector for Claude](../claude-connector.md) (ADR-145, amends ADR-017), `feature/claude-connector` on top of `feature/review-for-chat`: the MCP HTTP transport gets `LISTING_GUARD_MCP_AUTH=cloudflare-access` (verified Access assertion on every request, sessions bound to the person, the address sent to the API as the caller), five tools for staff, a Docker target and compose profile `mcp` that `lg-update.sh` and the smoke check know, and the skill `listing-guard-staff`. A real sign-in through Cloudflare and Claude is not tested.
 
 - [A short review of one listing for a chat](../adr/ADR-145-review-a-listing-from-a-chat.md) (ADR-145), `feature/review-for-chat`: `POST /api/v1/listing-reviews`, `POST /api/v1/phrase-screenings/short`, keys that may name their caller, the 90-day review log (V120) and `review stats`.

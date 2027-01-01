@@ -54,10 +54,19 @@ listing-guard:
 
 Khi thêm route, chỉ các ID trong danh sách được xét, theo thứ tự đã ghi. Khi thiếu route, runtime dùng thứ tự cấu hình provider hiện tại. Giá và trần output gắn với ID của provider, nên kiểm tra lại giá, ngưỡng và điều khoản khi đổi model. Hạn mức tenant hoặc purpose bằng 0 chặn scope tương ứng. Mỗi provider vẫn dùng `requests-per-minute` và `requests-per-day` sẵn có.
 
+## Ngân sách token và tài khoản (ADR-146)
+
+- `listing-guard.llm.runtime.tokens-per-day` và `tokens-per-tenant-day` (biến `LISTING_GUARD_LLM_RUNTIME_TOKENS_PER_DAY`, `..._TOKENS_PER_TENANT_DAY`), `tenant-token-limits`, `purpose-token-limits`, và `tokens-per-day` của từng provider đếm **token giữ chỗ** theo ngày UTC: ước tính đầu vào (bytes UTF-8 chia 4) cộng trần output. Để trống là không giới hạn; 0 là chặn.
+- Khi provider báo usage, số giữ chỗ được thay bằng số đã báo (kể cả reasoning token nằm ngoài output). Lượt không có usage (lỗi, timeout) giữ nguyên số giữ chỗ.
+- Các route cùng tài khoản (`account-group`, mặc định là host) dùng chung hạn mức nhỏ nhất: bộ đếm ngày là hàng `account:<tên>` trong `llm_usage`, cooldown là hàng `account:<tên>` trong `llm_provider_runtime`, cửa sổ phút đếm lượt của mọi route trong tài khoản. Analyzer không nằm trong tài khoản nào.
+- Hạn mức token chỉ áp dụng cho lượt runtime quản lý (context luôn, các luồng khác khi `LISTING_GUARD_LLM_RUNTIME_ENABLED=true`).
+- Từ chối 401/402/403 tạm dừng route và cả tài khoản 10 phút; 429 chờ theo `Retry-After`.
+- Dòng audit thêm: `llm_route ... outcome=BLOCKED` (route không được gọi, lúc khởi động), `llm_output purpose=... outcome=SCHEMA_REJECTED` (câu trả lời không đúng schema) và `llm_output purpose=policy-analysis outcome=... proposed= kept=` (số trích dẫn được giữ sau kiểm chứng). Không dòng nào có nội dung.
+
 ## Theo dõi và xử lý sự cố
 
-1. Xác nhận migration V128 đã áp dụng. Theo dõi log namespace `com.thanhdatpb.listingguard.audit.llm`. Các sự kiện `llm_runtime` ghi mục đích, kết quả, số worker hoạt động, sức chứa và queue. `QUOTA_REJECTED` đếm theo ứng viên bị từ chối. `BUSY` đếm lượt bị chặn khi không còn chỗ. `cache=BYPASS` cho biết cache hit rate của runtime bằng 0. Mỗi lượt đã gửi ghi thêm một dòng `llm` (mục đích, provider, model, loại dữ liệu, kết quả, token) như ADR-036 yêu cầu, không có nội dung.
-2. Chạy [truy vấn số liệu](../../../scripts/llm-runtime-metrics.sql) bằng kết nối chỉ đọc. Đọc p50/p95 theo lượt provider đã kết thúc, số timeout, failover, token và chi phí. `RESERVED` còn lại sau thời hạn có thể do tiến trình chết hoặc lỗi ghi kết quả. `SETTLEMENT_UNAVAILABLE` báo lỗi ghi và reservation vẫn tồn tại. Đối chiếu số liệu chi phí với đối soát của provider. Đừng hoàn quota tự động khi chưa xác nhận.
+1. Xác nhận migration V128 và V130 đã áp dụng. Theo dõi log namespace `com.thanhdatpb.listingguard.audit.llm`. Các sự kiện `llm_runtime` ghi mục đích, kết quả, số worker hoạt động, sức chứa và queue. `QUOTA_REJECTED` đếm theo ứng viên bị từ chối. `BUSY` đếm lượt bị chặn khi không còn chỗ. `cache=BYPASS` cho biết cache hit rate của runtime bằng 0. Mỗi lượt đã gửi ghi thêm một dòng `llm` (mục đích, provider, model, loại dữ liệu, kết quả, token) như ADR-036 yêu cầu, không có nội dung.
+2. Chạy [truy vấn số liệu](../../../scripts/llm-runtime-metrics.sql) bằng kết nối chỉ đọc. Truy vấn cũng đếm 429, 401/402/403, 5xx, reasoning token và cho biết route nào đang cooldown. Đọc p50/p95 theo lượt provider đã kết thúc, số timeout, failover, token và chi phí. `RESERVED` còn lại sau thời hạn có thể do tiến trình chết hoặc lỗi ghi kết quả. `SETTLEMENT_UNAVAILABLE` báo lỗi ghi và reservation vẫn tồn tại. Đối chiếu số liệu chi phí với đối soát của provider. Đừng hoàn quota tự động khi chưa xác nhận.
 3. Nếu PostgreSQL hoặc pool bão hòa, dùng log `BUSY` và `BUDGET_UNAVAILABLE` cùng với độ trễ DB để quyết định hạ tải. Nếu provider đã cooldown hoặc hay timeout, kiểm tra cấu hình quota và lỗi upstream trước khi đổi route. Dùng giới hạn cho một nhóm thử nhỏ và xác nhận tài nguyên theo số replica.
 4. Công việc dọn dẹp giữ khoảng 30 ngày đã qua và ngày hiện tại. Nó xóa tối đa 500 hàng mỗi bảng sau mỗi 5 phút. Theo dõi số hàng và kích thước bảng ở mức quota thực tế. Không xuất ID tenant, dữ liệu ảnh, prompt, listing hay API key trong dashboard vận hành.
 
