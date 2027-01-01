@@ -18,6 +18,10 @@ The model never decides in place of the rules:
 - Anything else, and any answer that is not exactly the JSON schema, changes nothing.
 - A finding is never removed, a level is never raised, a HIGH finding, a LOW finding, a watchlist finding and a context rule
   (place with a sport term, pure colour description) are never sent.
+- A project with strict trademark verification (`REQUIRE_COMPLETE_CATALOG`) never asks the judge: its check is the rules' own
+  ([ADR-147](adr/ADR-147-no-model-in-strict-verification.md)).
+- A reason that speaks of registration, a serial number, a goods class, legality, infringement or safety to sell counts as `unsure`.
+- The audit of saved listings records no LOW finding, so there a lowered finding no longer shows on the listing.
 
 ## Cost
 
@@ -296,7 +300,9 @@ audit line has purpose `rewrite_suggestion` (`rewrite_repair` for a second or th
 **Verification.** A proposal is shown only when all of these hold: it is not empty, one line, not the same as now, not a duplicate,
 has no more words than the original and no word repeated more than twice (unless the original did), and a tag change names the exact
 current tag; every rule of the marketplace ran and none reports an `ERROR`; the trademark check (catalog and watchlist) ran completely
-and finds nothing the original did not; and the changed listing has fewer `ERROR` plus trademark findings than before. The checks do not
+and finds nothing the original did not; and the changed listing has fewer `ERROR` plus trademark findings than before. A proposal
+that adds a word about rights or law the listing does not state (such as "trademarked", "legal" or "patented") is dropped
+([ADR-147](adr/ADR-147-no-model-in-strict-verification.md)). The checks do not
 store anything, are not cached, are not in the history and use no quota (a client still needs the `listing-rules` and `trademark-risk`
 packs). The context judge is not asked: it can only lower a finding, so the plain scan is at least as strict. A passed proposal is **not
 legal clearance**: the trademark disclaimer is printed with it.

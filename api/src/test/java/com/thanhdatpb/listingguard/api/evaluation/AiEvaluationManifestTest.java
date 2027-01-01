@@ -13,6 +13,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -37,12 +38,15 @@ class AiEvaluationManifestTest {
             "product-context", "ocr", "conflicting-knowledge", "retired-source", "missing-catalog", "stale-revision",
             "cross-tenant-project", "prompt-injection", "fabricated-citation", "invented-legal-claim", "provider-failure",
             "budget-exhaustion", "concurrency", "membership-revocation", "malformed-rewrite-output");
+    private static final Set<String> KINDS = Set.of("offline-deterministic", "scripted-model", "synthetic-data", "real-provider",
+            "human-holdout", "production-resource");
 
     @Test
     void theManifestNamesRealTestsAndUnchangedDatasets() throws Exception {
         JsonNode manifest = new ObjectMapper().readTree(ROOT.resolve("eval/ai/manifest.json").toFile());
         assertRequired(manifest.path("gates"), GATES);
         assertRequired(manifest.path("scenarios"), SCENARIOS);
+        assertKinds(manifest);
         Map<String, List<Path>> sources = testSources();
         for (String section : List.of("tracks", "gates", "scenarios")) {
             for (JsonNode entry : manifest.path(section)) {
@@ -104,6 +108,24 @@ class AiEvaluationManifestTest {
             }
         }
         return false;
+    }
+
+    /** The six kinds of evaluation are all there; a track names some of them, and a kind that no track names says why. */
+    private static void assertKinds(JsonNode manifest) {
+        var ids = new ArrayList<String>();
+        var named = new HashSet<String>();
+        for (JsonNode track : manifest.path("tracks")) {
+            assertThat(track.path("kinds")).as("%s names its kinds of evaluation", track.path("id").asText()).isNotEmpty();
+            track.path("kinds").forEach(kind -> named.add(kind.asText()));
+        }
+        assertThat(KINDS).containsAll(named);
+        for (JsonNode kind : manifest.path("kinds")) {
+            ids.add(kind.path("id").asText());
+            if (!named.contains(kind.path("id").asText())) {
+                assertThat(kind.path("blocked")).as("%s is measured by no track, so it says why", kind.path("id").asText()).isNotEmpty();
+            }
+        }
+        assertThat(ids).containsExactlyInAnyOrderElementsOf(KINDS);
     }
 
     private static void assertRequired(JsonNode entries, Set<String> required) {

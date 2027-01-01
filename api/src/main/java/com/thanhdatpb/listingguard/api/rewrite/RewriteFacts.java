@@ -180,6 +180,8 @@ public final class RewriteFacts {
             + "personalized personalize personalization personalizable custom engrave engravable monogram monogrammed embroidery "
             + "sublimated sublimation etched stitched knit crochet woven quilted dyed paint carved forged blown name photo initials "
             + "bespoke official officially licensed authorized collaboration collab inspired replica compatible "
+            // rights and law: only the seller can know them, and no check here proves them (AI-QA03)
+            + "trademark trademarked copyright copyrighted patent patented registered legal legally lawful infringement infringing "
             // size, quantity and scarcity
             + "set pack pair bundle piece dozen double triple trio duo kit one two three four five six seven eight nine ten eleven "
             + "twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty "

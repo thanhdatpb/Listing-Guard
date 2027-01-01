@@ -1,5 +1,7 @@
 # Feature status, history and roadmap
 
+- [No model has a say in a strict check](../adr/ADR-147-no-model-in-strict-verification.md) (ADR-147, AI-QA03), `feature/ai-quality-hardening`: strict trademark verification asks no judge, a judge reason about a register or the law lowers nothing, a rewrite adds no word about rights or law; a role and membership matrix covers the decisions about a saved listing; `eval/ai` reports six kinds of evaluation (real provider, human holdout and production resources are BLOCKED).
+
 - [Which model routes may be called](../adr/ADR-146-which-model-routes-may-be-called.md) (ADR-146, AI-INT03), `feature/ai-provider-gateway`: OpenRouter and NVIDIA (off), free-only on by default, vendor request rules, shared account quota, token budgets (V130), the policy analyzer under the same rule. Offline contract and PostgreSQL tests only; no live call was made.
 - [The connector for Claude](../claude-connector.md) (ADR-145, amends ADR-017), `feature/claude-connector` on top of `feature/review-for-chat`: the MCP HTTP transport gets `LISTING_GUARD_MCP_AUTH=cloudflare-access` (verified Access assertion on every request, sessions bound to the person, the address sent to the API as the caller), five tools for staff, a Docker target and compose profile `mcp` that `lg-update.sh` and the smoke check know, and the skill `listing-guard-staff`. A real sign-in through Cloudflare and Claude is not tested.
 
