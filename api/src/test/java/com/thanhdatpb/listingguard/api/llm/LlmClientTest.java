@@ -282,6 +282,76 @@ class LlmClientTest {
         assertThat(client.modelIds(EnumSet.of(LlmDataClass.LISTING_TEXT))).isEmpty();
     }
 
+    private LlmClient.Endpoint limited(String id, Stub stub, LlmClient.Account account, LocalDate freeUntil, int maxIn, int maxOut) {
+        return new LlmClient.Endpoint(id, stub, 100, 100, true, false,
+                new LlmClient.Limits(account, freeUntil, maxIn, maxOut, null));
+    }
+
+    @Test
+    void routesOfOneAccountShareItsDayAndItsMinute() {
+        var account = new LlmClient.Account("shared", List.of("a", "b"), 100, 3, null);
+        Stub a = new Stub("a:m");
+        Stub b = new Stub("b:m");
+        LlmClient client = client(limited("a", a, account, null, 0, 0), limited("b", b, account, null, 0, 0));
+
+        for (int i = 0; i < 3; i++) {
+            client.complete(call("p" + i));
+        }
+        assertThatThrownBy(() -> client.complete(call("p3"))).isInstanceOfSatisfying(LlmUnavailableException.class,
+                e -> assertThat(e.reason()).isEqualTo(LlmUnavailableException.Reason.QUOTA_EXHAUSTED));
+        assertThat(a.calls + b.calls).isEqualTo(3);
+        assertThat(client.usage().limit()).as("the account counts once").isEqualTo(3);
+
+        var slow = new LlmClient.Account("slow", List.of("c", "d"), 1, 100, null);
+        Stub c = new Stub("c:m");
+        Stub d = new Stub("d:m");
+        Stub outside = new Stub("outside:m");
+        LlmClient perMinute = client(limited("c", c, slow, null, 0, 0), limited("d", d, slow, null, 0, 0),
+                limited("outside", outside, null, null, 0, 0));
+        assertThat(perMinute.complete(call("q1")).providerId()).isEqualTo("c");
+        assertThat(perMinute.complete(call("q2")).providerId()).isEqualTo("outside");
+        assertThat(d.calls).isZero();
+    }
+
+    @Test
+    void anAccountRefusalStopsEveryRouteOfTheAccountAndAModelFailureOnlyItsOwn() {
+        var account = new LlmClient.Account("shared", List.of("a", "b"), 100, 100, null);
+        Stub a = new Stub("a:m");
+        Stub b = new Stub("b:m");
+        Stub outside = new Stub("outside:m");
+        a.failures.add(new LlmException(LlmException.Kind.BAD_STATUS, "no credit", 402, Duration.ofMinutes(10)));
+        LlmClient client = client(limited("a", a, account, null, 0, 0), limited("b", b, account, null, 0, 0),
+                limited("outside", outside, null, null, 0, 0));
+
+        assertThat(client.complete(call("one")).providerId()).isEqualTo("outside");
+        assertThat(client.complete(call("two")).providerId()).isEqualTo("outside");
+        assertThat(b.calls).isZero();
+
+        clock.now = clock.now.plus(Duration.ofMinutes(11));
+        a.failures.add(new LlmException(LlmException.Kind.BAD_STATUS, "another model", 0, Duration.ofMinutes(10)));
+        assertThat(client.complete(call("three")).providerId()).isEqualTo("b");
+    }
+
+    @Test
+    void aRouteIsNotCalledAfterItsDeclaredPriceExpiresOrForAPromptOrAnswerOverItsSize() {
+        Stub stale = new Stub("stale:m");
+        LlmClient client = client(limited("stale", stale, null, LocalDate.of(2026, 11, 16), 0, 0));
+        assertThat(client.complete(call("today")).providerId()).isEqualTo("stale");
+        clock.now = clock.now.plus(Duration.ofDays(1));
+        assertThat(client.canServe(EnumSet.of(LlmDataClass.LISTING_TEXT))).isFalse();
+        assertThat(client.modelIds(EnumSet.of(LlmDataClass.LISTING_TEXT))).isEmpty();
+        assertThatThrownBy(() -> client.complete(call("tomorrow"))).isInstanceOfSatisfying(LlmUnavailableException.class,
+                e -> assertThat(e.reason()).isEqualTo(LlmUnavailableException.Reason.NO_ELIGIBLE_PROVIDER));
+        assertThat(stale.calls).isEqualTo(1);
+
+        Stub small = new Stub("small:m");
+        Stub large = new Stub("large:m");
+        LlmClient sizes = client(limited("small", small, null, null, 50, 0), limited("shortAnswers", small, null, null, 0, 99),
+                limited("large", large, null, null, 0, 0));
+        assertThat(sizes.complete(call("x".repeat(400))).providerId()).as("100 output tokens asked").isEqualTo("large");
+        assertThat(small.calls).isZero();
+    }
+
     @Test
     void theAuditLinesCarryNoPromptAndNoAnswer() {
         Stub only = new Stub("only:m");

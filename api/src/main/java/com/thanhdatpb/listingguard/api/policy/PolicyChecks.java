@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thanhdatpb.listingguard.api.check.ContentHasher;
 import com.thanhdatpb.listingguard.api.check.NormalizerRegistry;
 import com.thanhdatpb.listingguard.api.llm.JdbcLlmUsageStore;
+import com.thanhdatpb.listingguard.api.llm.LlmRoutePolicy;
 import com.thanhdatpb.listingguard.api.llm.LlmUnavailableException;
 import com.thanhdatpb.listingguard.api.plan.Pack;
 import com.thanhdatpb.listingguard.api.plan.PlanService;
@@ -74,11 +75,14 @@ public class PolicyChecks {
     private final int retentionDays;
     private final int dailyLimit;
     private final JdbcLlmUsageStore usage;
+    private final ObjectProvider<LlmRoutePolicy.Decision> route;
 
     public PolicyChecks(ObjectProvider<PolicyAnalysisService> analyzer, NormalizerRegistry normalizers, ContentHasher hasher,
                         PlanService plans, JdbcTemplate jdbc, TransactionTemplate transactions, ObjectMapper mapper, Clock clock,
                         @Value("${listing-guard.analyzer.retention-days:0}") int retentionDays,
-                        @Value("${listing-guard.analyzer.daily-attempt-limit:100}") int dailyLimit) {
+                        @Value("${listing-guard.analyzer.daily-attempt-limit:100}") int dailyLimit,
+                        ObjectProvider<LlmRoutePolicy.Decision> route) {
+        this.route = route;
         this.analyzer = analyzer;
         this.normalizers = normalizers;
         this.hasher = hasher;
@@ -93,7 +97,13 @@ public class PolicyChecks {
     }
 
     public boolean enabled() {
-        return retentionDays > 0 && retentionDays <= 365 && dailyLimit > 0 && analyzer.getIfAvailable() != null;
+        return retentionDays > 0 && retentionDays <= 365 && dailyLimit > 0 && analyzer.getIfAvailable() != null && routeAllowed();
+    }
+
+    /** A model route that may not be called today (ADR-146) turns policy checks off before any budget or quota is spent. */
+    private boolean routeAllowed() {
+        var decision = route.getIfAvailable();
+        return decision == null || decision.allowedOn(LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC));
     }
 
     public Result check(UUID client, PolicyCheckRequest request) {

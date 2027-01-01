@@ -389,6 +389,75 @@ class LlmRuntimePostgresIntegrationTest {
         assertThat(outcomes(tenant)).containsExactly("TIMEOUT", "OK");
     }
 
+    @Test
+    void reservedTokensAreCappedThenReplacedByWhatTheVendorCounted() {
+        UUID tenant = tenant();
+        String id = id();
+        var budget = new JdbcLlmBudget(jdbc, transactions);
+        var tokens = Map.of("tenant:" + tenant, 150L);
+        var first = budget.reserve(tenant, CONTEXT, id, 10, 10, 1, Map.of(), tokens, null, ESTIMATE).attempt();
+        var second = budget.reserve(tenant, CONTEXT, id, 10, 10, 1, Map.of(), tokens, null, ESTIMATE).attempt();
+        assertThat(reservedTokens("tenant:" + tenant)).as("estimated input and output ceiling, twice").isEqualTo(2 * 68);
+        assertThat(budget.reserve(tenant, CONTEXT, id, 10, 10, 1, Map.of(), tokens, null, ESTIMATE).rejection())
+                .isEqualTo(JdbcLlmBudget.Rejection.QUOTA_REJECTED);
+
+        // 40 reasoning tokens over 8 of output are not inside the output.
+        budget.finish(first, new JdbcLlmBudget.Settlement(JdbcLlmBudget.Outcome.OK, 5, 16, 8, 40, null, null, null, false));
+        budget.finish(second, new JdbcLlmBudget.Settlement(JdbcLlmBudget.Outcome.BAD_STATUS, 5, null, null, null, 503, null, null,
+                false));
+
+        assertThat(reservedTokens("tenant:" + tenant)).as("without reported usage the reservation stays").isEqualTo(16 + 8 + 40 + 68);
+        assertThat(jdbc.queryForObject("SELECT reasoning_tokens FROM llm_attempt WHERE id = ?", Integer.class, first.id()))
+                .isEqualTo(40);
+        assertThat(jdbc.queryForObject("SELECT http_status FROM llm_attempt WHERE id = ?", Integer.class, second.id())).isEqualTo(503);
+    }
+
+    @Test
+    void routesOfOneAccountShareItsDayItsMinuteAndItsCooldown() {
+        UUID tenant = tenant();
+        String one = id();
+        String two = id();
+        var budget = new JdbcLlmBudget(jdbc, transactions);
+        var day = new LlmClient.Account("day-" + one, List.of(one, two), 10, 2, null);
+        assertThat(budget.reserve(tenant, CONTEXT, one, 10, 10, 1, Map.of(), Map.of(), day, ESTIMATE).attempt()).isNotNull();
+        assertThat(budget.reserve(tenant, CONTEXT, two, 10, 10, 1, Map.of(), Map.of(), day, ESTIMATE).attempt()).isNotNull();
+        assertThat(budget.reserve(tenant, CONTEXT, two, 10, 10, 1, Map.of(), Map.of(), day, ESTIMATE).rejection())
+                .isEqualTo(JdbcLlmBudget.Rejection.QUOTA_REJECTED);
+
+        var minute = new LlmClient.Account("minute-" + one, List.of(one, two), 2, 10, null);
+        assertThat(budget.reserve(tenant, CONTEXT, one, 10, 10, 1, Map.of(), Map.of(), minute, ESTIMATE).rejection())
+                .isEqualTo(JdbcLlmBudget.Rejection.PROVIDER_MINUTE_LIMIT);
+
+        String three = id();
+        String four = id();
+        var shared = new LlmClient.Account("cool-" + three, List.of(three, four), 10, 10, null);
+        var attempt = budget.reserve(tenant, CONTEXT, three, 10, 10, 1, Map.of(), Map.of(), shared, ESTIMATE).attempt();
+        budget.finish(attempt, new JdbcLlmBudget.Settlement(JdbcLlmBudget.Outcome.RATE_LIMIT, 1, null, null, null, 429, null,
+                Duration.ofMinutes(1), true));
+        assertThat(budget.reserve(tenant, CONTEXT, four, 10, 10, 1, Map.of(), Map.of(), shared, ESTIMATE).rejection())
+                .isEqualTo(JdbcLlmBudget.Rejection.PROVIDER_COOLDOWN);
+    }
+
+    @Test
+    void aTokenLimitOfTheConfigurationStopsTheCallBeforeItIsSent() {
+        UUID tenant = tenant();
+        String id = id();
+        var calls = new AtomicInteger();
+        var settings = new LlmRuntimeProperties(true, 1, 2, Duration.ofSeconds(2), Duration.ofSeconds(5), 100_000, 10, Map.of(),
+                Map.of(), Map.of(), Map.of(), Map.of(), null, 80L, Map.of(), Map.of());
+        var client = client(settings, endpoint(id, provider(id, r -> { calls.incrementAndGet(); return KNOWN; }), 10, true));
+
+        client.complete(call(tenant, CONTEXT, 10, Duration.ofSeconds(3)));
+        assertQuota(client, call(tenant, DESIGN, 10, Duration.ofSeconds(3)));
+
+        assertThat(calls.get()).isEqualTo(1);
+        assertThat(reservedTokens("tenant:" + tenant)).as("reported: 16 in and 8 out").isEqualTo(24);
+    }
+
+    private long reservedTokens(String scope) {
+        return jdbc.queryForObject("SELECT tokens FROM llm_budget_daily WHERE scope = ? AND usage_day = " + TODAY, Long.class, scope);
+    }
+
     private static void assertQuota(LlmClient client, LlmClient.Call call) {
         assertThatThrownBy(() -> client.complete(call)).isInstanceOfSatisfying(LlmUnavailableException.class,
                 e -> assertThat(e.reason()).isEqualTo(LlmUnavailableException.Reason.QUOTA_EXHAUSTED));

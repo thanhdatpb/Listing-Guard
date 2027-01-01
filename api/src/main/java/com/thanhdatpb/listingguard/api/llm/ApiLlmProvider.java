@@ -33,6 +33,7 @@ public final class ApiLlmProvider implements LlmProvider {
     private final String model;
     private final String key;
     private final boolean jsonMode;
+    private final VendorDialect dialect;
 
     public ApiLlmProvider(String baseUrl, String model, String key, boolean jsonMode) {
         this(baseUrl, model, key, jsonMode, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
@@ -40,6 +41,16 @@ public final class ApiLlmProvider implements LlmProvider {
     }
 
     ApiLlmProvider(String baseUrl, String model, String key, boolean jsonMode, HttpClient http) {
+        this(baseUrl, model, key, jsonMode, http, VendorDialect.PLAIN);
+    }
+
+    ApiLlmProvider(String baseUrl, String model, String key, boolean jsonMode, VendorDialect dialect) {
+        this(baseUrl, model, key, jsonMode, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
+                .followRedirects(HttpClient.Redirect.NEVER).build(), dialect);
+    }
+
+    private ApiLlmProvider(String baseUrl, String model, String key, boolean jsonMode, HttpClient http, VendorDialect dialect) {
+        this.dialect = dialect;
         if (key == null || key.isBlank() || !key.strip().matches("[!-~]+")) {
             throw new IllegalArgumentException("Set a valid LISTING_GUARD_ANALYZER_LLM_API_KEY when the policy analyzer is enabled");
         }
@@ -64,10 +75,13 @@ public final class ApiLlmProvider implements LlmProvider {
             throw failure(Kind.INVALID_OUTPUT, "Invalid policy LLM request limits or schema");
         }
         readObject(request.jsonSchema().getBytes(StandardCharsets.UTF_8));
-        byte[] payload = OpenAiCompatibleProvider.chatPayload(json, model, request, jsonMode)
-                .toString().getBytes(StandardCharsets.UTF_8);
+        var body = OpenAiCompatibleProvider.chatPayload(json, model, request, jsonMode);
+        dialect.shape(body);
+        byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
         Duration timeout = request.timeout().compareTo(MAX_TIMEOUT) > 0 ? MAX_TIMEOUT : request.timeout();
-        return parse(readObject(LlmHttp.post(http, endpoint, key, payload, timeout)), request.maxOutputTokens());
+        JsonNode answer = readObject(LlmHttp.post(http, endpoint, key, payload, timeout));
+        dialect.check(answer, model);
+        return parse(answer, request.maxOutputTokens());
     }
 
     private LlmResponse parse(JsonNode root, int maxTokens) {
@@ -112,8 +126,9 @@ public final class ApiLlmProvider implements LlmProvider {
     static LlmResponse usageResponse(String text, String finish, JsonNode usage) {
         int input = tokens(usage.path("prompt_tokens"));
         int output = tokens(usage.path("completion_tokens"));
+        int reasoning = tokens(usage.path("completion_tokens_details").path("reasoning_tokens"));
         return new LlmResponse(text, Math.max(0, input), Math.max(0, output), finish, cost(usage.path("cost")),
-                input >= 0 && output >= 0);
+                input >= 0 && output >= 0, reasoning < 0 ? null : reasoning);
     }
 
     private static int tokens(JsonNode node) {

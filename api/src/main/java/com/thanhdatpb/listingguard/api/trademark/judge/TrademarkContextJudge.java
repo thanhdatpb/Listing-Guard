@@ -231,30 +231,37 @@ public class TrademarkContextJudge {
      */
     static Judged parse(String answer) {
         if (answer == null) {
-            return Judged.UNSURE;
+            return unreadable();
         }
         String text = answer.strip();
         if (!text.startsWith("{") || !text.endsWith("}")) {
-            return Judged.UNSURE;
+            return unreadable();
         }
         JsonNode root;
         try {
             root = JSON.readTree(text);
         } catch (IOException e) {
-            return Judged.UNSURE;
+            return unreadable();
         }
         if (root == null || !root.isObject() || root.size() != 2 || !root.path("verdict").isTextual()
                 || !root.path("reason").isTextual()) {
-            return Judged.UNSURE;
+            return unreadable();
         }
         String reason = clean(root.path("reason").asText());
         if (reason.length() > REASON_MAX) {
-            return Judged.UNSURE;
+            return unreadable();
         }
         return switch (root.path("verdict").asText()) {
-            case "likely_descriptive" -> reason.isEmpty() ? Judged.UNSURE : new Judged(Verdict.LIKELY_DESCRIPTIVE, reason);
+            case "likely_descriptive" -> reason.isEmpty() ? unreadable() : new Judged(Verdict.LIKELY_DESCRIPTIVE, reason);
             case "likely_mark_use" -> new Judged(Verdict.LIKELY_MARK_USE, reason);
-            default -> Judged.UNSURE;
+            case "unsure" -> Judged.UNSURE;
+            default -> unreadable();
         };
+    }
+
+    /** An answer that is not the one object asked for counts as unsure, and is counted as refused (ADR-146). */
+    private static Judged unreadable() {
+        LlmClient.outputRejected(PURPOSE);
+        return Judged.UNSURE;
     }
 }

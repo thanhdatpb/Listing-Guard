@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.llm;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -24,15 +25,21 @@ import java.time.Duration;
  */
 public final class OpenAiCompatibleProvider implements LlmProvider {
 
-    private final ObjectMapper json = new ObjectMapper();
+    // A reported cost has a fraction, and the ledger takes it only as a decimal.
+    private final ObjectMapper json = new ObjectMapper().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final String id;
     private final URI endpoint;
     private final String model;
     private final String key;
     private final boolean jsonMode;
+    private final VendorDialect dialect;
 
     public OpenAiCompatibleProvider(String id, String baseUrl, String model, String key, boolean jsonMode) {
+        this(id, baseUrl, model, key, jsonMode, VendorDialect.PLAIN);
+    }
+
+    OpenAiCompatibleProvider(String id, String baseUrl, String model, String key, boolean jsonMode, VendorDialect dialect) {
         if (key == null || key.isBlank()) {
             throw new IllegalArgumentException("The API key of LLM provider '" + id + "' is empty");
         }
@@ -41,6 +48,7 @@ public final class OpenAiCompatibleProvider implements LlmProvider {
         this.model = model;
         this.key = key.strip();
         this.jsonMode = jsonMode;
+        this.dialect = dialect;
     }
 
     @Override
@@ -51,7 +59,7 @@ public final class OpenAiCompatibleProvider implements LlmProvider {
     @Override
     public LlmResponse complete(LlmRequest request) {
         ObjectNode body = chatPayload(json, model, request, jsonMode);
-
+        dialect.shape(body);
         byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
         return parse(LlmHttp.post(http, endpoint, key, payload, request.timeout()), request.maxOutputTokens());
     }
@@ -78,6 +86,9 @@ public final class OpenAiCompatibleProvider implements LlmProvider {
             root = json.readTree(body);
         } catch (IOException e) {
             throw new LlmException(LlmException.Kind.BAD_STATUS, "LLM provider " + id + " returned an answer that is not JSON");
+        }
+        if (root != null) {
+            dialect.check(root, model);
         }
         JsonNode choice = root == null ? null : root.path("choices").path(0);
         JsonNode message = choice == null ? null : choice.path("message");

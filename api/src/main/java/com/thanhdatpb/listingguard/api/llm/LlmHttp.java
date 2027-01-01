@@ -9,6 +9,10 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.nio.ByteBuffer;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -20,6 +24,7 @@ import java.util.concurrent.TimeoutException;
 /** One bounded POST, including the response body. Never pass transport messages into audit or API errors. */
 final class LlmHttp {
     private static final int MAX_HTTP_BYTES = 512 * 1024;
+    private static final Duration REFUSED_ACCOUNT_PAUSE = Duration.ofMinutes(10);
 
     private LlmHttp() { }
 
@@ -31,11 +36,15 @@ final class LlmHttp {
                 ? new BoundedBody() : HttpResponse.BodySubscribers.replacing(new byte[0]));
         try {
             var response = exchange.get(timeout.toNanos(), TimeUnit.NANOSECONDS);
-            if (response.statusCode() == 429) {
-                throw failure(LlmException.Kind.RATE_LIMIT, "LLM provider rate limited");
+            int status = response.statusCode();
+            if (status == 429) {
+                throw new LlmException(LlmException.Kind.RATE_LIMIT, "LLM provider rate limited", status,
+                        retryAfter(response.headers().firstValue("Retry-After").orElse(null), Instant.now()));
             }
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw failure(LlmException.Kind.BAD_STATUS, "LLM provider rejected request");
+            if (status < 200 || status >= 300) {
+                // Credentials, credit or permission: asking again soon gets the same answer.
+                throw new LlmException(LlmException.Kind.BAD_STATUS, "LLM provider rejected request", status,
+                        status == 401 || status == 402 || status == 403 ? REFUSED_ACCOUNT_PAUSE : null);
             }
             return response.body();
         } catch (TimeoutException e) {
@@ -58,6 +67,23 @@ final class LlmHttp {
 
     private static LlmException failure(LlmException.Kind kind, String message) {
         return new LlmException(kind, message);
+    }
+
+    /** Seconds or an HTTP date, kept between one second and one day; null when absent or unreadable. */
+    static Duration retryAfter(String header, Instant now) {
+        if (header == null || header.isBlank()) {
+            return null;
+        }
+        String value = header.strip();
+        Duration wait;
+        try {
+            wait = value.matches("\\d{1,9}") ? Duration.ofSeconds(Long.parseLong(value))
+                    : Duration.between(now, ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant());
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+        return wait.compareTo(Duration.ofSeconds(1)) < 0 ? Duration.ofSeconds(1)
+                : wait.compareTo(Duration.ofDays(1)) > 0 ? Duration.ofDays(1) : wait;
     }
 
     private static final class BoundedBody implements HttpResponse.BodySubscriber<byte[]> {
