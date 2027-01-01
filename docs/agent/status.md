@@ -1,5 +1,7 @@
 # Feature status, history and roadmap
 
+- [No model has a say in a strict check](../adr/ADR-147-no-model-in-strict-verification.md) (ADR-147, AI-QA03), `feature/ai-quality-hardening`: strict trademark verification asks no judge, a judge reason about a register or the law lowers nothing, a rewrite adds no word about rights or law; a role and membership matrix covers the decisions about a saved listing; `eval/ai` reports six kinds of evaluation (real provider, human holdout and production resources are BLOCKED).
+
 - [The connector for Claude](../claude-connector.md) (ADR-145, amends ADR-017), `feature/claude-connector` on top of `feature/review-for-chat`: the MCP HTTP transport gets `LISTING_GUARD_MCP_AUTH=cloudflare-access` (verified Access assertion on every request, sessions bound to the person, the address sent to the API as the caller), five tools for staff, a Docker target and compose profile `mcp` that `lg-update.sh` and the smoke check know, and the skill `listing-guard-staff`. A real sign-in through Cloudflare and Claude is not tested.
 
 - [A short review of one listing for a chat](../adr/ADR-145-review-a-listing-from-a-chat.md) (ADR-145), `feature/review-for-chat`: `POST /api/v1/listing-reviews`, `POST /api/v1/phrase-screenings/short`, keys that may name their caller, the 90-day review log (V120) and `review stats`.
