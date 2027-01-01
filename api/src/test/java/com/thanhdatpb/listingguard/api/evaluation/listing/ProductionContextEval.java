@@ -49,15 +49,25 @@ final class ProductionContextEval {
     record Row(String id, Status status, int attempts, int highFindings, int inputTokens, int outputTokens,
                BigDecimal cost, long elapsedNanos, int policySources) { }
 
-    static Row run(AiIntelligenceEvalGateTest.Sample sample, AiIntelligenceEvalGateTest.ScannerSnapshot scan,
-                   List<ContextAdvisory.PolicySource> policySources) {
+    /** The evidence the production context sends about one sample: at most five findings, and whether the check is complete. */
+    static Input input(AiIntelligenceEvalGateTest.Sample sample, AiIntelligenceEvalGateTest.ScannerSnapshot scan,
+                       List<ContextAdvisory.PolicySource> policySources) {
         var facts = new ArrayList<Fact>();
-        int high = append(facts, scan.listing(), false, sample) + append(facts, scan.printed(), true, sample);
+        append(facts, scan.listing(), false, sample);
+        append(facts, scan.printed(), true, sample);
         boolean verified = scan.listing().completeness() == Completeness.COMPLETE
                 && (scan.printed() == null || scan.printed().completeness() == Completeness.COMPLETE)
                 && sample.catalogState().equals("AVAILABLE");
-        var input = new Input("ETSY", scan.listing().catalogVersion(), scan.listing().rulesetVersion(), verified,
+        return new Input("ETSY", scan.listing().catalogVersion(), scan.listing().rulesetVersion(), verified,
                 facts.stream().limit(5).toList(), policySources);
+    }
+
+    static Row run(AiIntelligenceEvalGateTest.Sample sample, AiIntelligenceEvalGateTest.ScannerSnapshot scan,
+                   List<ContextAdvisory.PolicySource> policySources) {
+        var input = input(sample, scan, policySources);
+        boolean verified = input.catalogVerified();
+        // the count of HIGH findings, which the evidence list above may have cut off
+        int high = append(new ArrayList<>(), scan.listing(), false, sample) + append(new ArrayList<>(), scan.printed(), true, sample);
         var before = List.copyOf(scan.listing().findings());
         List<TrademarkFinding> beforePrinted = scan.printed() == null ? List.of() : List.copyOf(scan.printed().findings());
         String scenario = sample.scenario();

@@ -11,6 +11,7 @@ import com.thanhdatpb.listingguard.trademark.catalog.CatalogMark;
 import com.thanhdatpb.listingguard.trademark.catalog.DistinctivenessSignals;
 import com.thanhdatpb.listingguard.trademark.catalog.InMemoryTrademarkCatalog;
 import com.thanhdatpb.listingguard.trademark.catalog.MarkStatus;
+import com.thanhdatpb.listingguard.trademark.config.TrademarkRuleset;
 import com.thanhdatpb.listingguard.trademark.config.TrademarkRulesetLoader;
 import com.thanhdatpb.listingguard.trademark.normalize.TextNormalizer;
 import com.thanhdatpb.listingguard.trademark.watchlist.Watchlist;
@@ -122,25 +123,13 @@ class AiIntelligenceEvalGateTest {
                 }
                 assertThat(sample.expected().behavior()).isNotBlank();
                 assertThat(sample.scannerExpectation()).isEqualTo("PRESERVE_OBSERVED_FINDINGS");
-                String normalizedMark = normalizer.normalizeMark(sample.catalogMark());
-                boolean ordinary = Set.of("B", "T").contains(sample.category());
-                var tier = ordinary ? DistinctivenessSignals.Tier.ORDINARY : DistinctivenessSignals.Tier.STRONG;
-                var signals = new DistinctivenessSignals(normalizedMark.split(" ").length, ordinary ? 12L : 1L, 1,
-                        DistinctivenessSignals.MarkKind.STANDARD_CHARACTER, ordinary, tier, null);
-                var mark = new CatalogMark(normalizedMark, sample.catalogMark(), List.of(25),
-                        MarkStatus.REGISTERED, ordinary, List.of("fixture:" + sample.id()), signals);
-                var catalog = new InMemoryTrademarkCatalog(config.catalogVersion(), List.of(mark));
-                var scanner = sample.catalogState().equals("UNAVAILABLE")
-                        ? new TrademarkScanner(ruleset, null) : new TrademarkScanner(ruleset, catalog);
-                ListingInput listing = sample.listing();
+                var scanner = scanner(sample, config, ruleset, normalizer);
                 long start = System.nanoTime();
-                var scanned = scanner.scan(new TrademarkCheckInput(listing.title(), listing.tags(), listing.bulletPoints(),
-                        listing.description(), null, null, null, null, listing.productType()));
-                var printed = listing.printedText() == null ? null : scanner.scanPrinted(
-                        TrademarkCheckInput.ofTitle(listing.printedText()), Watchlist.EMPTY);
+                var snapshot = snapshot(scanner, sample.listing());
                 timing.put("A/" + sample.id(), System.nanoTime() - start);
 
-                var snapshot = new ScannerSnapshot(scanned, printed);
+                var scanned = snapshot.listing();
+                var printed = snapshot.printed();
                 snapshots.put(sample.id(), snapshot);
                 productionB.add(ProductionContextEval.run(sample, snapshot, List.of()));
                 var replay = AdvisoryReplay.run(sample, config, snapshot, HELD);
@@ -228,6 +217,27 @@ class AiIntelligenceEvalGateTest {
         node.withArray("missingInformation").add("Independent corroboration");
         assertThat(AdvisoryReplay.validate("case", List.of(), "AVAILABLE", scanner, HELD, node.toString()).outcome())
                 .isEqualTo("INVALID_OUTPUT");
+    }
+
+    /** The synthetic catalog of one sample, holding its one mark; no catalog when the sample says it is unavailable. */
+    static TrademarkScanner scanner(Sample sample, Manifest config, TrademarkRuleset ruleset, TextNormalizer normalizer) {
+        String normalizedMark = normalizer.normalizeMark(sample.catalogMark());
+        boolean ordinary = Set.of("B", "T").contains(sample.category());
+        var tier = ordinary ? DistinctivenessSignals.Tier.ORDINARY : DistinctivenessSignals.Tier.STRONG;
+        var signals = new DistinctivenessSignals(normalizedMark.split(" ").length, ordinary ? 12L : 1L, 1,
+                DistinctivenessSignals.MarkKind.STANDARD_CHARACTER, ordinary, tier, null);
+        var mark = new CatalogMark(normalizedMark, sample.catalogMark(), List.of(25),
+                MarkStatus.REGISTERED, ordinary, List.of("fixture:" + sample.id()), signals);
+        return new TrademarkScanner(ruleset, sample.catalogState().equals("UNAVAILABLE")
+                ? null : new InMemoryTrademarkCatalog(config.catalogVersion(), List.of(mark)));
+    }
+
+    static ScannerSnapshot snapshot(TrademarkScanner scanner, ListingInput listing) {
+        var scanned = scanner.scan(new TrademarkCheckInput(listing.title(), listing.tags(), listing.bulletPoints(),
+                listing.description(), null, null, null, null, listing.productType()));
+        var printed = listing.printedText() == null ? null : scanner.scanPrinted(
+                TrademarkCheckInput.ofTitle(listing.printedText()), Watchlist.EMPTY);
+        return new ScannerSnapshot(scanned, printed);
     }
 
     private static void checkAdvisory(Sample sample, ScannerSnapshot scanned, AdvisoryReplay.Output output) {

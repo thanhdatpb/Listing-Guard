@@ -68,11 +68,8 @@ public class LlmConfig {
         if (!properties.freeOnly()) {
             log.warn("listing-guard.llm.free-only=false: a route that costs money may be called");
         }
-        List<Route> routes = routes(properties, LlmRoutePolicy.developmentProfile(environment),
+        List<LlmClient.Endpoint> endpoints = endpoints(properties, LlmRoutePolicy.developmentProfile(environment),
                 LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC));
-        Map<String, LlmClient.Account> accounts = accounts(routes);
-        List<LlmClient.Endpoint> endpoints = routes.stream()
-                .map(route -> endpoint(route, accounts.get(route.account()), properties.freeOnly())).toList();
         endpoints.forEach(endpoint -> log.info("LLM provider {} model {} ({} requests/min, {}/day, listing text {}, personal data {}{}{})",
                 endpoint.id(), endpoint.provider().modelId(), endpoint.requestsPerMinute(), endpoint.requestsPerDay(),
                 endpoint.listingTextAllowed() ? "allowed" : "not allowed", endpoint.personalDataAllowed() ? "allowed" : "not allowed",
@@ -83,6 +80,13 @@ public class LlmConfig {
         }
         // The generic cache has no authorization or revision identity. API calls must use their own verified results.
         return new LlmClient(endpoints, new JdbcLlmUsageStore(jdbc.getObject()), null, clock, runtime);
+    }
+
+    /** The routes that may be called today, each built as the client uses it. */
+    static List<LlmClient.Endpoint> endpoints(LlmProperties properties, boolean development, LocalDate today) {
+        List<Route> routes = routes(properties, development, today);
+        Map<String, LlmClient.Account> accounts = accounts(routes);
+        return routes.stream().map(route -> endpoint(route, accounts.get(route.account()), properties.freeOnly())).toList();
     }
 
     private static List<Route> routes(LlmProperties properties, boolean development, LocalDate today) {

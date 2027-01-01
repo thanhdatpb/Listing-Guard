@@ -57,12 +57,12 @@ import org.junit.jupiter.api.Test;
  */
 class TrademarkJudgeEvalGateTest {
 
-    private static final Path FIXTURE = ListingEvalGateTest.LISTING_DIR.resolve("trademark/judge-cases.tsv");
+    static final Path FIXTURE =ListingEvalGateTest.LISTING_DIR.resolve("trademark/judge-cases.tsv");
     private static final Path REPORT = ListingEvalGateTest.REPORT_DIR.resolve("trademark-judge.md");
     private static final UUID CLIENT = UUID.fromString("00000000-0000-0000-0000-00000000e0a1");
-    private static final Set<String> NEVER_JUDGED = Set.of("WATCHLIST", "BRAND_FIELD", "STRONG_TIER", "MULTI_WORD");
+    static final Set<String> NEVER_JUDGED =Set.of("WATCHLIST", "BRAND_FIELD", "STRONG_TIER", "MULTI_WORD");
 
-    private record Case(String id, String group, String ruleset, String catalog, String mark, String title, String brand,
+    record Case(String id, String group, String ruleset, String catalog, String mark, String title, String brand,
                         String watchlist, String productType, String tsdr, String verified, String verdict, RiskLevel before,
                         RiskLevel after, String sourceId) {
     }
@@ -201,7 +201,7 @@ class TrademarkJudgeEvalGateTest {
         return bases;
     }
 
-    private static List<Case> parse(List<String> lines) {
+    static List<Case> parse(List<String> lines) {
         assertThat(lines.getFirst()).isEqualTo(
                 "id\tgroup\truleset\tcatalog\tmark\ttitle\tbrand\twatchlist\tproduct_type\ttsdr\tverified\tverdict\tbefore\tafter");
         List<Case> cases = new ArrayList<>();
@@ -219,7 +219,7 @@ class TrademarkJudgeEvalGateTest {
         return cases;
     }
 
-    private static List<CatalogMark> marks(List<Case> cases, TextNormalizer normalizer) {
+    static List<CatalogMark> marks(List<Case> cases, TextNormalizer normalizer) {
         List<CatalogMark> marks = new ArrayList<>();
         for (Case row : cases) {
             int words = row.mark().split(" ").length;
