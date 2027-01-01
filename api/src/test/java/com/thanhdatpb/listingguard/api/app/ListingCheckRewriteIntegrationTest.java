@@ -12,6 +12,7 @@ import com.thanhdatpb.listingguard.api.trademark.PilotCatalogTestConfig;
 import com.thanhdatpb.listingguard.api.trademark.watchlist.WatchlistModels.EntryInput;
 import com.thanhdatpb.listingguard.api.trademark.watchlist.WatchlistService;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.Test;
@@ -108,6 +109,51 @@ class ListingCheckRewriteIntegrationTest extends AppApiTestBase {
         } finally {
             llm.reset();
             watch();
+        }
+    }
+
+    /** Applying a model's suggestion changes the text of this scan only: a saved listing of the same SKU stays as it was (AI-QA03). */
+    @Test
+    void anAppliedSuggestionNeverWritesASavedListing() throws Exception {
+        watch(MARK);
+        llm.reply(StubLlm.answer(StubLlm.candidate("Ceramic mug")));
+        UUID shop = UUID.randomUUID();
+        UUID saved = UUID.randomUUID();
+        jdbc.update("INSERT INTO workspace_account (id, client_id, marketplace, name, project_id) VALUES (?, ?, 'AMAZON', ?, ?)",
+                shop, CLIENT, "rewrite-" + shop, ALPHA);
+        jdbc.update("INSERT INTO workspace_template (client_id, account_id, kind, version, source_format, field_row, first_data_row, header_rows, "
+                + "columns, header_hash) VALUES (?, ?, 'AMAZON_BULK', 1, 'BUILTIN', 1, 2, '[]', '[]', repeat('0', 64))", CLIENT, shop);
+        jdbc.update("INSERT INTO workspace_listing (id, client_id, account_id, template_id, sku, role, title, data, fields, content_hash, status, "
+                + "source, created_at, updated_at) SELECT ?, ?, ?, t.id, 'R-1', 'STANDALONE', ?, '{}', '{}', repeat('0', 64), 'DRAFT', 'IMPORT', "
+                + "now(), now() FROM workspace_template t WHERE t.account_id = ?", saved, CLIENT, shop, MARK + " ceramic mug", shop);
+        String stored = "SELECT concat_ws('|', version, title, data::text, content_hash, status, updated_at) FROM workspace_listing WHERE id = ?";
+        String before = jdbc.queryForObject(stored, String.class, saved);
+        try {
+            var session = new MockHttpSession();
+            String csrf = body(mvc.perform(get("/app-api/nav").session(session).with(signedIn(user("seller"))))
+                    .andReturn()).path("csrfToken").asText();
+            String data = "SKU\tTitle\tDescription\tTags\tPrice\tQuantity\tCategory\tWho made\tWhen made\n"
+                    + "R-1\t" + MARK + " ceramic mug\tA ceramic mug.\tmug,ceramic\t19.99\t5\tHome & Living\ti_did\tmade_to_order\n";
+            JsonNode scan = body(send(session, csrf, "/app-api/check/listings/scan",
+                    json.createObjectNode().put("marketplace", "ETSY").put("productType", "mug").put("data", data).toString()))
+                    .path("data");
+            JsonNode offered = stream(scan.path("rows").get(0).path("fixes"))
+                    .filter(fix -> fix.path("code").asText().startsWith("ADR037-"))
+                    .findFirst().orElseThrow(() -> new AssertionError(scan.toString()));
+
+            MvcResult applied = send(session, csrf, "/app-api/check/listings/apply-fix",
+                    json.createObjectNode().put("id", scan.path("id").asText()).put("row", 1).put("fixCode", offered.path("code").asText())
+                            .toString());
+
+            assertThat(applied.getResponse().getStatus()).as(applied.getResponse().getContentAsString()).isEqualTo(200);
+            assertThat(body(applied).path("data").path("after").toString()).contains("Ceramic mug").doesNotContain(MARK);
+            assertThat(jdbc.queryForObject(stored, String.class, saved)).isEqualTo(before);
+        } finally {
+            llm.reset();
+            watch();
+            jdbc.update("DELETE FROM workspace_listing WHERE id = ?", saved);
+            jdbc.update("DELETE FROM workspace_template WHERE account_id = ?", shop);
+            jdbc.update("DELETE FROM workspace_account WHERE id = ?", shop);
         }
     }
 
