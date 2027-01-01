@@ -35,6 +35,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
@@ -42,7 +43,8 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
  * AI-RISK02, shadow research only: candidate signals beside the deterministic scan of TM-QA02, and beside the noise reduction ruleset,
  * measured on the labelled sets. A candidate is a mark of the register that the scan did not report for a listing: a question for a reviewer, never a
  * finding and never a level, and nothing here is served.
- * Writes {@code target/missed-risk-shadow.json}. The sets are public and synthetic; the held-out ones name no mark and give totals only.
+ * Writes {@code target/missed-risk-shadow.json}, and {@code target/missed-high-adjudication.csv} for a reviewer (AI-DATA01). The sets are public and
+ * synthetic; the held-out ones name no mark and give totals only.
  * It takes minutes and guards nothing, so it runs only on request: {@code -Dtm.risk02=true -Dtest=MissedRiskShadowResearchTest}.
  */
 @EnabledIfSystemProperty(named = "tm.risk02", matches = "true")
@@ -133,12 +135,13 @@ class MissedRiskShadowResearchTest {
         }
 
         var report = json.createObjectNode().put("ruleset", ruleset.version()).put("evidence", "synthetic public sets; not production accuracy");
-        List<Result> baseline = study(report.putObject("referenceRegister"), register(brands, ruleset, false));
+        Register reference = register(brands, ruleset, false);
+        List<Result> baseline = study(report.putObject("referenceRegister"), reference);
         study(report.putObject("registerWithTheLabelledMarks"), register(covered, ruleset, false));
         // the list the noise reduction names is the server's own; the committed SCOWL words stand in for it
         List<Result> reduced = study(report.putObject("noiseReductionReferenceRegister"),
                 register(brands, GoldenSets.ruleset(NOISE_REDUCTION), true));
-        report.set("baselineMissesUnderNoiseReduction", json.valueToTree(underNoiseReduction(register(brands, ruleset, false), baseline, reduced)));
+        report.set("baselineMissesUnderNoiseReduction", json.valueToTree(underNoiseReduction(reference, baseline, reduced)));
 
         // the baseline is that of TM-QA02 (12n, the reference register); had it drifted, the numbers beside it would compare with nothing
         List<Result> high = baseline.stream().filter(result -> result.row().expected().equals(GoldenSets.NOW)).toList();
@@ -154,6 +157,32 @@ class MissedRiskShadowResearchTest {
         Path out = Path.of("target", "missed-risk-shadow.json");
         json.writerWithDefaultPrettyPrinter().writeValue(out.toFile(), report);
         assertThat(Files.size(out)).isPositive();
+        String adjudication = adjudication(reference, baseline, reduced);
+        assertThat(adjudication.lines()).hasSize(1 + 155); // the header and the 339 - 184 listings the baseline misses
+        Files.writeString(Path.of("target", "missed-high-adjudication.csv"), adjudication);
+    }
+
+    /**
+     * The open-set listings labelled "Cần sửa ngay" that the baseline misses, for a reviewer to adjudicate: the label, what the two scans say and an
+     * empty verdict (docs/quality/trademark/data-quality.md). Held-out rows are never written. The byte order mark lets a spreadsheet read UTF-8.
+     */
+    private String adjudication(Register register, List<Result> baseline, List<Result> reduced) {
+        Map<String, String> under12m = reduced.stream().collect(Collectors.toMap(result -> result.row().id(), Result::level));
+        var csv = new StringBuilder("\uFEFFid,case_type,label_confidence,needs_check,mark_as_written,mark_normalized,level_12n,level_12m,cause,title,"
+                + "reviewer_verdict,reviewer_note\r\n");
+        baseline.stream().filter(result -> result.row().expected().equals(GoldenSets.NOW) && !result.level().equals(GoldenSets.NOW))
+                .forEach(result -> csv.append(Stream.of(result.row().id(), result.row().caseType(),
+                                confidence.getOrDefault(result.row().id(), "not given"), Boolean.toString(uncertain.contains(result.row().id())),
+                                result.row().markText(), result.labelled(), result.level(), under12m.get(result.row().id()),
+                                cohort(register, result).name(), result.row().title(), "", "")
+                        .map(MissedRiskShadowResearchTest::cell).collect(Collectors.joining(","))).append("\r\n"));
+        return csv.toString();
+    }
+
+    /** A quoted cell; text that a spreadsheet would run as a formula stays text. */
+    private static String cell(String value) {
+        String text = value.isEmpty() || "=+-@\t\r".indexOf(value.charAt(0)) < 0 ? value : "'" + value;
+        return "\"" + text.replace("\"", "\"\"") + "\"";
     }
 
     /** @return the results of the golden sets, those of TM-QA02 */
@@ -389,13 +418,18 @@ class MissedRiskShadowResearchTest {
 
     private Map<String, Object> cohorts(Register register, List<Result> results) {
         Map<Cohort, List<String>> ids = new EnumMap<>(Cohort.class);
+        Map<String, String> caseTypes = new HashMap<>();
         results.stream().filter(result -> result.row().expected().equals(GoldenSets.NOW) && !result.level().equals(GoldenSets.NOW))
-                .forEach(result -> ids.computeIfAbsent(cohort(register, result), key -> new ArrayList<>()).add(result.row().id()));
+                .forEach(result -> {
+                    ids.computeIfAbsent(cohort(register, result), key -> new ArrayList<>()).add(result.row().id());
+                    caseTypes.put(result.row().id(), result.row().caseType());
+                });
         Map<String, Object> cohorts = new LinkedHashMap<>();
         ids.forEach((cohort, of) -> cohorts.put(cohort.name(),
                 Map.of("rows", of.size(), "labelUncertain", of.stream().filter(uncertain::contains).count(), "labelConfidence",
                         of.stream().collect(Collectors.groupingBy(id -> confidence.getOrDefault(id, "not given"), TreeMap::new,
-                                Collectors.counting())), "ids", of)));
+                                Collectors.counting())), "caseType",
+                        of.stream().collect(Collectors.groupingBy(caseTypes::get, TreeMap::new, Collectors.counting())), "ids", of)));
         return cohorts;
     }
 
