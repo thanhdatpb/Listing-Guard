@@ -1,7 +1,7 @@
 # eval/ai · one index of the AI evaluations (AI-EVAL02)
 
-[manifest.json](manifest.json) names, for each AI track, the frozen datasets and the tests that measure it, the quality gates and the
-scenarios. It adds no second engine: every number still comes from the tests and jobs that already exist (PR 07's
+[manifest.json](manifest.json) names, for each AI track, the frozen datasets and the tests that measure it, the quality gates, the
+scenarios and the kinds of evaluation. It adds no second engine: every number still comes from the tests and jobs that already exist (PR 07's
 [evaluation foundation](../../docs/architecture/ai-evaluation-foundation.md) and the later packages).
 
 ```bash
@@ -12,6 +12,10 @@ python scripts/ai-eval.py --reports-only  # the same report from the surefire re
 - `AiEvaluationManifestTest` (part of `./mvnw verify`) fails when a test listed under `tests` is removed, renamed, `@Disabled` or no longer
   annotated, a hashed dataset changed or a required gate or scenario is dropped. To change a frozen dataset on purpose, prefer a new version
   directory; otherwise update its hash in the manifest.
+- Each track names its kinds of evaluation: `offline-deterministic`, `scripted-model`, `synthetic-data`, `real-provider`, `human-holdout`,
+  `production-resource`. The report shows each kind with the tests of the tracks that name it. A kind that no track names is `BLOCKED`, so a
+  live, human or production claim cannot come from synthetic tests. A track with `noGo` reports `NO-GO` once its tests pass: what it measured
+  must not be enabled.
 - `PASS` means every named test passed. `PARTIAL` means every test that ran passed and something of the entry is `blocked` or not present.
   `FAIL` is a failed test. `NOT_RUN` is a test without a report or skipped, never a pass; with `--reports-only`, a report older than the
   last change to a file git does not ignore counts as none (a deletion that is already committed is not noticed: run verify again after

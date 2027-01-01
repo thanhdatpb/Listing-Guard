@@ -137,7 +137,7 @@ public class TrademarkCheckService {
     public TrademarkCheckResult check(UUID clientId, UUID projectId, CheckRequest request, String requestedProductType) {
         // the last TSDR status is added to the answer only (ADR-009, "TSDR status check"): never stored, never cached, and
         // nothing when the deployment has not turned it on
-        return withTsdrStatus(checkStored(clientId, projectId, request, requestedProductType, null, null, null));
+        return withTsdrStatus(checkStored(clientId, projectId, request, requestedProductType, null, null, null, true));
     }
 
     /**
@@ -150,7 +150,7 @@ public class TrademarkCheckService {
      *                       character's or a team's in the fields is count (ADR-129), and they are part of the analysis version
      */
     public TrademarkCheckResult checkListing(UUID clientId, UUID projectId, CheckRequest request, Set<Integer> projectDefault, String designText) {
-        return withTsdrStatus(checkStored(clientId, projectId, request, null, projectDefault, designText, null));
+        return withTsdrStatus(checkStored(clientId, projectId, request, null, projectDefault, designText, null, true));
     }
 
     /** {@link #evaluate} of a stored listing, with its Nice classes and the words of its printed text taken as {@link #checkListing} takes them. */
@@ -234,13 +234,22 @@ public class TrademarkCheckService {
 
     public AppResult checkApp(UUID clientId, UUID projectId, CheckRequest request, String productType, Set<Integer> defaults,
                               String designText, AppEvidence app) {
+        return checkApp(clientId, projectId, request, productType, defaults, designText, app, true);
+    }
+
+    /**
+     * @param judged false for a check that strict verification reads: then no model is asked, whatever the deployment has switched on, so no model can
+     *               lower a level the publication of a listing depends on (ADR-147)
+     */
+    public AppResult checkApp(UUID clientId, UUID projectId, CheckRequest request, String productType, Set<Integer> defaults,
+                              String designText, AppEvidence app, boolean judged) {
         var mode = informationExamples().isPresent() ? app : null;
-        var result = withTsdrStatus(checkStored(clientId, projectId, request, productType, defaults, designText, mode));
+        var result = withTsdrStatus(checkStored(clientId, projectId, request, productType, defaults, designText, mode, judged));
         return new AppResult(result, mode == null ? 0 : store.omitted(clientId, result.checkId()));
     }
 
     private TrademarkCheckResult checkStored(UUID clientId, UUID projectId, CheckRequest request, String requestedProductType,
-                                             Set<Integer> projectDefault, String designText, AppEvidence app) {
+                                             Set<Integer> projectDefault, String designText, AppEvidence app, boolean judged) {
         PlanService.Admission admission = plans.requirePack(clientId, Pack.TRADEMARK_RISK);
         Normalizer normalizer = normalizers.get(request.marketplace());
         Listing listing = normalizer.normalize(request.listing());
@@ -257,14 +266,14 @@ public class TrademarkCheckService {
             watchlistComponents = new java.util.TreeMap<>(watchlistComponents);
             watchlistComponents.put("app_examples_v1", app.scope());
         }
-        Prepared prepared = prepareFor(clientId, marketplace, watchlist, watchlistComponents);
+        Prepared prepared = prepareFor(clientId, marketplace, watchlist, watchlistComponents, judged);
         // the words of the printed text that can change what the fields say, as the scanner's own lists write them; a text without one asks for the
         // check of the same fields without it, which may be stored already
         Set<String> cues = prepared.scanner().cuesIn(designText);
         if (!cues.isEmpty()) {
             Map<String, String> components = new java.util.TreeMap<>(watchlistComponents);
             components.put("name_cues", String.join("|", cues));
-            prepared = prepareFor(clientId, marketplace, watchlist, components);
+            prepared = prepareFor(clientId, marketplace, watchlist, components, judged);
         }
         TrademarkScanner scanner = prepared.scanner();
         String fingerprint = prepared.fingerprint();
@@ -287,7 +296,7 @@ public class TrademarkCheckService {
         // mapping, and the client's id lets it read this client's verified decisions and no other's
         Set<Integer> productClasses = productType == null ? null : scanner.ruleset().productClasses().classesOf(productType);
         TrademarkResult scanned = scanner.scan(input, watchlist.watchlist(), classes, cues);
-        TrademarkResult result = prepared.demo() ? scanned : judge.judge(input, scanned, scanner.catalog(),
+        TrademarkResult result = prepared.demo() || !judged ? scanned : judge.judge(input, scanned, scanner.catalog(),
                 new JudgeContext(clientId, marketplace, productClasses));
         try {
             return transactions.execute(status -> {
@@ -313,12 +322,15 @@ public class TrademarkCheckService {
     }
 
     /** The scanner of a stored check of this client, which the judge may follow unless the catalog is the client's own demo one. */
-    private Prepared prepareFor(UUID clientId, String marketplace, WatchlistService.Active watchlist, Map<String, String> watchlistComponents) {
+    private Prepared prepareFor(UUID clientId, String marketplace, WatchlistService.Active watchlist, Map<String, String> watchlistComponents,
+                                boolean judged) {
         return runtime.demoServing(clientId, marketplace, watchlistComponents)
                 .map(serving -> new Prepared(serving.scanner(), serving.fingerprint().value(), serving.catalogVersionId(), true))
                 .orElseGet(() -> {
                     Map<String, String> components = new java.util.TreeMap<>(watchlistComponents);
-                    components.putAll(judge.fingerprintComponents(new JudgeContext(clientId, marketplace, null)));
+                    if (judged) {
+                        components.putAll(judge.fingerprintComponents(new JudgeContext(clientId, marketplace, null)));
+                    }
                     return prepare(marketplace, watchlist, components);
                 });
     }

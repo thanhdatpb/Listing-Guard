@@ -6,7 +6,8 @@ python scripts/ai-eval.py --reports-only   report from the surefire reports alre
 
 The report is api/target/eval-ai/report.json and report.md. PASS: every named test passed. PARTIAL: every test that ran passed,
 and something of the entry is blocked or not present. A test without a report is NOT_RUN and a test of a package that is not
-merged is NOT_PRESENT: neither counts as a pass.
+merged is NOT_PRESENT: neither counts as a pass. NO-GO: the tests passed and the entry says that what they measured must not be
+enabled. A kind of evaluation takes the tests of the tracks that name it; one that no track names is BLOCKED (AI-QA03).
 """
 import argparse
 import json
@@ -92,14 +93,34 @@ def evaluate(manifest, root, since=0.0):
             status = max(results.values(), key=RANK.get, default="NOT_PRESENT")
             if status == "PASS" and (missing or entry.get("blocked")):
                 status = "PARTIAL"
+            if status in ("PASS", "PARTIAL") and entry.get("noGo"):
+                status = "NO-GO"
             rows.append({"id": entry["id"], "title": entry.get("title", entry["id"]), "status": status, "tests": results,
-                         "notPresent": missing, "limits": entry.get("limits", []), "blocked": entry.get("blocked", [])})
+                         "notPresent": missing, "limits": entry.get("limits", []),
+                         "blocked": entry.get("blocked", []) + ([entry["noGo"]] if entry.get("noGo") else [])})
         report[section] = rows
+    report["kinds"] = [kind_row(kind, manifest["tracks"], report["tracks"]) for kind in manifest.get("kinds", [])]
     return report
+
+
+def kind_row(kind, tracks, rows):
+    """One of the kinds of evaluation: the results of the tracks that name it, so that a kind nothing measures cannot pass."""
+    named = [row for track, row in zip(tracks, rows) if kind["id"] in track.get("kinds", [])]
+    results = {ref: status for row in named for ref, status in row["tests"].items()}
+    status = max(results.values(), key=RANK.get, default="BLOCKED")
+    if status == "PASS" and kind.get("blocked"):
+        status = "PARTIAL"
+    return {"id": kind["id"], "title": kind["title"], "status": status, "tracks": [row["id"] for row in named], "tests": results,
+            "blocked": kind.get("blocked", [])}
 
 
 def markdown(report):
     lines = [f"# AI evaluation {report['datasetVersion']}", "", report["note"], ""]
+    lines += ["## Kinds of evaluation", "", "| Kind | Status | Passed | Tracks |", "| --- | --- | --- | --- |"]
+    for row in report["kinds"]:
+        passed = sum(status == "PASS" for status in row["tests"].values())
+        lines.append(f"| {row['title']} | {row['status']} | {passed}/{len(row['tests'])} | {', '.join(row['tracks'])} |")
+    lines.append("")
     for section in SECTIONS:
         lines += [f"## {section.capitalize()}", "", "| Id | Status | Passed | Not present |", "| --- | --- | --- | --- |"]
         for row in report[section]:
@@ -107,6 +128,8 @@ def markdown(report):
             lines.append(f"| {row['id']} | {row['status']} | {passed}/{len(row['tests'])} | {', '.join(row['notPresent'])} |")
         lines.append("")
     lines += ["## Limits, blocked and unverified", ""]
+    for row in report["kinds"]:
+        lines += [f"- {row['id']}: BLOCKED or UNVERIFIED. {text}" for text in row["blocked"]]
     for row in report["tracks"] + report["gates"]:
         lines += [f"- {row['id']}: {text}" for text in row["limits"]]
         lines += [f"- {row['id']}: BLOCKED or UNVERIFIED. {text}" for text in row["blocked"]]
@@ -146,8 +169,9 @@ def main():
     (out / "report.md").write_text(markdown(report), encoding="utf-8")
     bad = [f"{section}/{row['id']} {row['status']}" for section in SECTIONS for row in report[section]
            if row["status"] in ("FAIL", "NOT_RUN")]
-    partial = sum(row["status"] == "PARTIAL" for section in SECTIONS for row in report[section])
-    print("\n".join(bad) or f"no present test failed or was left out; {partial} entries are PARTIAL")
+    statuses = [row["status"] for section in (*SECTIONS, "kinds") for row in report[section]]
+    open_ = ", ".join(f"{statuses.count(status)} {status}" for status in ("PARTIAL", "BLOCKED", "NO-GO"))
+    print("\n".join(bad) or f"no present test failed or was left out; entries: {open_}")
     print(f"report: {out / 'report.md'}")
     return code or (1 if bad else 0)
 

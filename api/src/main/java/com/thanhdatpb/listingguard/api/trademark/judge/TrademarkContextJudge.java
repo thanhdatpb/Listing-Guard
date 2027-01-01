@@ -18,6 +18,7 @@ import com.thanhdatpb.listingguard.trademark.TrademarkResult;
 import com.thanhdatpb.listingguard.trademark.catalog.CatalogMark;
 import com.thanhdatpb.listingguard.trademark.catalog.TrademarkCatalog;
 import java.io.IOException;
+import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.EnumSet;
@@ -25,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -55,6 +57,11 @@ public class TrademarkContextJudge {
     private static final Logger log = LoggerFactory.getLogger(TrademarkContextJudge.class);
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final int REASON_MAX = 200;
+    /** Registers, serial and class numbers, and conclusions of law, in Vietnamese and English: no sentence of a listing shows them. */
+    private static final Pattern BEYOND_THE_SENTENCE = Pattern.compile("(?iu)registr|\\bregister|serial|uspto|euipo|\\bwipo\\b|\\d{6,}"
+            + "|nice\\s*class|class\\s*\\d|legal|lawful|infring|clearance|cleared|public domain|free to use|safe to (use|sell|publish|list)"
+            + "|no risk|not (a )?(trade ?mark)|đăng ký|nhóm\\s*\\d|lớp\\s*\\d|hợp pháp|vi phạm|được phép|tự do sử dụng|an toàn (để|khi)"
+            + "|(không|chẳng) (có )?rủi ro|không phải (là )?nhãn hiệu");
     private static final Set<LlmDataClass> LISTING_TEXT = EnumSet.of(LlmDataClass.LISTING_TEXT);
 
     private final LlmClient client;
@@ -172,6 +179,10 @@ public class TrademarkContextJudge {
                     prompt.schema(), settings.maxOutputTokens(), settings.timeout());
             try {
                 Judged judged = parse(client.complete(new LlmClient.Call(PURPOSE, request, data, false, context.clientId(), null)).text());
+                // a reason names the clue in the sentence; a claim only a register or a lawyer could make is no answer (AI-QA03, ADR-147)
+                if (BEYOND_THE_SENTENCE.matcher(Normalizer.normalize(judged.reason(), Normalizer.Form.NFC)).find()) {
+                    judged = Judged.UNSURE;
+                }
                 if (pack != null) {
                     // the evidence the model was given goes with the finding it lowers; the reason is added when the verdict is applied
                     judged = new Judged(judged.verdict(), judged.reason(), new JudgeBasis(prompt.version(), pack.asMap(), null));

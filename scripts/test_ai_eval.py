@@ -54,6 +54,17 @@ class AiEvalTest(unittest.TestCase):
                               "unrun": "NOT_RUN", "later": "NOT_PRESENT"}, {key: row["status"] for key, row in rows.items()})
             self.assertEqual(later, rows["open"]["notPresent"])
 
+            kinds = [{"id": kind, "title": kind} for kind in ("offline", "failing", "real")]
+            with_kinds = {"datasetVersion": "t", "note": "", "gates": [], "scenarios": [], "kinds": kinds, "tracks": [
+                {"id": "held", "tests": ["FixtureTest#passes"], "kinds": ["offline"], "noGo": "do not enable"},
+                {"id": "broken", "tests": ["FixtureTest#fails"], "kinds": ["failing"], "noGo": "do not enable"}]}
+            evaluated = AI_EVAL.evaluate(with_kinds, root)
+            self.assertEqual({"held": "NO-GO", "broken": "FAIL"}, {row["id"]: row["status"] for row in evaluated["tracks"]})
+            # a kind no track names is BLOCKED, never a pass
+            self.assertEqual({"offline": "PASS", "failing": "FAIL", "real": "BLOCKED"},
+                             {row["id"]: row["status"] for row in evaluated["kinds"]})
+            self.assertIn("| real | BLOCKED | 0/0 |  |", AI_EVAL.markdown(evaluated))
+
             # a report older than a changed source says nothing about it
             os.utime(report, (report.stat().st_atime, source.stat().st_mtime - 60))
             stale = {row["id"]: row for row in AI_EVAL.evaluate(manifest, root, AI_EVAL.newest_input(root))["gates"]}

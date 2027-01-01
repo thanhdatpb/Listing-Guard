@@ -50,6 +50,18 @@ class RewriteFactsTest {
         assertThat(retitled("Soft blanket", "Machine washable soft blanket")).contains("claim");
     }
 
+    /** A model may not add a claim about rights or law: only the seller can know it, and no check here proves it (AI-QA03). */
+    @Test
+    void aClaimAboutRightsOrLawTheListingDoesNotStateIsRefused() {
+        assertThat(problem("Trademark ceramic mug", "Ceramic mugs 11oz")).contains("claim");
+        assertThat(problem("Copyright cleared ceramic mug", "Ceramic mugs 11oz")).contains("claim");
+        assertThat(problem("Patented ceramic mug", "Ceramic mugs 11oz")).contains("claim");
+        assertThat(problem("Legal ceramic mug", "Ceramic mugs 11oz")).contains("claim");
+        assertThat(problem("Registered design ceramic mug", "Ceramic mugs 11oz")).contains("claim");
+        // what the listing states itself may stay
+        assertThat(retitled("Registered nurse mug", "Mug for a registered nurse")).isNull();
+    }
+
     @Test
     void aNegatedWordDoesNotStateItselfAndANegationIsNotDropped() {
         assertThat(problem("Dishwasher safe mug", "Ceramic mugs 11oz")).contains("claim");
