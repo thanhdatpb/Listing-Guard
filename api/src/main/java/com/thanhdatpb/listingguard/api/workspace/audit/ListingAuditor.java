@@ -323,7 +323,9 @@ public class ListingAuditor {
                 var app = new AppEvidence(listing.id(), scope, mark -> env.profile != null && env.profile.allows(normalizer.normalizeMark(mark)),
                         mark -> spoken.contains("A:" + normalizer.normalizeMark(mark)) || spoken.contains("C:" + mark.toLowerCase(java.util.Locale.ROOT)),
                         ListingAuditor::loweredToInformation);
-                var checked = trademarks.checkApp(env.clientId, env.context.projectId(), request, null, env.context.defaultNiceClasses(), listing.designText(), app);
+                // strict verification decides publication: no model has a say in what it reads (ADR-147)
+                var checked = trademarks.checkApp(env.clientId, env.context.projectId(), request, null, env.context.defaultNiceClasses(), listing.designText(), app,
+                        !env.verification.required());
                 TrademarkCheckResult result = checked.result();
                 appCheckId = result.checkId();
                 omitted = checked.omitted();

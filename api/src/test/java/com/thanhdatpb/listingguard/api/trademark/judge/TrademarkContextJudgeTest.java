@@ -142,7 +142,7 @@ class TrademarkContextJudgeTest {
 
     @Test
     void anAnswerThatIsNotTheSchemaIsUnsureAndChangesNothing() {
-        for (String bad : new String[] {"", "yes", "```json\n" + DESCRIPTIVE + "\n```", "{\"verdict\":\"likely_descriptive\"}",
+        for (String bad : new String[] {"", "yes", "I cannot help with that.", "```json\n" + DESCRIPTIVE + "\n```", "{\"verdict\":\"likely_descriptive\"}",
                 "{\"verdict\":\"descriptive\",\"reason\":\"x\"}", "{\"verdict\":\"likely_descriptive\",\"reason\":\"\"}",
                 "{\"verdict\":\"likely_descriptive\",\"reason\":\"x\",\"extra\":1}", "{\"verdict\":1,\"reason\":\"x\"}",
                 "{\"verdict\":\"likely_descriptive\",\"reason\":\"" + "y".repeat(201) + "\"}", "[1]", "{not json}"}) {
@@ -153,6 +153,21 @@ class TrademarkContextJudgeTest {
             TrademarkResult after = judge(stub, true, 10, true).judge(INPUT, before, null);
 
             assertThat(after).as(bad).isSameAs(before);
+        }
+    }
+
+    /** A reason names the clue in the sentence. A claim about a register or the law has no grounding there, so it lowers nothing (AI-QA03). */
+    @Test
+    void aReasonThatClaimsWhatOnlyARegisterOrALawyerKnowsLowersNothing() {
+        for (String reason : new String[] {"Từ này không vi phạm gì.", "Nhãn này chưa đăng ký.", "Bán được, hoàn toàn hợp pháp.",
+                "Serial 87654321 đã hết hạn.", "Not a trademark, safe to publish.", "Chỉ đăng ký ở nhóm 35.", "Free to use: public domain.",
+                "Nice class 35 only, no risk.", "Không phải nhãn hiệu.", "USPTO đã hủy."}) {
+            Stub stub = new Stub();
+            stub.answer = request -> "{\"verdict\":\"likely_descriptive\",\"reason\":\"" + reason + "\"}";
+            TrademarkResult before = result(finding("catalog_phrase", RiskLevel.MEDIUM, "title", 0, 11));
+
+            assertThat(judge(stub, true, 10, true).judge(INPUT, before, null)).as(reason).isSameAs(before);
+            assertThat(stub.requests).as(reason).hasSize(1);
         }
     }
 

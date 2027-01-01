@@ -3,6 +3,7 @@ package com.thanhdatpb.listingguard.api.workspace.audit;
 import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.signedIn;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
@@ -162,7 +163,7 @@ class StrictEtsyPostingIntegrationTest extends ReviewBase {
             }
             case NO_PLAN -> {
                 doThrow(new PlanNotAllowedException("FREE", Pack.TRADEMARK_RISK)).when(trademarks)
-                        .checkApp(any(), any(), any(), any(), any(), any(), any());
+                        .checkApp(any(), any(), any(), any(), any(), any(), any(), anyBoolean());
                 audit.auditNow(client, id);
             }
             case WATCHLIST_ONLY -> {
@@ -171,7 +172,8 @@ class StrictEtsyPostingIntegrationTest extends ReviewBase {
                 audit.auditNow(client, id);
             }
             case UNAVAILABLE -> {
-                doThrow(new TrademarkUnavailableException("synthetic")).when(trademarks).checkApp(any(), any(), any(), any(), any(), any(), any());
+                doThrow(new TrademarkUnavailableException("synthetic")).when(trademarks)
+                        .checkApp(any(), any(), any(), any(), any(), any(), any(), anyBoolean());
                 audit.auditNow(client, id);
             }
             case INCOMPLETE -> {
