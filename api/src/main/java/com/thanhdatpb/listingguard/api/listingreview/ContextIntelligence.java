@@ -259,6 +259,7 @@ public class ContextIntelligence {
             return new ContextAdvisory(Status.AVAILABLE, VERSION, input.catalogVersion(), input.rulesetVersion(),
                     validate(input, locale, response.text()), input.policyReading(), usage);
         } catch (IOException | IllegalArgumentException e) {
+            LlmClient.outputRejected(purpose);
             return fallback(Status.INVALID_OUTPUT, input, locale, usage);
         }
     }

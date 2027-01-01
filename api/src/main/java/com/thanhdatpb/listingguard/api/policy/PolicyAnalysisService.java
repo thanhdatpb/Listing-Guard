@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.policy;
 
+import com.thanhdatpb.listingguard.api.llm.LlmClient;
 import com.thanhdatpb.listingguard.api.llm.LlmRuntime;
 import com.thanhdatpb.listingguard.api.llm.LlmUnavailableException;
 import com.thanhdatpb.listingguard.core.listing.Listing;
@@ -18,6 +19,8 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -27,6 +30,7 @@ import org.springframework.stereotype.Service;
 @Service
 @ConditionalOnProperty(prefix = "listing-guard.analyzer", name = "enabled", havingValue = "true")
 public class PolicyAnalysisService {
+    private static final Logger AUDIT = LoggerFactory.getLogger(LlmClient.AUDIT_LOGGER);
     private final Semaphore permits = new Semaphore(4);
     private final AnalyzerPolicyRetrieval retrieval;
     private final PolicyAnalyzer analyzer;
@@ -112,7 +116,11 @@ public class PolicyAnalysisService {
         }
         var evidence = snapshot.evidence().stream().map(row ->
                 new AnalysisEvidence(row.chunk(), row.documentId(), row.sourceHash(), row.fetchedAt(), row.sourceLocale())).toList();
-        return activeAnalyzer.analyze(retrieval.profile(), snapshot.descriptor(), marketplace.toUpperCase(Locale.ROOT),
+        var result = activeAnalyzer.analyze(retrieval.profile(), snapshot.descriptor(), marketplace.toUpperCase(Locale.ROOT),
                 language.toLowerCase(Locale.ROOT), listing, evidence, LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC));
+        // What the citation check did with the model's answer (ADR-146): reasons and counts, never its text.
+        AUDIT.info("llm_output purpose=policy-analysis outcome={} proposed={} kept={}", result.reason(),
+                result.verification().proposed(), result.verification().kept());
+        return result;
     }
 }

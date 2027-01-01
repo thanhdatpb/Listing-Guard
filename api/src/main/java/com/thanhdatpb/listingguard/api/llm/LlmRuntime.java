@@ -107,6 +107,7 @@ public final class LlmRuntime {
         if (call.contextLimit() != null) {
             limits.put("context:" + call.tenant(), Math.max(0, call.contextLimit()));
         }
+        Map<String, Long> tokenLimits = tokenLimits(call);
         int sent = 0;
         int position = 0;
         LlmException last = null;
@@ -122,8 +123,17 @@ public final class LlmRuntime {
             var workerOwnsPermit = new AtomicBoolean();
             try {
                 var price = settings.prices().get(endpoint.id());
+                var account = endpoint.limits().account();
+                var routeTokens = new HashMap<>(tokenLimits);
+                if (endpoint.limits().tokensPerDay() != null) {
+                    routeTokens.put("provider:" + endpoint.id(), endpoint.limits().tokensPerDay());
+                }
+                if (account != null && account.tokensPerDay() != null) {
+                    routeTokens.put(account.key(), account.tokensPerDay());
+                }
                 var reservation = budget.reserve(call.tenant(), call.purpose(), endpoint.id(), endpoint.requestsPerDay(),
-                        endpoint.requestsPerMinute(), position, limits, estimate(promptBytes, call.request().maxOutputTokens(), price));
+                        endpoint.requestsPerMinute(), position, limits, routeTokens, account,
+                        estimate(promptBytes, call.request().maxOutputTokens(), price));
                 if (reservation.rejection() != null) {
                     event(call, reservation.rejection().name());
                     continue;
@@ -135,8 +145,9 @@ public final class LlmRuntime {
                     var response = exchange(call.request(), deadline, endpoint.provider(), workerOwnsPermit);
                     boolean known = response.usageKnown();
                     BigDecimal cost = price != null && price.reportsUsd() ? boundedCost(response.reportedCost()) : null;
-                    settle(attempt, JdbcLlmBudget.Outcome.OK, started, known ? response.inputTokens() : null,
-                            known ? response.outputTokens() : null, cost, null);
+                    settle(attempt, new JdbcLlmBudget.Settlement(JdbcLlmBudget.Outcome.OK, elapsed(started),
+                            known ? response.inputTokens() : null, known ? response.outputTokens() : null,
+                            response.reasoningTokens(), null, cost, null, false));
                     LlmClient.audit(call, endpoint.id(), endpoint.provider().modelId(), "OK", response.inputTokens(), response.outputTokens());
                     event(call, position > 1 ? "FALLBACK_OK" : "OK");
                     return new Completion(endpoint, response);
@@ -146,9 +157,10 @@ public final class LlmRuntime {
                     var outcome = cancelled ? JdbcLlmBudget.Outcome.CANCELLED : JdbcLlmBudget.Outcome.valueOf(failure.kind().name());
                     boolean retry = !cancelled && retryable(failure.kind());
                     boolean dispatched = workerOwnsPermit.get();
-                    Duration backoff = retry && dispatched ? (failure.kind() == LlmException.Kind.RATE_LIMIT
-                            ? LlmClient.RATE_LIMIT_COOLDOWN : settings.failureCooldown()) : null;
-                    settle(attempt, dispatched ? outcome : JdbcLlmBudget.Outcome.UNSENT, started, null, null, null, backoff);
+                    Duration backoff = !retry || !dispatched ? null : failure.retryAfter() != null ? failure.retryAfter()
+                            : failure.kind() == LlmException.Kind.RATE_LIMIT ? LlmClient.RATE_LIMIT_COOLDOWN : settings.failureCooldown();
+                    settle(attempt, new JdbcLlmBudget.Settlement(dispatched ? outcome : JdbcLlmBudget.Outcome.UNSENT, elapsed(started),
+                            null, null, null, failure.status() > 0 ? failure.status() : null, null, backoff, failure.accountWide()));
                     if (dispatched) {
                         LlmClient.audit(call, endpoint.id(), endpoint.provider().modelId(), "FAILED:" + outcome, 0, 0);
                     }
@@ -249,11 +261,33 @@ public final class LlmRuntime {
         };
     }
 
-    private void settle(JdbcLlmBudget.Attempt attempt, JdbcLlmBudget.Outcome outcome, long started,
-                        Integer input, Integer output, BigDecimal cost, Duration backoff) {
+    /** The reserved-token limits that hold for every route of this call. */
+    private Map<String, Long> tokenLimits(LlmClient.Call call) {
+        Map<String, Long> limits = new HashMap<>();
+        if (settings.tokensPerDay() != null) {
+            limits.put("global", settings.tokensPerDay());
+        }
+        Long purpose = settings.purposeTokenLimits().get(call.purpose());
+        if (purpose != null) {
+            limits.put("purpose:" + call.purpose(), purpose);
+        }
+        if (call.tenant() != null) {
+            Long tenant = settings.tenantTokenLimits().getOrDefault(call.tenant(), settings.tokensPerTenantDay());
+            if (tenant != null) {
+                limits.put("tenant:" + call.tenant(), tenant);
+            }
+        }
+        return limits;
+    }
+
+    private static long elapsed(long started) {
+        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+    }
+
+    private void settle(JdbcLlmBudget.Attempt attempt, JdbcLlmBudget.Settlement result) {
         boolean interrupted = Thread.interrupted();
         try {
-            budget.finish(attempt, outcome, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started), input, output, cost, backoff);
+            budget.finish(attempt, result);
         } finally {
             if (interrupted) {
                 Thread.currentThread().interrupt();
@@ -275,8 +309,17 @@ public final class LlmRuntime {
                 + request.user().getBytes(StandardCharsets.UTF_8).length + request.jsonSchema().getBytes(StandardCharsets.UTF_8).length;
     }
 
+    /** What reservations and route limits use: UTF-8 bytes / 4, rounded up. Not a measured count. */
+    static int estimatedInputTokens(LlmRequest request) {
+        return inputTokens(promptBytes(request));
+    }
+
+    private static int inputTokens(long bytes) {
+        return Math.toIntExact((bytes + 3) / 4);
+    }
+
     private static JdbcLlmBudget.Estimate estimate(long bytes, int outputTokens, LlmRuntimeProperties.Price price) {
-        int inputTokens = Math.toIntExact((bytes + 3) / 4);
+        int inputTokens = inputTokens(bytes);
         return new JdbcLlmBudget.Estimate(inputTokens, outputTokens,
                 price == null ? null : boundedCost(price.estimate(inputTokens, outputTokens)));
     }

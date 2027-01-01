@@ -1,6 +1,6 @@
 # Free-tier LLM providers and the trademark context judge
 
-[ADR-036](adr/ADR-036-free-tier-llm-providers-and-trademark-context-judge.md) · [AI-OPS01 runtime runbook](quality/ai/runtime-ops01.md). **Everything here is off by default.** With the
+[ADR-036](adr/ADR-036-free-tier-llm-providers-and-trademark-context-judge.md) · [ADR-146](adr/ADR-146-which-model-routes-may-be-called.md) (which routes may be called) · [AI-OPS01 runtime runbook](quality/ai/runtime-ops01.md). **Everything here is off by default.** With the
 defaults no key is read, no request is made, and every check returns exactly what it returned before.
 
 ## What it does
@@ -32,16 +32,82 @@ cached and is not charged to the plan's quota, so the next check retries.
 
 ## Register a key
 
-Providers are tried in this order: Groq, Cloudflare Workers AI, Google Gemini. You need at least one.
+Providers are tried in this order: Groq, Cloudflare Workers AI, Google Gemini, OpenRouter, NVIDIA. You need at least one. OpenRouter and NVIDIA
+are off until you turn them on.
 
 | Provider | Register | Variables | Free limits (read from the vendor on 2026-11-16) |
 |---|---|---|---|
 | **Groq** (recommended; text; its terms say API data is not used for training) | <https://console.groq.com> → API Keys → Create | `LISTING_GUARD_LLM_GROQ_KEY` | Third-party pages say 30 requests/min and 1,000/day for `openai/gpt-oss-20b`. **Confirm in your console, Limits.** The shipped limit is 25/min and 900/day. `llama-3.3-70b-versatile` is scheduled for shutdown (2026-08-16): do not use it. |
 | **Cloudflare Workers AI** (fallback) | Dashboard → AI → Workers AI → *Use REST API*: copy the **Account ID**, create an API token with the Workers AI permission | `LISTING_GUARD_LLM_CLOUDFLARE_KEY`, `LISTING_GUARD_LLM_CLOUDFLARE_ACCOUNT_ID` | 10,000 neurons/day free; the number of requests depends on the model. Shipped limit 20/min and 200/day. Some models need the paid plan (HTTP 403): pick another in `application.yml`. |
 | **Google Gemini** (AI Studio) | <https://aistudio.google.com/apikey> | `LISTING_GUARD_LLM_GEMINI_KEY` | Per model and changing; the shipped limit is 5/min and 15/day. **Free usage may be used by Google to improve its products and read by reviewers** ([terms](https://ai.google.dev/gemini-api/terms)): keep its listing-text flag `false` unless billing is on. |
+| **OpenRouter** (off) | <https://openrouter.ai/keys> | `LISTING_GUARD_LLM_OPENROUTER_ENABLED`, `_MODEL` (an id ending in `:free`), `_KEY` | Read 2027-01-01: 20/min; 50/day with under 10 credits bought, else 1,000/day, shared by every `:free` model of the account. Shipped 20/min and 50/day. |
+| **NVIDIA** (off, development only) | <https://build.nvidia.com> | `LISTING_GUARD_LLM_NVIDIA_ENABLED`, `_MODEL`, `_KEY` | NVIDIA publishes no number; our caps are 5/min and 50/day. Its hosted API is for prototyping, research, development and testing; production use needs NVIDIA AI Enterprise. |
 
 The limits and model names are settings (`listing-guard.llm.providers[*]` in `application.yml`), because the vendors change
 them. Read each vendor's page again before you rely on a number.
+
+## Which routes may be called (ADR-146)
+
+A route is one provider entry: a vendor, a model and its limits. The application decides from what you declare about it, at start-up and
+again on every UTC day it is used. It never asks the model.
+
+**Free-only is on by default** (`LISTING_GUARD_LLM_FREE_ONLY=true`):
+
+- a route needs `pricing` `free-endpoint`, `free-allocation` or `free-trial`, and a `verified-on` date not older than
+  `LISTING_GUARD_LLM_FREE_ONLY_MAX_AGE_DAYS` (180). **The shipped Groq, Cloudflare and Gemini entries say 2026-11-16, so they stop after
+  2027-05-15** unless you read the vendor's page again and set `LISTING_GUARD_LLM_<PROVIDER>_VERIFIED_ON`;
+- an OpenRouter model id must end in `:free`; aliases and routers (`openrouter/auto`, `openrouter/free`, `~...`, `...latest`) are refused
+  for OpenRouter and NVIDIA;
+- a loopback address is a model on this machine and needs no price.
+
+**The program cannot see your billing.** A free allocation is free only while the account cannot be charged. With billing on at Groq,
+Cloudflare or Google, set `LISTING_GUARD_LLM_<PROVIDER>_PRICING=paid`.
+
+A route that may not be called is logged with the reason (`llm_route ... outcome=BLOCKED`) and never built. With none left, the
+application starts and the AI features are unavailable. With no key at all, it refuses to start, as before.
+
+Other declarations, in `application.yml` under `listing-guard.llm.providers[*]`:
+
+| Setting | Meaning |
+|---|---|
+| `deployment` | `production` or `development-only`. A development-only route needs the `dev` profile and no `prod` profile; NVIDIA is development-only unless declared otherwise. |
+| `account-group` | routes of one group share the smallest request and token limits and wait together after a refusal. Default: the host of `base-url`. Give two accounts of one host different groups. |
+| `max-input-tokens`, `max-output-tokens` | a larger request skips the route. The input is estimated as UTF-8 bytes / 4. |
+| `tokens-per-day` | reserved tokens per UTC day; counted only with the managed runtime. |
+| `capabilities` | what the model can do, for the record; no feature needs more than a text answer. |
+| `json-mode`, `disable-reasoning`, `zero-data-retention` | what the request says. OpenRouter: `LISTING_GUARD_LLM_OPENROUTER_JSON_MODE` (off: many free models take no `response_format`), `_DISABLE_REASONING` (on) and `_ZDR` (on). |
+
+**What a request says.** OpenRouter: no fallback to another upstream provider, only providers that accept every parameter and collect no
+data, zero data retention (`LISTING_GUARD_LLM_OPENROUTER_ZDR`), a price ceiling of zero under free-only, the web plugin off. If no provider
+of the model meets this, OpenRouter answers with an error and the call fails; it never moves to a paid model. Many free endpoints keep or
+train on prompts and are excluded by these rules. The rules come from the vendor's documentation; no live call has confirmed them yet. NVIDIA: reasoning off. An
+answer of either that names another model than the one asked for is refused, and a reported cost above zero under free-only stops the
+account for 24 hours.
+
+**Refusals.** 401, 402 and 403 pause the route and its account for 10 minutes; 429 waits as long as `Retry-After` says (at most a day),
+else 60 seconds.
+
+**Token budgets** and the quota of an account in the managed runtime: [runbook](quality/ai/runtime-ops01.md#ngân-sách-token-và-tài-khoản-adr-146).
+
+**Policy analyzer.** Under free-only, an address that is not loopback needs `LISTING_GUARD_ANALYZER_LLM_PRICING` and
+`LISTING_GUARD_ANALYZER_LLM_VERIFIED_ON`; without them `POST /api/v1/policy-checks` answers `404 policy-checks-disabled` and uses no
+quota. **Embeddings** (`listing-guard.embedding.provider=api`) are not covered by free-only.
+
+**Example** (placeholders only; every `*_LISTING_TEXT_ALLOWED` stays `false` until you have read that vendor's terms):
+
+```text
+LISTING_GUARD_LLM_ENABLED=true
+LISTING_GUARD_LLM_FREE_ONLY=true
+LISTING_GUARD_LLM_GROQ_KEY=REPLACE_WITH_THE_GROQ_KEY
+LISTING_GUARD_LLM_GROQ_VERIFIED_ON=REPLACE_WITH_YYYY-MM-DD
+LISTING_GUARD_LLM_OPENROUTER_ENABLED=true
+LISTING_GUARD_LLM_OPENROUTER_MODEL=REPLACE_WITH_A_MODEL_ID:free
+LISTING_GUARD_LLM_OPENROUTER_KEY=REPLACE_WITH_THE_OPENROUTER_KEY
+LISTING_GUARD_LLM_OPENROUTER_VERIFIED_ON=REPLACE_WITH_YYYY-MM-DD
+```
+
+**Roll back.** Set `LISTING_GUARD_LLM_OPENROUTER_ENABLED` and `LISTING_GUARD_LLM_NVIDIA_ENABLED` to `false`, or turn the client off
+with `LISTING_GUARD_LLM_ENABLED=false`. V130 only adds columns, so an earlier version of the application runs on the same database.
 
 ## Turn it on
 
@@ -57,7 +123,7 @@ LISTING_GUARD_LLM_GROQ_LISTING_TEXT_ALLOWED=true     # only after you have read 
 | `LISTING_GUARD_LLM_ENABLED` | `false` | The shared client. With it on and no provider key the API refuses to start. |
 | `LISTING_GUARD_LLM_JUDGE_ENABLED` | `false` | The trademark context judge. Needs the line above. |
 | `LISTING_GUARD_LLM_JUDGE_PROMPT_VERSION` | `trademark-judge-2026-11` | The judge's prompt file. `trademark-judge-2026-12` adds the [evidence pack](#evidence-pack-for-the-judge-adr-051); the first value is the rollback; any other value stops the start. |
-| `LISTING_GUARD_LLM_<PROVIDER>_KEY` | empty | `GROQ`, `CLOUDFLARE`, `GEMINI`. A provider without a key is skipped. A secret: never in Git, a command line or a log. |
+| `LISTING_GUARD_LLM_<PROVIDER>_KEY` | empty | `GROQ`, `CLOUDFLARE`, `GEMINI`, `OPENROUTER`, `NVIDIA`. A provider without a key is skipped. A secret: never in Git, a command line or a log. |
 | `LISTING_GUARD_LLM_<PROVIDER>_LISTING_TEXT_ALLOWED` | `false` | May receive the text of a client's listing. |
 | `LISTING_GUARD_LLM_CLOUDFLARE_ACCOUNT_ID` | none | Part of Cloudflare's URL. |
 
