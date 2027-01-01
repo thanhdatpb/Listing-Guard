@@ -1,5 +1,6 @@
 # Feature status, history and roadmap
 
+- [Live LLM benchmark](../llm-live-benchmark.md) (AI-LIVE01, AI-INT03), `feature/ai-live-evaluation` on `feature/ai-provider-gateway`: opt-in harness over committed synthetic cases with a written approval, request and token budgets and free-only forced; the report holds numbers only. Live status BLOCKED: no approval, no live call.
 - [No model has a say in a strict check](../adr/ADR-147-no-model-in-strict-verification.md) (ADR-147, AI-QA03), `feature/ai-quality-hardening`: strict trademark verification asks no judge, a judge reason about a register or the law lowers nothing, a rewrite adds no word about rights or law; a role and membership matrix covers the decisions about a saved listing; `eval/ai` reports six kinds of evaluation (real provider, human holdout and production resources are BLOCKED).
 
 - [Which model routes may be called](../adr/ADR-146-which-model-routes-may-be-called.md) (ADR-146, AI-INT03), `feature/ai-provider-gateway`: OpenRouter and NVIDIA (off), free-only on by default, vendor request rules, shared account quota, token budgets (V130), the policy analyzer under the same rule. Offline contract and PostgreSQL tests only; no live call was made.

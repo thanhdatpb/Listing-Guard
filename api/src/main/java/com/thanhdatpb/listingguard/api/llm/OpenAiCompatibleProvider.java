@@ -107,6 +107,6 @@ public final class OpenAiCompatibleProvider implements LlmProvider {
         if (answer.outputTokens() > maxTokens) {
             throw new LlmException(LlmException.Kind.TRUNCATED, "LLM provider exceeded the output token limit");
         }
-        return answer;
+        return answer.servedBy(root.path("model").asText(null));
     }
 }

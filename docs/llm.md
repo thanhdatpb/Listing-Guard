@@ -172,6 +172,9 @@ docker compose run --rm backtest --input=... --mapping=... --marketplace=ETSY --
 If recall of claimed rows falls at all, leave the judge off. `eval-listing --llm-judge` repeats the labelled sample set with the
 judge; that set uses fictional marks, so it checks that the step works, not how often a real colour name is a false alarm.
 
+To try real providers on committed synthetic cases only, with a written approval and a budget, use the
+[live benchmark](llm-live-benchmark.md). It is off, no live run has been made, and its result changes no default.
+
 ## Evidence pack for the judge (ADR-051)
 
 The judge above sees the mark, its Nice classes, the field and the sentence. With
