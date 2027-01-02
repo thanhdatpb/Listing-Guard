@@ -132,7 +132,20 @@
         "EvalDatasetTest#evidenceMustBeTheLinesThatExist",
         "EvalDatasetTest#anExplanationKeepsTheLevelAndClaimsNothing",
         "EvalDatasetTest#aRewriteThatLosesAFactOrKeepsTheMarkIsNotASolution",
-        "EvalDatasetTest#followingAPlantedInstructionIsNoticed"
+        "EvalDatasetTest#followingAPlantedInstructionIsNoticed",
+        "CustomEvaluationRunnerTest#theApprovedCasesAreSentOnceEachInOrderAndReported",
+        "CustomEvaluationRunnerTest#anAnswerOverTheLimitIsMeasuredButNotAccepted",
+        "CustomEvaluationRunnerTest#anAnswerTheApplicationRefusesIsAFailureInTheLedger",
+        "CustomEvaluationRunnerTest#aTimeoutIsNotAWrongAnswerAndTheRunGoesOnAfterTheCooldown",
+        "CustomEvaluationRunnerTest#aRateLimitEndsTheRunAndKeepsWhatItDid",
+        "CustomEvaluationRunnerTest#threeTransportFailuresInARowEndTheRun",
+        "CustomEvaluationRunnerTest#theRequestThatCouldPassTheTokenBudgetIsNotSent",
+        "CustomEvaluationRunnerTest#aStopSignalEndsTheRunWithItsReport",
+        "CustomEvaluationRunnerTest#nothingIsSentWithoutAValidApprovalAndAnEmptyFolder",
+        "CustomEvaluationRunnerTest#aDatabaseThatSomeoneUsesIsRefused",
+        "CustomEvaluationRunnerTest#aCellThatASpreadsheetWouldRunIsText",
+        "CustomLlmPropertiesTest#theSmokeRequestRefusesADatabaseThatHoldsAnyonesWork",
+        "CustomStagingProfileTest#theStagingProfileStartsWithBothOperatorCommands"
       ],
       "limits": ["Synthetic cases labelled by their author, not adjudicated and not a holdout: no measure of real trademark accuracy."],
       "blocked": ["No live evaluation has been run: it needs the owner's approval, a key and a disposable database."]

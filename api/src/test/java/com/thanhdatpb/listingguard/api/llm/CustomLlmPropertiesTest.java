@@ -1,10 +1,17 @@
 package com.thanhdatpb.listingguard.api.llm;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.time.Duration;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.DefaultApplicationArguments;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 class CustomLlmPropertiesTest {
     @Test
@@ -34,6 +41,16 @@ class CustomLlmPropertiesTest {
                     LlmRoutePolicy.Vendor.OTHER, "gpt-6.3-astra:medium", CustomLlmProperties.BASE_URL, freeOnly, 180, true, today)
                     .allowed()).isFalse();
         }
+    }
+
+    @Test
+    void theSmokeRequestRefusesADatabaseThatHoldsAnyonesWork() {
+        JdbcTemplate used = mock(JdbcTemplate.class);
+        when(used.queryForObject(anyString(), eq(Boolean.class))).thenReturn(true);
+        var smoke = new CustomLlmSmoke(settings(true, CustomLlmProperties.BASE_URL, "synthetic"), null, used);
+
+        assertThatThrownBy(() -> smoke.run(new DefaultApplicationArguments("--run-custom-synthetic=APPLE_FRUIT")))
+                .hasMessageContaining("disposable database");
     }
 
     private static CustomLlmProperties settings(boolean enabled, String base, String key) {

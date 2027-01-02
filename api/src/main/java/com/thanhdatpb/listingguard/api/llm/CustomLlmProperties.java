@@ -18,7 +18,9 @@ public record CustomLlmProperties(
         @DefaultValue("30") int requestsPerDay,
         @DefaultValue("2") int requestsPerMinute) {
 
-    static final String ID = "custom";
+    /** The route id of the gateway in the ledger, and the purpose its synthetic runs are counted under. */
+    public static final String ID = "custom";
+    public static final String PURPOSE = "custom-synthetic";
     static final String HOST = "codex-api.2007.stream";
     static final String BASE_URL = "https://" + HOST + "/v1";
     static final LlmRoutePolicy.Pricing PRICING = LlmRoutePolicy.Pricing.UNVERIFIED;

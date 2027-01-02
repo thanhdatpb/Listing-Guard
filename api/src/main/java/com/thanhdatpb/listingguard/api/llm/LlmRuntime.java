@@ -341,7 +341,7 @@ public final class LlmRuntime {
     }
 
     /** What reservations and route limits use: UTF-8 bytes / 4, rounded up. Not a measured count. */
-    static int estimatedInputTokens(LlmRequest request) {
+    public static int estimatedInputTokens(LlmRequest request) {
         return inputTokens(promptBytes(request));
     }
 

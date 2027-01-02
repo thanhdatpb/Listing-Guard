@@ -15,6 +15,7 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnNotWebApplication;
 import org.springframework.context.annotation.Profile;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /** One synthetic request through AI-OPS01. There is no HTTP entry point or caller-supplied prompt. */
@@ -23,7 +24,7 @@ import org.springframework.stereotype.Component;
 @ConditionalOnNotWebApplication
 final class CustomLlmSmoke implements ApplicationRunner {
 
-    static final String PURPOSE = "custom-synthetic";
+    static final String PURPOSE = CustomLlmProperties.PURPOSE;
     private static final String SCHEMA = """
             {"type":"object","additionalProperties":false,"required":["evidence","usage"],
              "properties":{"evidence":{"const":1},"usage":{"enum":["descriptive","brand","ambiguous"]}}}
@@ -32,10 +33,12 @@ final class CustomLlmSmoke implements ApplicationRunner {
 
     private final CustomLlmProperties settings;
     private final LlmRuntime runtime;
+    private final JdbcTemplate jdbc;
 
-    CustomLlmSmoke(CustomLlmProperties settings, LlmRuntime runtime) {
+    CustomLlmSmoke(CustomLlmProperties settings, LlmRuntime runtime, JdbcTemplate jdbc) {
         this.settings = settings;
         this.runtime = runtime;
+        this.jdbc = jdbc;
     }
 
     @Override
@@ -47,6 +50,7 @@ final class CustomLlmSmoke implements ApplicationRunner {
             throw new IllegalStateException("Custom LLM staging configuration is unavailable: " + settings.readiness());
         }
         var fixture = fixture(args);
+        DisposableDatabase.require(jdbc);
         var provider = OpenAiCompatibleProvider.custom(settings, settings.model());
         var endpoint = new LlmClient.Endpoint(CustomLlmProperties.ID, checked(provider, fixture), settings.requestsPerMinute(),
                 settings.requestsPerDay(), false, false);
