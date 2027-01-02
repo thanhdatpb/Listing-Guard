@@ -631,6 +631,8 @@ listing-guard:
       tenants: ${LISTING_GUARD_LLM_CONTEXT_TENANTS:}
       requests-per-tenant-day: ${LISTING_GUARD_LLM_CONTEXT_REQUESTS_PER_TENANT_DAY:20}
       max-input-bytes: ${LISTING_GUARD_LLM_CONTEXT_MAX_INPUT_BYTES:8192}
+      # How long one advisory model call may take (AI-INT04), 500ms to 7s; the whole step gives up after 8s.
+      timeout: ${LISTING_GUARD_LLM_CONTEXT_TIMEOUT:3s}
       max-catalog-age-days: ${LISTING_GUARD_LLM_CONTEXT_MAX_CATALOG_AGE_DAYS:45}
       priced-model: ${LISTING_GUARD_LLM_CONTEXT_PRICED_MODEL:}
       input-usd-per-million: ${LISTING_GUARD_LLM_CONTEXT_INPUT_USD_PER_MILLION:0}

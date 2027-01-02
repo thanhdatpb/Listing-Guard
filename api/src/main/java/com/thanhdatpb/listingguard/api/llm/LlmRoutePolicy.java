@@ -100,12 +100,20 @@ public final class LlmRoutePolicy {
     }
 
     /**
+     * The custom gateway (AI-PROVIDER01): synthetic staging only, so no address that receives listing or policy text may be it
+     * (AI-INT04).
+     */
+    public static boolean stagingOnly(String baseUrl) {
+        return host(baseUrl).replaceFirst("\\.$", "").equals(CustomLlmProperties.HOST);
+    }
+
+    /**
      * @param pricing    null when not declared: unverified, except for a loopback address, which is a model on this machine
      * @param verifiedOn ISO date the price was last checked, or blank
      */
     static Decision decide(Pricing pricing, String verifiedOn, Deployment deployment, Vendor vendor, String model, String baseUrl,
                            boolean freeOnly, int maxAgeDays, boolean developmentProfile, LocalDate today) {
-        if (host(baseUrl).replaceFirst("\\.$", "").equals(CustomLlmProperties.HOST)) {
+        if (stagingOnly(baseUrl)) {
             return blocked("custom gateway: unverified pricing, synthetic staging only");
         }
         Deployment where = deployment != null ? deployment

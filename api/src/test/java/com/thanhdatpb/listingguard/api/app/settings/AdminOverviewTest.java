@@ -14,7 +14,9 @@ import com.thanhdatpb.listingguard.api.app.settings.AdminChecks.Running;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsViews.Block;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
 import com.thanhdatpb.listingguard.api.console.ConsoleRole;
+import com.thanhdatpb.listingguard.api.console.workspace.BoardViews.Cell;
 import com.thanhdatpb.listingguard.api.console.workspace.BoardViews.Figure;
+import com.thanhdatpb.listingguard.api.llm.LlmDiagnostics;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccounts;
 import com.thanhdatpb.listingguard.api.workspace.look.PictureLooks.LogoSearch;
 import com.thanhdatpb.listingguard.api.workspace.project.ProjectStore;
@@ -24,6 +26,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +45,7 @@ class AdminOverviewTest {
     private final AdminChecks checks = mock(AdminChecks.class);
     private final ProjectStore projects = mock(ProjectStore.class);
     private final WorkspaceAccounts accounts = mock(WorkspaceAccounts.class);
+    private final LlmDiagnostics ai = mock(LlmDiagnostics.class);
     private AdminOverview overview;
 
     @BeforeEach
@@ -55,7 +59,7 @@ class AdminOverviewTest {
         overview = new AdminOverview(screens, new AdminMenu(screens, source), checks, projects, accounts, new ConsoleMessages(source),
                 // no quality of the check: the block of ADR-132 has tests of its own with a database
                 Clock.fixed(Instant.parse("2026-12-24T10:00:00Z"), ZoneOffset.UTC), mock(ObjectProvider.class),
-                mock(com.thanhdatpb.listingguard.api.llm.CustomLlmProperties.class));
+                mock(com.thanhdatpb.listingguard.api.llm.CustomLlmProperties.class), ai);
     }
 
     @AfterEach
@@ -109,6 +113,27 @@ class AdminOverviewTest {
                 org.assertj.core.groups.Tuple.tuple("accounts", "5", "/app/projects/accounts", "Shop A, Shop B, Shop C and 2 more"));
         when(accounts.withoutTemplate(OWNER.clientId())).thenReturn(List.of("Shop A", "Shop B", "Shop C"));
         assertThat(waiting(true, dataOf(TODAY)).figures().get(1).note()).isEqualTo("Shop A, Shop B, Shop C");
+    }
+
+    /** AI-INT04: absent while AI is off; with it on, the routes and the company's own figures. */
+    @Test
+    void theAiRoutesAndUseAreShownOnlyWhileAiIsOn() {
+        assertThat(waiting(OWNER).blocks()).extracting(Block::id).doesNotContain("ai");
+
+        when(ai.report(OWNER.clientId())).thenReturn(Optional.of(new LlmDiagnostics.Report(true,
+                List.of(new LlmDiagnostics.Route("groq", "model-a", LlmDiagnostics.State.COOLING)),
+                List.of(new LlmDiagnostics.Usage("groq", "model-a", 3, 2, 1, 0, 1, 120L, Instant.parse("2026-12-24T09:30:00Z")),
+                        new LlmDiagnostics.Usage("gemini", "model-b", 0, 1, 1, 0, 0, null, null)),
+                6, 60, 900, 5000L)));
+        Block block = waiting(OWNER).blocks().stream().filter(each -> each.id().equals("ai")).findFirst().orElseThrow();
+
+        assertThat(block.figures()).extracting(Figure::value).containsExactly("6 / 60", "900 / 5000");
+        assertThat(block.tables().get(0).rows().get(0)).extracting(Cell::text).containsExactly("groq", "model-a", "Paused after a failure");
+        assertThat(block.tables().get(0).rows().get(0).get(2).chip()).isEqualTo("warning");
+        assertThat(block.tables().get(1).rows().get(0)).extracting(Cell::text)
+                .containsExactly("groq", "model-a", "3", "2", "1", "0", "1", "120", "Dec 24, 2026 09:30");
+        assertThat(block.tables().get(1).rows().get(1)).extracting(Cell::text).endsWith("–", "–");
+        assertThat(block.tables().get(1).columns()).hasSize(9);
     }
 
     /** The menu beside the pages: the first pages without a heading, then the groups in their order, and only what {@link ScreenAccess} opens. */

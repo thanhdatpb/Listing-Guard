@@ -16,6 +16,7 @@ import com.thanhdatpb.listingguard.api.rewrite.RewritePrompt.Problem;
 import com.thanhdatpb.listingguard.api.rewrite.RewritePrompt.Reason;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkUnavailableException;
 import com.thanhdatpb.listingguard.core.finding.Finding;
+import com.thanhdatpb.listingguard.rag.llm.LlmRequest;
 import com.thanhdatpb.listingguard.trademark.Completeness;
 import com.thanhdatpb.listingguard.trademark.TrademarkFinding;
 import java.util.ArrayList;
@@ -27,6 +28,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -133,7 +135,8 @@ public class ListingRewriter {
                 if (answer == null) {
                     return RewriteOutcome.ended(Status.UNAVAILABLE, List.of(), null, title, round, max, Stop.UNAVAILABLE);
                 }
-                Judged judged = judge(clientId, marketplace, listing, title, tags, base, answer.candidates(), seen);
+                Judged judged = judge(listing, title, tags, base, answer.candidates(), seen,
+                        copy -> evaluator.evaluate(clientId, marketplace, copy));
                 if (!judged.safe().isEmpty()) {
                     UUID run = runs.record(clientId, account, marketplace, answer.model(), judged.safe().size(), round, round, anchor);
                     return RewriteOutcome.ended(Status.SUGGESTIONS, judged.safe(), run, title, round, max, Stop.FOUND);
@@ -158,6 +161,32 @@ public class ListingRewriter {
         }
     }
 
+    /**
+     * What the checks make of an answer to the first round: whether it could be read, how many candidates it held, the ones that
+     * passed every gate, and whether a check could not finish.
+     */
+    public record Proposals(boolean readable, int proposed, List<RewriteCandidate> accepted, boolean incomplete) {
+    }
+
+    /** The first round's request for a listing and what the checks found in it, for the staging evaluation (AI-INT04). */
+    public static LlmRequest evaluationRequest(ObjectMapper mapper, RewriteProperties properties, String marketplace,
+                                               ObjectNode listing, Evaluation base) {
+        return RewritePrompt.request(mapper, properties, marketplace, listing.path("title").asText("").strip(),
+                tags(listing).stream().map(IndexedTag::text).toList(), problems(base));
+    }
+
+    /** The same gates as {@link #suggest} over an answer, with the check given. Nothing is stored or counted. */
+    public static Proposals proposals(ObjectMapper mapper, ObjectNode listing, Evaluation base, String answer,
+                                      Function<ObjectNode, Evaluation> check) {
+        List<RewritePrompt.Raw> parsed = RewritePrompt.parse(mapper, answer);
+        if (parsed == null) {
+            return new Proposals(false, 0, List.of(), false);
+        }
+        Judged judged = judge(listing, listing.path("title").asText("").strip(), tags(listing), base, parsed, new HashSet<>(),
+                check);
+        return new Proposals(true, parsed.size(), judged.safe(), judged.incomplete());
+    }
+
     /** What the model proposed and the model that answered (from the cache or a provider, ADR-036), before any check. */
     private record Answer(List<RewritePrompt.Raw> candidates, String model) {
     }
@@ -171,7 +200,7 @@ public class ListingRewriter {
                 RewritePrompt.request(mapper, properties, marketplace, title, tagTexts, problems, previous, round), DATA, false, clientId, null));
         List<RewritePrompt.Raw> parsed = RewritePrompt.parse(mapper, result.text());
         if (parsed == null) {
-            LlmClient.outputRejected(purpose);
+            client.rejected(purpose, result);
             log.info("Rewrite suggestions: the model's answer was not the expected JSON (round {})", round);
             return null;
         }
@@ -214,8 +243,8 @@ public class ListingRewriter {
     private record Judged(List<RewriteCandidate> safe, List<RewritePrompt.Rejected> rejected, boolean incomplete) {
     }
 
-    private Judged judge(UUID clientId, String marketplace, ObjectNode listing, String title, List<IndexedTag> tags, Evaluation base,
-                         List<RewritePrompt.Raw> raw, Set<String> seen) {
+    private static Judged judge(ObjectNode listing, String title, List<IndexedTag> tags, Evaluation base,
+                                List<RewritePrompt.Raw> raw, Set<String> seen, Function<ObjectNode, Evaluation> check) {
         List<RewriteCandidate> safe = new ArrayList<>();
         List<RewritePrompt.Rejected> rejected = new ArrayList<>();
         boolean incomplete = false;
@@ -223,7 +252,7 @@ public class ListingRewriter {
         RewriteFacts.Facts facts = RewriteFacts.facts(listing);
         for (RewritePrompt.Raw candidate : raw) {
             number++;
-            Verdict verdict = verify(clientId, marketplace, listing, title, tags, base, candidate, safe.size() + 1, seen, facts);
+            Verdict verdict = verify(listing, title, tags, base, candidate, safe.size() + 1, seen, facts, check);
             if (verdict.safe() != null) {
                 safe.add(verdict.safe());
             } else {
@@ -261,8 +290,8 @@ public class ListingRewriter {
         }
     }
 
-    private Verdict verify(UUID clientId, String marketplace, ObjectNode listing, String title, List<IndexedTag> tags,
-                           Evaluation base, RewritePrompt.Raw raw, int number, Set<String> seen, RewriteFacts.Facts facts) {
+    private static Verdict verify(ObjectNode listing, String title, List<IndexedTag> tags, Evaluation base, RewritePrompt.Raw raw,
+                                  int number, Set<String> seen, RewriteFacts.Facts facts, Function<ObjectNode, Evaluation> check) {
         String newTitle = null;
         if (raw.title() != null) {
             newTitle = raw.title().strip();
@@ -290,7 +319,7 @@ public class ListingRewriter {
         if (!seen.add(String.valueOf(newTitle) + "\n" + changes)) {
             return Verdict.shape("", "the same proposal as an earlier candidate");
         }
-        Evaluation judged = evaluator.evaluate(clientId, marketplace, copy);
+        Evaluation judged = check.apply(copy);
         if (!accepted(base, judged)) {
             return rejection(base, judged);
         }

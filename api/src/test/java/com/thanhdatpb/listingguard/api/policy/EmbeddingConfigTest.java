@@ -89,6 +89,19 @@ class EmbeddingConfigTest {
     }
 
     @Test
+    void policyTextIsNeverEmbeddedAtTheCustomGateway() {
+        for (String[] settings : new String[][] {
+                {"listing-guard.embedding.provider=api", "listing-guard.embedding.api.key=" + KEY,
+                        "listing-guard.embedding.api.base-url=https://codex-api.2007.stream/v1"},
+                {"listing-guard.embedding.provider=ollama", "listing-guard.embedding.ollama.base-url=https://CODEX-API.2007.stream./v1"}}) {
+            runner.withPropertyValues(settings).run(context -> {
+                assertThat(context).hasFailed();
+                assertThat(allMessages(context.getStartupFailure())).contains("custom gateway").doesNotContain(KEY);
+            });
+        }
+    }
+
+    @Test
     void anUnknownProviderStopsTheStartUp() {
         runner.withPropertyValues("listing-guard.embedding.provider=nope").run(context -> assertThat(context).hasFailed());
     }

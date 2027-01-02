@@ -54,6 +54,14 @@ class AiSidecarWiringTest {
     }
 
     @Test
+    void theCustomGatewayIsNeverASidecar() {
+        context.withPropertyValues("listing-guard.ai.sidecar.base-url=https://codex-api.2007.stream/v1").run(running -> {
+            assertThat(running).hasFailed();
+            assertThat(running.getStartupFailure()).rootCause().hasMessageContaining("custom gateway");
+        });
+    }
+
+    @Test
     void anAddressThatIsNotOneStopsTheStartUp() {
         context.withPropertyValues("listing-guard.ai.sidecar.base-url=ai-sidecar:8000")
                 .run(running -> assertThat(running).hasFailed());

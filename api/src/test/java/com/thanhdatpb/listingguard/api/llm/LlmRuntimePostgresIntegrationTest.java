@@ -454,6 +454,127 @@ class LlmRuntimePostgresIntegrationTest {
         assertThat(reservedTokens("tenant:" + tenant)).as("reported: 16 in and 8 out").isEqualTo(24);
     }
 
+    @Test
+    void aRefusedAnswerIsRecordedWithItsReportAndAFailureNeverLowersTheReservation() {
+        UUID tenant = tenant();
+        String id = id();
+        var usage = new AtomicReference<>(new LlmException.Usage(16, 8, null, "SERVED_MODEL_MISMATCH"));
+        var calls = new AtomicInteger();
+        var runtime = new LlmRuntime(tokenSettings(Duration.ofSeconds(2)), new JdbcLlmBudget(jdbc, transactions));
+        var refusing = endpoint(id, provider(id, r -> {
+            throw new LlmException(LlmException.Kind.INVALID_OUTPUT, "mock refusal", usage.get());
+        }), 10, true);
+        var next = endpoint(id(), provider(id(), r -> { calls.incrementAndGet(); return KNOWN; }), 10, true);
+
+        assertThatThrownBy(() -> runtime.complete(call(tenant, CONTEXT, 5, Duration.ofSeconds(3)), List.of(refusing, next)))
+                .isInstanceOf(LlmException.class);
+        assertThat(reservedTokens("tenant:" + tenant)).as("16 and 8 reported, 67 reserved: 3 estimated and 64 asked").isEqualTo(67);
+        usage.set(new LlmException.Usage(16, 200, null, "OUTPUT_OVER_LIMIT"));
+        assertThatThrownBy(() -> runtime.complete(call(tenant, DESIGN, 5, Duration.ofSeconds(3)), List.of(refusing, next)))
+                .isInstanceOf(LlmException.class);
+
+        assertThat(calls.get()).as("a refused answer is not asked of another route").isZero();
+        assertThat(reservedTokens("tenant:" + tenant)).isEqualTo(67 + 216);
+        assertThat(jdbc.queryForList("""
+                SELECT outcome || ' ' || anomaly || ' ' || model || ' ' || input_tokens || '/' || output_tokens
+                FROM llm_attempt WHERE client_id = ? ORDER BY reserved_at, id
+                """, String.class, tenant)).containsExactly("INVALID_OUTPUT SERVED_MODEL_MISMATCH " + id + " 16/8",
+                "INVALID_OUTPUT OUTPUT_OVER_LIMIT " + id + " 16/200");
+    }
+
+    @Test
+    void anAnswerTheFeatureRefusesIsNoLongerASuccess() {
+        UUID tenant = tenant();
+        String id = id();
+        var client = client(settings(1, 5), endpoint(id, provider(id, r -> KNOWN), 10, true));
+        var result = client.complete(call(tenant, CONTEXT, 5, Duration.ofSeconds(3)));
+
+        client.rejected(CONTEXT, result);
+        client.rejected(CONTEXT, result);
+
+        assertThat(jdbc.queryForList("SELECT outcome || ' ' || anomaly || ' ' || input_tokens FROM llm_attempt WHERE client_id = ?",
+                String.class, tenant)).containsExactly("INVALID_OUTPUT SCHEMA_REJECTED 16");
+    }
+
+    @Test
+    void aTimedOutAttemptStaysChargedWithoutUsageAndItsRouteWaits() {
+        UUID tenant = tenant();
+        String id = id();
+        var slow = provider(id, request -> {
+            try {
+                Thread.sleep(Duration.ofSeconds(3));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return KNOWN;
+        });
+        var client = client(tokenSettings(Duration.ofMillis(200)), endpoint(id, slow, 10, true));
+
+        assertThatThrownBy(() -> client.complete(call(tenant, CONTEXT, 5, Duration.ofSeconds(5))))
+                .isInstanceOf(LlmUnavailableException.class);
+
+        assertThat(outcomes(tenant)).containsExactly("TIMEOUT");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM llm_attempt WHERE client_id = ? AND input_tokens IS NULL"
+                + " AND anomaly IS NULL", Integer.class, tenant)).isEqualTo(1);
+        assertThat(reservedTokens("tenant:" + tenant)).isEqualTo(67);
+        assertQuota(client, call(tenant, DESIGN, 5, Duration.ofSeconds(5)));
+        assertThat(outcomes(tenant)).containsExactly("TIMEOUT");
+    }
+
+    @Test
+    void aRefusedKeyIsRecordedWithItsStatusAndClosesTheRoute() {
+        UUID tenant = tenant();
+        String id = id();
+        var client = client(settings(1, 5), endpoint(id, provider(id, r -> {
+            throw new LlmException(LlmException.Kind.BAD_STATUS, "mock refusal", 401, Duration.ofMinutes(10));
+        }), 10, true));
+
+        assertThatThrownBy(() -> client.complete(call(tenant, CONTEXT, 5, Duration.ofSeconds(3))))
+                .isInstanceOf(LlmUnavailableException.class);
+        assertQuota(client, call(tenant, DESIGN, 5, Duration.ofSeconds(3)));
+
+        assertThat(outcomes(tenant)).containsExactly("BAD_STATUS");
+        assertThat(jdbc.queryForObject("SELECT http_status FROM llm_attempt WHERE client_id = ?", Integer.class, tenant))
+                .isEqualTo(401);
+    }
+
+    @Test
+    void theAdminFiguresAreOneCompanysOwnFromTheLedger() {
+        UUID tenant = tenant();
+        String first = id();
+        String second = id();
+        var properties = settings(1, 5);
+        var client = client(properties, endpoint(first, provider(first, r -> {
+            throw new LlmException(LlmException.Kind.BAD_STATUS, "mock outage", 503, Duration.ofMinutes(10));
+        }), 10, true), endpoint(second, provider(second, r -> KNOWN), 10, true));
+        client.complete(call(tenant, CONTEXT, 5, Duration.ofSeconds(5)));
+        client.complete(call(tenant(), DESIGN, 5, Duration.ofSeconds(5)));   // another company's request is not counted
+
+        var configured = new LlmProperties(true, List.of(declared(first, "key"), declared(second, "key"), declared(id(), "")),
+                new LlmProperties.Cache(1, Duration.ofHours(1)),
+                new LlmProperties.Judge(false, 8, 160, 600, Duration.ofSeconds(20), "trademark-judge-2026-11"));
+        var report = new LlmDiagnostics(configured, properties, client, jdbc).report(tenant).orElseThrow();
+
+        assertThat(report.routes()).extracting(LlmDiagnostics.Route::state).containsExactly(LlmDiagnostics.State.COOLING,
+                LlmDiagnostics.State.AVAILABLE, LlmDiagnostics.State.NO_KEY);
+        assertThat(report.usage()).extracting(LlmDiagnostics.Usage::provider, LlmDiagnostics.Usage::ok, LlmDiagnostics.Usage::failed,
+                        LlmDiagnostics.Usage::fallbacks, use -> use.medianMillis() != null, use -> use.lastSuccess() != null)
+                .containsExactlyInAnyOrder(org.assertj.core.api.Assertions.tuple(first, 0L, 1L, 0L, false, false),
+                        org.assertj.core.api.Assertions.tuple(second, 1L, 0L, 1L, true, true));
+        assertThat(report.requests()).as("both attempts reserved").isEqualTo(2);
+        assertThat(report.requestLimit()).isEqualTo(5);
+        assertThat(report.tokenLimit()).isNull();
+    }
+
+    private static LlmProperties.Provider declared(String id, String key) {
+        return new LlmProperties.Provider(id, "http://127.0.0.1:1/v1", "model", key, 10, 10, true, false, true);
+    }
+
+    private static LlmRuntimeProperties tokenSettings(Duration attemptTimeout) {
+        return new LlmRuntimeProperties(true, 1, 2, attemptTimeout, Duration.ofSeconds(5), 100_000, 10, Map.of(), Map.of(),
+                Map.of(), Map.of(), Map.of(), null, 10_000L, Map.of(), Map.of());
+    }
+
     private long reservedTokens(String scope) {
         return jdbc.queryForObject("SELECT tokens FROM llm_budget_daily WHERE scope = ? AND usage_day = " + TODAY, Long.class, scope);
     }

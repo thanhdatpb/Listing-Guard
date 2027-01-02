@@ -1,0 +1,51 @@
+# Isolated staging for the custom gateway (AI-INT04, docs/ops/ai-staging-pilot.md): its own Compose project, a throwaway
+# database and one short-lived job. No published port and no volume or network of the production stack.
+#   docker compose -f deploy/compose.ai-staging.yml --env-file <the staging env file> up -d db
+#   docker compose -f deploy/compose.ai-staging.yml --env-file <the staging env file> run --rm eval --run-custom-synthetic=APPLE_FRUIT
+name: lg-ai-staging
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    mem_limit: 512m
+    cpus: 1.0
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=20"]
+    environment:
+      POSTGRES_DB: staging
+      POSTGRES_USER: staging
+      POSTGRES_PASSWORD: ${STAGING_DB_PASSWORD:?Set STAGING_DB_PASSWORD in the staging env file}
+    volumes:
+      - staging_db:/var/lib/postgresql/data
+    healthcheck:
+      # over TCP: the socket answers already while the image is still initialising and refuses the network
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U staging -d staging"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  eval:
+    image: ${STAGING_IMAGE:?Set STAGING_IMAGE to an image that holds AI-INT04}
+    profiles: ["run"]
+    mem_limit: 1g
+    cpus: 1.0
+    # the report folder belongs to the operator who reads it
+    user: "${STAGING_UID:?Set STAGING_UID to the output of id -u}:${STAGING_GID:?Set STAGING_GID to the output of id -g}"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: ai-custom-staging
+      DB_URL: jdbc:postgresql://db:5432/staging
+      DB_USER: staging
+      DB_PASSWORD: ${STAGING_DB_PASSWORD:?Set STAGING_DB_PASSWORD in the staging env file}
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60.0
+      LISTING_GUARD_LLM_CUSTOM_ENABLED: "true"
+      LISTING_GUARD_LLM_CUSTOM_BASE_URL: https://codex-api.2007.stream/v1
+      LISTING_GUARD_LLM_CUSTOM_MODEL: ${LISTING_GUARD_LLM_CUSTOM_MODEL:-gpt-6.3-astra:medium}
+      LISTING_GUARD_LLM_CUSTOM_KEY: ${LISTING_GUARD_LLM_CUSTOM_KEY:?Set the dedicated staging key in the staging env file}
+      LISTING_GUARD_LLM_FREE_ONLY: "true"
+    volumes:
+      - ${STAGING_RUN_DIR:?Set STAGING_RUN_DIR to the folder that holds approval.json}:/staging
+
+volumes:
+  staging_db:

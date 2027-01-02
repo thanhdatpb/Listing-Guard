@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.policy;
 
+import com.thanhdatpb.listingguard.api.llm.LlmRoutePolicy;
 import com.thanhdatpb.listingguard.rag.embedding.DisabledEmbeddingProvider;
 import com.thanhdatpb.listingguard.rag.embedding.EmbeddingProvider;
 import com.thanhdatpb.listingguard.rag.embedding.HashingEmbeddingProvider;
@@ -31,7 +32,8 @@ public class EmbeddingConfig {
         EmbeddingProvider provider = switch (properties.provider()) {
             case "none" -> new DisabledEmbeddingProvider(ollama.dimensions());
             case "api" -> api(properties.api());
-            case "ollama" -> OllamaEmbeddingProvider.nomic(ollama.baseUrl(), ollama.model(), ollama.dimensions(), ollama.timeout());
+            case "ollama" -> OllamaEmbeddingProvider.nomic(allowed("listing-guard.embedding.ollama.base-url", ollama.baseUrl()),
+                    ollama.model(), ollama.dimensions(), ollama.timeout());
             case "hashing" -> new HashingEmbeddingProvider(ollama.dimensions());
             default -> throw new IllegalStateException("Unknown listing-guard.embedding.provider '" + properties.provider()
                     + "' (use none, api, ollama or hashing)");
@@ -51,7 +53,15 @@ public class EmbeddingConfig {
                     + KEY_VARIABLE + " (the key of the embedding API), or choose another provider with "
                     + "LISTING_GUARD_EMBEDDING_PROVIDER=ollama, or none to run without policy retrieval.");
         }
-        return new ApiEmbeddingProvider(api.baseUrl(), api.model(), api.dimensions(), api.key(), api.batchSize(),
-                api.timeout(), api.retryBackoff());
+        return new ApiEmbeddingProvider(allowed("listing-guard.embedding.api.base-url", api.baseUrl()), api.model(), api.dimensions(),
+                api.key(), api.batchSize(), api.timeout(), api.retryBackoff());
+    }
+
+    private static String allowed(String property, String baseUrl) {
+        if (LlmRoutePolicy.stagingOnly(baseUrl)) {
+            // policy text goes to the embedding backend
+            throw new IllegalStateException(property + " is the custom gateway, which is for synthetic staging only");
+        }
+        return baseUrl;
     }
 }

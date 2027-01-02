@@ -103,9 +103,14 @@ public final class ApiLlmProvider implements LlmProvider {
         JsonNode usage = root.path("usage");
         JsonNode outputTokens = usage.path("completion_tokens");
         String text = content.textValue();
-        if (text.length() > MAX_TEXT_CHARS || (outputTokens.isIntegralNumber()
-                && (!outputTokens.canConvertToInt() || outputTokens.intValue() > maxTokens))) {
-            throw failure(Kind.TRUNCATED, "Policy LLM answer exceeded the output limit");
+        boolean overLimit = outputTokens.isIntegralNumber()
+                && (!outputTokens.canConvertToInt() || outputTokens.intValue() > maxTokens);
+        if (text.length() > MAX_TEXT_CHARS || overLimit) {
+            // the policy analyzer reports this kind as LLM_TRUNCATED; the anomaly tells the ledger which of the two it was
+            var reported = usageResponse("", "stop", usage);
+            throw new LlmException(Kind.TRUNCATED, "Policy LLM answer exceeded the output limit", new LlmException.Usage(
+                    reported.usageKnown() ? reported.inputTokens() : null, reported.usageKnown() ? reported.outputTokens() : null,
+                    reported.reasoningTokens(), overLimit ? OpenAiCompatibleProvider.OUTPUT_OVER_LIMIT : null));
         }
         readObject(text.getBytes(StandardCharsets.UTF_8));
         return usageResponse(text, "stop", usage);

@@ -13,6 +13,7 @@ import com.thanhdatpb.listingguard.api.app.settings.SettingsViews.Block;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsViews.Page;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
 import com.thanhdatpb.listingguard.api.llm.CustomLlmProperties;
+import com.thanhdatpb.listingguard.api.llm.LlmDiagnostics;
 import com.thanhdatpb.listingguard.api.console.workspace.BoardViews.Cell;
 import com.thanhdatpb.listingguard.api.console.workspace.BoardViews.Column;
 import com.thanhdatpb.listingguard.api.console.workspace.BoardViews.Figure;
@@ -29,7 +30,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
@@ -46,6 +49,7 @@ public class AdminOverview {
     static final int OLD_DATA_DAYS = 45;
     /** How many selling accounts are named before the rest is only counted. */
     private static final int NAMED = 3;
+    private static final Set<String> NUMBER_COLUMNS = Set.of("ok", "failed", "timeouts", "fallback", "anomalies", "median");
 
     private final ScreenAccess screens;
     private final AdminMenu menu;
@@ -56,9 +60,11 @@ public class AdminOverview {
     private final Clock clock;
     private final ObjectProvider<AdminQuality> quality;
     private final CustomLlmProperties custom;
+    private final LlmDiagnostics ai;
 
     AdminOverview(ScreenAccess screens, AdminMenu menu, AdminChecks checks, ProjectStore projects, WorkspaceAccounts accounts, ConsoleMessages messages, Clock clock,
-                  ObjectProvider<AdminQuality> quality, CustomLlmProperties custom) {
+                  ObjectProvider<AdminQuality> quality, CustomLlmProperties custom, LlmDiagnostics ai) {
+        this.ai = ai;
         this.custom = custom;
         this.quality = quality;
         this.screens = screens;
@@ -82,6 +88,7 @@ public class AdminOverview {
             figures.block(viewer).ifPresent(blocks::add);
         }
         blocks.add(checked(AdminChecks.of(now)));
+        ai.report(viewer.clientId()).ifPresent(report -> blocks.add(routes(viewer, report)));
         if (custom.enabled()) {
             blocks.add(Block.of("custom-ai", messages.get("admin.ai.custom"),
                     messages.get("admin.ai.custom." + custom.readiness().name().toLowerCase(Locale.ROOT))));
@@ -150,6 +157,43 @@ public class AdminOverview {
 
     private static long count(List<Check> rows, State state) {
         return rows.stream().filter(check -> check.state() == state).count();
+    }
+
+    // ------------------------------------------------------------------ AI routes and use (AI-INT04)
+
+    private Block routes(Viewer viewer, LlmDiagnostics.Report report) {
+        List<Figure> figures = new ArrayList<>();
+        figures.add(Figure.of("ai-requests", messages.get("admin.ai.requests"), report.requests() + " / " + report.requestLimit()));
+        if (report.tokenLimit() != null) {
+            figures.add(Figure.of("ai-tokens", messages.get("admin.ai.tokens"), report.tokens() + " / " + report.tokenLimit()));
+        }
+        List<List<Cell>> configured = report.routes().stream().map(route -> List.of(Cell.text(route.id()), Cell.text(route.model()),
+                Cell.chip(switch (route.state()) {
+                    case AVAILABLE -> "success";
+                    case COOLING -> "warning";
+                    case BLOCKED, NO_KEY, OFF -> "neutral";
+                }, messages.get("admin.ai.state." + route.state().name().toLowerCase(Locale.ROOT))))).toList();
+        var time = DateTimeFormatter.ofPattern(messages.get("format.datetime"), viewer.locale()).withZone(viewer.zone());
+        List<List<Cell>> used = report.usage().stream().map(use -> List.of(Cell.text(use.provider()), Cell.text(use.model()),
+                number(use.ok()), number(use.failed()), number(use.timeouts()), number(use.fallbacks()), number(use.anomalies()),
+                use.medianMillis() == null ? Cell.text("–") : number(use.medianMillis()),
+                Cell.text(use.lastSuccess() == null ? "–" : time.format(use.lastSuccess())))).toList();
+        String routes = messages.get("admin.ai.routes");
+        String usage = messages.get("admin.ai.usage");
+        return Block.of("ai", messages.get("admin.ai.title"), messages.get(report.managed() ? "admin.ai.summary" : "admin.ai.unmanaged"))
+                .figures(figures)
+                .tables(List.of(
+                        new Table("ai-routes", routes, columns("provider", "model", "state"), configured, null),
+                        new Table("ai-usage", usage, columns("provider", "model", "ok", "failed", "timeouts", "fallback", "anomalies",
+                                "median", "last"), used, messages.get("admin.ai.usage.none"))));
+    }
+
+    private List<Column> columns(String... names) {
+        return Stream.of(names).map(name -> new Column(messages.get("admin.ai.column." + name), NUMBER_COLUMNS.contains(name))).toList();
+    }
+
+    private static Cell number(long value) {
+        return new Cell(String.valueOf(value), null, true, null);
     }
 
     private String day(LocalDate day) {

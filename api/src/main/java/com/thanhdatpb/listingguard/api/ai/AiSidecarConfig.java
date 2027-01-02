@@ -1,5 +1,6 @@
 package com.thanhdatpb.listingguard.api.ai;
 
+import com.thanhdatpb.listingguard.api.llm.LlmRoutePolicy;
 import com.thanhdatpb.listingguard.image.look.PictureLooker;
 import com.thanhdatpb.listingguard.image.look.SidecarPictureLooker;
 import com.thanhdatpb.listingguard.image.ocr.OcrReader;
@@ -36,6 +37,10 @@ public class AiSidecarConfig {
     @Bean
     @Conditional(Configured.class)
     SidecarClient aiSidecarClient(AiSidecarProperties properties) {
+        if (LlmRoutePolicy.stagingOnly(properties.baseUrl())) {
+            // pictures and listing text go to the sidecar
+            throw new IllegalStateException("listing-guard.ai.sidecar.base-url is the custom gateway, which is for synthetic staging only");
+        }
         SidecarClient client = new SidecarClient(properties.baseUrl(), properties.connectTimeout());
         log.info("AI sidecar configured");
         return client;

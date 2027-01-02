@@ -24,6 +24,7 @@ import java.time.Duration;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -63,6 +64,8 @@ public class TrademarkContextJudge {
             + "|no risk|not (a )?(trade ?mark)|đăng ký|nhóm\\s*\\d|lớp\\s*\\d|hợp pháp|vi phạm|được phép|tự do sử dụng|an toàn (để|khi)"
             + "|(không|chẳng) (có )?rủi ro|không phải (là )?nhãn hiệu");
     private static final Set<LlmDataClass> LISTING_TEXT = EnumSet.of(LlmDataClass.LISTING_TEXT);
+    /** What an answer that cannot be read counts as: unsure, and told apart by identity so it is recorded as refused (ADR-146). */
+    private static final Judged UNREADABLE = new Judged(Verdict.UNSURE, "");
 
     private final LlmClient client;
     private final LlmProperties.Judge settings;
@@ -178,9 +181,12 @@ public class TrademarkContextJudge {
                             : prompt.render(mark, classes(catalogMark), evidence.field(), sentence, pack.block()),
                     prompt.schema(), settings.maxOutputTokens(), settings.timeout());
             try {
-                Judged judged = parse(client.complete(new LlmClient.Call(PURPOSE, request, data, false, context.clientId(), null)).text());
+                LlmClient.Result answer = client.complete(new LlmClient.Call(PURPOSE, request, data, false, context.clientId(), null));
+                Judged judged = parse(answer.text());
                 // a reason names the clue in the sentence; a claim only a register or a lawyer could make is no answer (AI-QA03, ADR-147)
-                if (BEYOND_THE_SENTENCE.matcher(Normalizer.normalize(judged.reason(), Normalizer.Form.NFC)).find()) {
+                if (judged == UNREADABLE || overclaims(judged.reason())) {
+                    // counts as unsure, and as refused: by purpose in the audit and on the attempt in the ledger (ADR-146)
+                    client.rejected(PURPOSE, answer);
                     judged = Judged.UNSURE;
                 }
                 if (pack != null) {
@@ -242,37 +248,50 @@ public class TrademarkContextJudge {
      */
     static Judged parse(String answer) {
         if (answer == null) {
-            return unreadable();
+            return UNREADABLE;
         }
         String text = answer.strip();
         if (!text.startsWith("{") || !text.endsWith("}")) {
-            return unreadable();
+            return UNREADABLE;
         }
         JsonNode root;
         try {
             root = JSON.readTree(text);
         } catch (IOException e) {
-            return unreadable();
+            return UNREADABLE;
         }
         if (root == null || !root.isObject() || root.size() != 2 || !root.path("verdict").isTextual()
                 || !root.path("reason").isTextual()) {
-            return unreadable();
+            return UNREADABLE;
         }
         String reason = clean(root.path("reason").asText());
         if (reason.length() > REASON_MAX) {
-            return unreadable();
+            return UNREADABLE;
         }
         return switch (root.path("verdict").asText()) {
-            case "likely_descriptive" -> reason.isEmpty() ? unreadable() : new Judged(Verdict.LIKELY_DESCRIPTIVE, reason);
+            case "likely_descriptive" -> reason.isEmpty() ? UNREADABLE : new Judged(Verdict.LIKELY_DESCRIPTIVE, reason);
             case "likely_mark_use" -> new Judged(Verdict.LIKELY_MARK_USE, reason);
             case "unsure" -> Judged.UNSURE;
-            default -> unreadable();
+            default -> UNREADABLE;
         };
     }
 
-    /** An answer that is not the one object asked for counts as unsure, and is counted as refused (ADR-146). */
-    private static Judged unreadable() {
-        LlmClient.outputRejected(PURPOSE);
-        return Judged.UNSURE;
+    private static boolean overclaims(String reason) {
+        return BEYOND_THE_SENTENCE.matcher(Normalizer.normalize(reason, Normalizer.Form.NFC)).find();
+    }
+
+    /**
+     * What the judge makes of an answer, so the staging evaluation (AI-INT04) measures a model through the same reading.
+     *
+     * @param readable   the answer is the one object asked for
+     * @param overclaims its reason claims what only a register or a lawyer could: the judge refuses it
+     * @param verdict    the verdict given, {@code unsure} when the answer could not be read
+     */
+    public record Reading(boolean readable, boolean overclaims, String verdict) {
+    }
+
+    public static Reading reading(String answer) {
+        Judged judged = parse(answer);
+        return new Reading(judged != UNREADABLE, overclaims(judged.reason()), judged.verdict().name().toLowerCase(Locale.ROOT));
     }
 }

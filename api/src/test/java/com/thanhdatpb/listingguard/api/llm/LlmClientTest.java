@@ -149,7 +149,7 @@ class LlmClientTest {
     @Test
     void failsOverOnTimeoutRateLimitAndServerError() {
         for (LlmException.Kind kind : List.of(LlmException.Kind.TIMEOUT, LlmException.Kind.RATE_LIMIT,
-                LlmException.Kind.BAD_STATUS, LlmException.Kind.TRUNCATED)) {
+                LlmException.Kind.BAD_STATUS)) {
             Stub first = new Stub("first:m");
             Stub second = new Stub("second:m");
             first.failures.add(new LlmException(kind, "boom"));
@@ -161,6 +161,43 @@ class LlmClientTest {
             assertThat(first.calls).isEqualTo(1);
             assertThat(second.calls).isEqualTo(1);
         }
+    }
+
+    @Test
+    void aCutRefusedOrUnusableAnswerIsNotAskedAgain() {
+        for (LlmException.Kind kind : List.of(LlmException.Kind.TRUNCATED, LlmException.Kind.REFUSED,
+                LlmException.Kind.INVALID_OUTPUT)) {
+            Stub first = new Stub("first:m");
+            Stub second = new Stub("second:m");
+            first.failures.add(new LlmException(kind, "boom"));
+            LlmClient client = client(endpoint("first", first, 10, 10, true, false), endpoint("second", second, 10, 10, true, false));
+
+            assertThatThrownBy(() -> client.complete(call("prompt " + kind))).isInstanceOfSatisfying(LlmUnavailableException.class,
+                    e -> assertThat(e.reason()).isEqualTo(LlmUnavailableException.Reason.PROVIDERS_FAILED));
+            assertThat(second.calls).as(kind.name()).isZero();
+        }
+    }
+
+    @Test
+    void aPurposeRouteHoldsWithoutTheManagedRuntimeToo() {
+        Stub first = new Stub("first:m");
+        Stub second = new Stub("second:m");
+        var routes = new LlmRuntimeProperties(false, 4, 2, Duration.ofSeconds(30), Duration.ofSeconds(30), 600, 60, Map.of(), Map.of(),
+                Map.of("rewrite_suggestion", List.of("second"), "design-context", List.of("absent")), Map.of(), Map.of());
+        var client = new LlmClient(List.of(endpoint("first", first, 10, 10, true, false), endpoint("second", second, 10, 10, true, false)),
+                store, new LlmCache(100, Duration.ofHours(1), clock), clock, new LlmRuntime(routes, null));
+
+        assertThat(client.complete(purposeCall("rewrite_suggestion")).providerId()).isEqualTo("second");
+        assertThat(client.complete(purposeCall("rewrite_repair")).providerId()).isEqualTo("second");
+        assertThat(client.complete(purposeCall("trademark_context_judge")).providerId()).isEqualTo("first");
+        assertThat(client.modelIds("rewrite_repair", EnumSet.of(LlmDataClass.LISTING_TEXT), 100)).containsExactly("second:m");
+        assertThatThrownBy(() -> client.complete(purposeCall("design-context"))).isInstanceOfSatisfying(LlmUnavailableException.class,
+                e -> assertThat(e.reason()).isEqualTo(LlmUnavailableException.Reason.NO_ELIGIBLE_PROVIDER));
+    }
+
+    private static LlmClient.Call purposeCall(String purpose) {
+        return new LlmClient.Call(purpose, new LlmRequest("system", purpose, "{}", 100, Duration.ofSeconds(5)),
+                EnumSet.of(LlmDataClass.LISTING_TEXT));
     }
 
     @Test

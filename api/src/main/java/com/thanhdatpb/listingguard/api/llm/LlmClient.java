@@ -113,9 +113,14 @@ public final class LlmClient {
         }
     }
 
-    /** An answer, and where it came from; {@code cached} answers cost no request. */
+    /** An answer, and where it came from; {@code cached} answers cost no request. {@code receipt} is its ledger row, or null. */
     public record Result(String text, String providerId, String model, int inputTokens, int outputTokens, boolean cached,
-                         boolean usageKnown) {
+                         boolean usageKnown, LlmRuntime.Receipt receipt) {
+        public Result(String text, String providerId, String model, int inputTokens, int outputTokens, boolean cached,
+                      boolean usageKnown) {
+            this(text, providerId, model, inputTokens, outputTokens, cached, usageKnown, null);
+        }
+
         public Result(String text, String providerId, String model, int inputTokens, int outputTokens, boolean cached) {
             this(text, providerId, model, inputTokens, outputTokens, cached, true);
         }
@@ -163,6 +168,11 @@ public final class LlmClient {
         return enabled;
     }
 
+    /** The routes that may be called today, whatever data they may receive. */
+    List<Endpoint> routable() {
+        return callableToday().toList();
+    }
+
     /** The model ids of the providers that may receive these kinds of data, in the order a call tries them. */
     public List<String> modelIds(Set<LlmDataClass> data) {
         return callableToday().filter(endpoint -> endpoint.allows(data)).map(endpoint -> endpoint.provider().modelId()).toList();
@@ -171,8 +181,11 @@ public final class LlmClient {
     /** Model order that contributes to a persisted analyzer fingerprint. */
     public List<String> modelIds(String purpose, Set<LlmDataClass> data, int outputTokens) {
         List<Endpoint> allowed = callableToday().filter(endpoint -> endpoint.allows(data) && endpoint.fitsOutput(outputTokens)).toList();
-        if (runtime != null && runtime.enabled()) {
-            allowed = runtime.route(purpose, allowed).stream().filter(endpoint -> runtime.supportsOutput(endpoint, outputTokens)).toList();
+        if (runtime != null) {
+            allowed = runtime.configured(purpose, allowed);
+            if (runtime.enabled()) {
+                allowed = allowed.stream().filter(endpoint -> runtime.supportsOutput(endpoint, outputTokens)).toList();
+            }
         }
         return allowed.stream().map(endpoint -> endpoint.provider().modelId()).toList();
     }
@@ -208,9 +221,16 @@ public final class LlmClient {
                 var completion = runtime.complete(call, eligible);
                 LlmResponse response = completion.response();
                 return new Result(response.text(), completion.endpoint().id(), completion.endpoint().provider().modelId(),
-                        response.inputTokens(), response.outputTokens(), false, response.usageKnown());
+                        response.inputTokens(), response.outputTokens(), false, response.usageKnown(), completion.receipt());
             } catch (LlmException e) {
                 throw new LlmUnavailableException(LlmUnavailableException.Reason.PROVIDERS_FAILED);
+            }
+        }
+        if (runtime != null) {
+            eligible = runtime.configured(call.purpose(), eligible);
+            if (eligible.isEmpty()) {
+                audit(call, "-", "-", "SKIPPED:NO_ELIGIBLE_PROVIDER", 0, 0);
+                throw new LlmUnavailableException(LlmUnavailableException.Reason.NO_ELIGIBLE_PROVIDER);
             }
         }
         if (call.contextLimit() != null && (call.contextLimit() <= 0 || !usage.reserve("context:" + call.tenant(),
@@ -250,7 +270,18 @@ public final class LlmClient {
             } catch (LlmException e) {
                 failed = true;
                 coolDown(endpoint, e);
-                audit(call, endpoint.id(), model, "FAILED:" + e.kind(), 0, 0);
+                // a refused answer still used tokens
+                var spent = e.usage();
+                boolean counted = spent != null && spent.inputTokens() != null && spent.outputTokens() != null;
+                if (counted) {
+                    usage.addTokens(endpoint.id(), day, spent.inputTokens(), spent.outputTokens());
+                }
+                audit(call, endpoint.id(), model, "FAILED:" + e.kind(), counted ? spent.inputTokens() : 0,
+                        counted ? spent.outputTokens() : 0);
+                if (!LlmRuntime.retryable(e.kind())) {
+                    // a refused, cut or unusable answer is not asked again elsewhere: that costs twice and goes around the refusal
+                    break;
+                }
             } catch (RuntimeException e) {
                 failed = true;
                 audit(call, endpoint.id(), model, "FAILED:ERROR", 0, 0);
@@ -380,9 +411,15 @@ public final class LlmClient {
                 && (account == null || usage.reserve(account.key(), day, account.requestsPerDay()));
     }
 
-    /** A model answer that the caller's schema or validator refused (ADR-146): counted by purpose, never with the answer. */
-    public static void outputRejected(String purpose) {
+    /**
+     * A model answer that the caller's schema or validator refused (ADR-146): counted by purpose, never with the answer, and marked
+     * in the ledger when the answer has a row there.
+     */
+    public void rejected(String purpose, Result result) {
         audit.info("llm_output purpose={} outcome=SCHEMA_REJECTED", purpose);
+        if (runtime != null && result.receipt() != null) {
+            runtime.rejected(result.receipt(), "SCHEMA_REJECTED");
+        }
     }
 
     /** One line per attempt of the two paths (ADR-036 item 7): who received which kinds of data, and what came of it. Never content. */

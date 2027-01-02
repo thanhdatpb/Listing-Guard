@@ -7,3 +7,5 @@ listing-guard:
     runtime:
       concurrency: ${LISTING_GUARD_LLM_RUNTIME_CONCURRENCY:2}
       max-attempts: 1
+      # Room for one approved evaluation run; its approval file holds the run's own budget (AI-INT04).
+      requests-per-day: ${LISTING_GUARD_LLM_RUNTIME_REQUESTS_PER_DAY:800}
