@@ -36,8 +36,8 @@ class WorkspaceComposeFlagsTest {
             assertThat(read("deploy/env.prod.example")).as(flag).contains(flag + "=");
             // the e-mails need SMTP, and the pictures (ADR-081) a folder and its backup: neither example turns them on, nor the design check
             // (ADR-111), which keeps its pictures there too, or its evidence (AI-MM01), nor the objects and logos looked for in pictures (ADR-112, ADR-118), nor
-            // what was taken down (ADR-119)
-            if (!flag.endsWith("_EMAIL_ENABLED") && !flag.equals("LISTING_GUARD_WORKSPACE_ASSETS_ENABLED")
+            // what was taken down (ADR-119), nor the Copilot (ADR-149), which is turned on nowhere until its answers have been judged
+            if (!flag.endsWith("_EMAIL_ENABLED") && !flag.equals("LISTING_GUARD_WORKSPACE_ASSETS_ENABLED") && !flag.equals("LISTING_GUARD_WORKSPACE_COPILOT_ENABLED")
                     && !flag.equals("LISTING_GUARD_WORKSPACE_DESIGN_CHECK_ENABLED") && !flag.equals("LISTING_GUARD_WORKSPACE_DESIGN_CHECK_EVIDENCE_ENABLED")
                     && !flag.equals("LISTING_GUARD_WORKSPACE_DESIGN_OBJECTS_ENABLED")
                     && !flag.equals("LISTING_GUARD_WORKSPACE_LOGO_GALLERY_ENABLED") && !flag.equals("LISTING_GUARD_WORKSPACE_TAKEDOWNS_ENABLED")) {

@@ -25,6 +25,7 @@ import type { Move } from './tools';
 import './listing.css';
 
 const DesignPanel = lazy(() => import('../design/panel'));
+const Copilot = lazy(() => import('./copilot'));
 
 type Span = { start: number; end: number; severity: string };
 type Spans = Record<string, Record<string, Span[]>>;
@@ -585,6 +586,8 @@ export default function ListingScreen({ t, csrf }: { t: Translate; csrf: string 
             changed={() => { void client.invalidateQueries({ queryKey: ['listing', 'findings', id] }); }} />} />}
         {!entry.draft && entry.data?.newRisk && <p className="files-warn">{t('app.listing.findings.new')} {row.editable && <button type="button" className={button} disabled={acknowledge.isPending}
           onClick={() => acknowledge.mutate(rowId)}>{t('app.listing.ack')}</button>}</p>}
+        {page.can.copilot && <Suspense fallback={null}><Copilot key={rowId + ':' + row.version} id={page.id} rowId={rowId} sku={row.sku} version={row.version} csrf={csrf}
+          t={t} dirty={dirty} /></Suspense>}
       </section>;
     })}
     <Suspense fallback={null}><DesignPanel key={page.id} id={page.id} csrf={csrf} t={t} stamp={view.dataUpdatedAt}

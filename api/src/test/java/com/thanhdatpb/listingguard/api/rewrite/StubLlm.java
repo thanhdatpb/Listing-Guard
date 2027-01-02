@@ -7,6 +7,7 @@ import com.thanhdatpb.listingguard.rag.llm.LlmException;
 import com.thanhdatpb.listingguard.rag.llm.LlmProvider;
 import com.thanhdatpb.listingguard.rag.llm.LlmRequest;
 import com.thanhdatpb.listingguard.rag.llm.LlmResponse;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -22,6 +23,8 @@ public final class StubLlm implements LlmProvider {
     private volatile String answer = NONE;
     private volatile LlmException failure;
     private volatile int generation;
+    private volatile Duration pause = Duration.ZERO;
+    private volatile Runnable meanwhile;
     private final List<LlmRequest> requests = new CopyOnWriteArrayList<>();
 
     /**
@@ -36,6 +39,18 @@ public final class StubLlm implements LlmProvider {
     @Override
     public LlmResponse complete(LlmRequest request) {
         requests.add(request);
+        Runnable action = meanwhile;
+        if (action != null) {
+            action.run();
+        }
+        if (!pause.isZero()) {
+            try {
+                Thread.sleep(pause);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new LlmException(LlmException.Kind.TIMEOUT, "stub interrupted");
+            }
+        }
         if (failure != null) {
             throw failure;
         }
@@ -55,10 +70,24 @@ public final class StubLlm implements LlmProvider {
         generation++;
     }
 
-    /** No candidates, no failure, no remembered request. */
+    /** From now on take this long before answering, as a provider that hangs does; an interrupted wait is a timeout. */
+    public void slow(Duration wait) {
+        pause = wait;
+        generation++;
+    }
+
+    /** From now on run {@code action} while the model is answering: what changes meanwhile is what the caller has to look at again. */
+    public void during(Runnable action) {
+        meanwhile = action;
+        generation++;
+    }
+
+    /** No candidates, no failure, no delay, no remembered request. */
     public void reset() {
         generation++;
         failure = null;
+        pause = Duration.ZERO;
+        meanwhile = null;
         answer = NONE;
         requests.clear();
     }

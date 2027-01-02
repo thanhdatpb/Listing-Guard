@@ -156,6 +156,10 @@ public class WorkspaceAccess {
         }
         Optional<SellerAccount> found = accounts.find(actor.clientId(), id);
         ProjectAccess rules = projects();
+        if (rules != null) {
+            // what the next permission check of a listing of this shop would read again
+            found.ifPresent(account -> rules.remember(actor, account.id(), account.projectId()));
+        }
         return found.filter(account -> sees(actor, account));
     }
 

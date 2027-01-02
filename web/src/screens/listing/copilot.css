@@ -1,0 +1,16 @@
+/* The Copilot of a row (ADR-149), in the card of its findings. Long marks, addresses and words break instead of widening the column. */
+.copilot { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
+.copilot > .btn { justify-self: start; }
+.copilot .btn { max-width: 100%; text-align: start; }
+.copilot p { margin: 0; }
+.copilot h3, .copilot h4 { margin: 0; font-size: 14px; font-weight: 600; }
+.copilot ul { display: grid; gap: 4px; margin: 0; padding-inline-start: var(--space-4); }
+.copilot .copilot-evidence { padding-inline-start: 0; list-style: none; }
+/* a link inside a line of text is told by more than its colour */
+.copilot-evidence a { text-decoration: underline; }
+.copilot-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.copilot-questions { display: grid; gap: 4px; }
+.copilot-answer { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.copilot-refs { display: flex; flex-wrap: wrap; gap: 4px; }
+.copilot-ref { min-width: 28px; min-height: 28px; padding: 0 6px; font-size: 12px; color: var(--ink); background: var(--surface-0); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.copilot-option { display: grid; gap: 4px; }

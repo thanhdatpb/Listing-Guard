@@ -54,6 +54,9 @@ Quota client mặc định 20 lượt mỗi ngày UTC, đặt bằng
 cho cả giải thích listing và thiết kế, kể cả khi API khởi động lại. Mỗi lượt gọi provider, gồm cả failover, dùng một đơn vị.
 `LISTING_GUARD_LLM_CONTEXT_MAX_CATALOG_AGE_DAYS` mặc định 45 ngày.
 
+Copilot của một listing ([ADR-149](../adr/ADR-149-read-only-listing-copilot.md), mặc định tắt) đi cùng cửa này qua `ListingExplanation` cho các finding nhãn
+hiệu đã lưu: cùng danh sách tenant, quota và purpose `listing-context`; model không nhận chữ của listing.
+
 Request không dùng cache câu trả lời. Usage của phản hồi nhận được gồm model, token input/output, độ trễ
 và USD ước tính nếu khớp model được cấu hình qua `LISTING_GUARD_LLM_CONTEXT_PRICED_MODEL`,
 `LISTING_GUARD_LLM_CONTEXT_INPUT_USD_PER_MILLION` và `LISTING_GUARD_LLM_CONTEXT_OUTPUT_USD_PER_MILLION`.

@@ -708,6 +708,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-api/listings/{id}/copilot/{rowId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["copilotQuestions"];
+        put?: never;
+        post: operations["askCopilot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-api/listings/{id}/columns": {
         parameters: {
             query?: never;
@@ -3676,6 +3692,57 @@ export interface components {
             /** Format: int32 */
             replaced: number;
         };
+        CopilotQuestion: {
+            /** @enum {string} */
+            action: "WHY_REVIEW" | "POLICY_QUESTION" | "TRADEMARK_SUMMARY" | "NEXT_ACTIONS" | "REWRITE_PREVIEW";
+            /** @enum {string|null} */
+            topic: "ORDINARY_USAGE" | "BRAND_REFERENCE" | "PRODUCT_RELEVANCE" | "PRINTED_TEXT" | "EVIDENCE_GAP" | "TAKEDOWN" | "REMEDIATION" | null;
+        };
+        AppResponseCopilotAnswer: {
+            data: components["schemas"]["CopilotAnswer"];
+            meta: components["schemas"]["Meta"];
+        };
+        CopilotAnswer: {
+            /** @enum {string} */
+            action: "WHY_REVIEW" | "POLICY_QUESTION" | "TRADEMARK_SUMMARY" | "NEXT_ACTIONS" | "REWRITE_PREVIEW";
+            /** @enum {string} */
+            state: "ANSWERED" | "NOTHING_FOUND" | "NOT_CHECKED" | "CHANGED" | "UNAVAILABLE";
+            note: string | null;
+            risk: components["schemas"]["ListingPageRisk"];
+            /** @enum {string} */
+            ai: "ASSISTED" | "SERVER" | "FALLBACK";
+            aiNote: string;
+            sections: components["schemas"]["CopilotSection"][];
+            evidence: components["schemas"]["CopilotReference"][];
+            missingEvidence: string[];
+            uncertainty: string[];
+            nextActions: string[];
+            rewrites: components["schemas"]["CopilotRewrite"][];
+            disclaimer: string;
+        };
+        CopilotReference: {
+            id: string;
+            label: string;
+            url: string | null;
+        };
+        CopilotRewrite: {
+            title: string | null;
+            tags: components["schemas"]["CopilotTagChange"][];
+            newWords: string[];
+        };
+        CopilotSection: {
+            title: string;
+            lines: string[];
+            references: string[];
+        };
+        CopilotTagChange: {
+            from: string;
+            to: string;
+        };
+        ListingPageRisk: {
+            code: string;
+            label: string;
+        };
         ListingColumnsChange: {
             columns: string[];
         };
@@ -3805,10 +3872,6 @@ export interface components {
             mark: string;
             markLabel: string;
             editable: boolean;
-        };
-        ListingPageRisk: {
-            code: string;
-            label: string;
         };
         ListingPageRow: {
             id: string;
@@ -5807,6 +5870,7 @@ export interface components {
             images: boolean;
             delete: boolean;
             preview: boolean;
+            copilot: boolean;
         };
         ListingPageColumn: {
             key: string;
@@ -6279,6 +6343,23 @@ export interface components {
         ListingPair: {
             header: string;
             value: string;
+        };
+        AppResponseCopilotPanel: {
+            data: components["schemas"]["CopilotPanel"];
+            meta: components["schemas"]["Meta"];
+        };
+        CopilotPanel: {
+            risk: components["schemas"]["ListingPageRisk"];
+            checkedAt: string | null;
+            questions: components["schemas"]["CopilotSuggestion"][];
+            disclaimer: string;
+        };
+        CopilotSuggestion: {
+            /** @enum {string} */
+            action: "WHY_REVIEW" | "POLICY_QUESTION" | "TRADEMARK_SUMMARY" | "NEXT_ACTIONS" | "REWRITE_PREVIEW";
+            /** @enum {string|null} */
+            topic: "ORDINARY_USAGE" | "BRAND_REFERENCE" | "PRODUCT_RELEVANCE" | "PRINTED_TEXT" | "EVIDENCE_GAP" | "TAKEDOWN" | "REMEDIATION" | null;
+            label: string;
         };
         AppResponseListingChildren: {
             data: components["schemas"]["ListingChildren"];
@@ -8593,6 +8674,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppResponseListingCustomizeAnswer"];
+                };
+            };
+        };
+    };
+    copilotQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                rowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseCopilotPanel"];
+                };
+            };
+        };
+    };
+    askCopilot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                rowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopilotQuestion"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppResponseCopilotAnswer"];
                 };
             };
         };

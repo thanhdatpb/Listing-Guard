@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
@@ -49,13 +50,26 @@ class ReviewKnowledgeEvidence {
             String brand = topic == Topic.BRAND_REFERENCE ? exactBrands.get(fact.address()) : null;
             Reading reading = byQuery.computeIfAbsent(new Query(topic, brand),
                     key -> read(scope, product, key.topic(), key.brand()));
-            String guidance = sentences.get(locale, "review.knowledge." + (reading.status() == Status.READY ? topic : reading.status()));
-            var citations = reading.citations().stream().map(citation -> new KnowledgeCitation(
-                    citation.chunkId(), citation.documentId(), citation.version(), citation.domain(), citation.authority(),
-                    citation.disposition(), citation.sourceHash())).toList();
-            results.add(new KnowledgeAdvice(fact.address(), reading.status(), topic, guidance, true, citations));
+            results.add(advice(fact.address(), reading, topic, locale));
         }
         return List.copyOf(results);
+    }
+
+    /** What the reviewed knowledge says about a topic a person asked about, for the project of a listing they see (AI-CP01); empty while reading is off. */
+    Optional<KnowledgeAdvice> topic(UUID tenant, UUID project, String marketplace, Topic topic, Locale locale) {
+        if (!enabled) {
+            return Optional.empty();
+        }
+        return Optional.of(advice(null, read(new Scope(tenant, project, marketplace), null, topic, null), topic, locale));
+    }
+
+    /** The server's sentence and the reference of each source: never the title or the text of a document. */
+    private KnowledgeAdvice advice(ListingReviewResponse.FeedbackAddress finding, Reading reading, Topic topic, Locale locale) {
+        String guidance = sentences.get(locale, "review.knowledge." + (reading.status() == Status.READY ? topic : reading.status()));
+        var citations = reading.citations().stream().map(citation -> new KnowledgeCitation(
+                citation.chunkId(), citation.documentId(), citation.version(), citation.domain(), citation.authority(),
+                citation.disposition(), citation.sourceHash())).toList();
+        return new KnowledgeAdvice(finding, reading.status(), topic, guidance, true, citations);
     }
 
     private Reading read(Scope scope, String product, Topic topic, String brand) {

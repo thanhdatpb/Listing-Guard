@@ -190,8 +190,18 @@ public class ContextIntelligence {
         return advise(tenant, locale, evidence, "design-context");
     }
 
+    /** Whether a model may be asked about this tenant's findings: the tenant is listed and a provider may receive listing text. */
+    boolean allows(UUID tenant) {
+        return tenants.contains(tenant) && client.canServe(DATA);
+    }
+
+    /** The server's own sentences about the evidence, with no model, permit or budget: every finding is uncertain and a person's to review (AI-CP01). */
+    ContextAdvisory describe(Locale locale, Supplier<Input> evidence) {
+        return fallback(Status.NOT_NEEDED, evidence.get(), locale, null);
+    }
+
     private ContextAdvisory advise(UUID tenant, Locale locale, Supplier<Input> evidence, String purpose) {
-        if (!tenants.contains(tenant) || !client.canServe(DATA)) {
+        if (!allows(tenant)) {
             return result(Status.DISABLED, null);
         }
         if (!permits.tryAcquire()) {

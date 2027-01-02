@@ -158,12 +158,35 @@ public class ListingPageScreen {
                 .flatMap(listing -> access.account(actor, listing.accountId()).map(account -> new FoundListing(actor, listing, account)));
     }
 
-    /** The page of the set the listing is in, or of the listing itself; empty for a listing the person may not see. */
-    public Optional<ListingPageView> page(Viewer viewer, UUID id) {
-        return find(viewer, id).map(this::page);
+    /**
+     * The listing {@code rowId} of the set {@code id} is in, or {@code id} itself, with its shop, for a request about one row: both listings in one statement and
+     * the shop in one, so that an answer which also asks a model stays within the budget. The members of a set are those of {@code familyOf}.
+     */
+    Optional<FoundListing> findRow(Viewer viewer, UUID id, UUID rowId) {
+        Actor actor = viewer.actor();
+        Map<UUID, Listing> two = listings.findMany(actor.clientId(), List.of(id, rowId));
+        Listing head = two.get(id);
+        Listing row = two.get(rowId);
+        if (head == null || row == null) {
+            return Optional.empty();
+        }
+        // the shop says whether the person sees the row: a member of the set is of the same shop
+        return access.account(actor, row.accountId()).filter(account -> id.equals(rowId) || inSet(head, row, account))
+                .map(account -> new FoundListing(actor, row, account));
     }
 
-    private ListingPageView page(Found found) {
+    private static boolean inSet(Listing head, Listing row, SellerAccount account) {
+        String parent = head.parentSku() != null ? head.parentSku() : head.sku();
+        return "AMAZON".equals(account.marketplace().name()) && head.accountId().equals(row.accountId())
+                && (parent.equals(row.sku()) || parent.equals(row.parentSku()));
+    }
+
+    /** The page of the set the listing is in, or of the listing itself; empty for a listing the person may not see. */
+    public Optional<ListingPageView> page(Viewer viewer, UUID id) {
+        return find(viewer, id).map(found -> page(found, viewer.trademarkReviewer()));
+    }
+
+    private ListingPageView page(Found found, boolean reviewer) {
         Actor actor = found.actor();
         Family family = found.family();
         Listing head = family.parent() != null ? family.parent() : family.children().get(0);
@@ -202,7 +225,9 @@ public class ListingPageScreen {
                 adding != null && adding.mayAdd(actor, family),
                 adding != null && !family.orphan() && !family.children().isEmpty() && access.canEdit(actor, family.accountId(), parent.ownerAccountId()),
                 assets.getIfAvailable() != null, found.single() && access.canChangeOwner(actor, found.account().id()),
-                environment.getProperty(ListingPreviewScreen.FLAG, Boolean.class, false));
+                environment.getProperty(ListingPreviewScreen.FLAG, Boolean.class, false),
+                // the Copilot answers no trademark reviewer: its routes are not on their list
+                !reviewer && environment.getProperty(CopilotScreen.FLAG, Boolean.class, false));
         Links links = new Links(AppWebRoutes.LISTINGS.path(), exportAddress(), changesAddress());
         return new ListingPageView(rootId.toString(), found.single() ? "SINGLE" : "SET", family.parentSku() == null ? head.sku() : family.parentSku(),
                 parent == null ? head.title() : parent.title(), header, whole(rows), gate,
@@ -368,7 +393,7 @@ public class ListingPageScreen {
     }
 
     /** The Nice classes this listing is checked with and where they came from (ADR-134); null while none are determined. */
-    private String classesLine(Actor actor, SellerAccount account, Listing listing) {
+    String classesLine(Actor actor, SellerAccount account, Listing listing) {
         AuditContexts contexts = auditContexts.getIfAvailable();
         if (contexts == null || !trademarks.reducesNoise()) {
             return null;

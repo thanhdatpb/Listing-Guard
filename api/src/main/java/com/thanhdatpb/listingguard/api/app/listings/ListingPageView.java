@@ -99,11 +99,11 @@ public record ListingPageView(String id, String kind, String sku, String title, 
     /**
      * What the person may do on this page. {@code status}: they may move it between a draft and ready to export; not for a draft in a project that reviews, which
      * is sent for review instead (ADR-072). {@code images}: the pictures of listings are kept, so the way to them is shown. {@code delete}: the person may delete
-     * this listing (one that stands alone). {@code preview}: the tab "Xem trước" is on (ADR-121).
+     * this listing (one that stands alone). {@code preview}: the tab "Xem trước" is on (ADR-121). {@code copilot}: the Copilot of a row may be asked (ADR-149).
      */
     @Schema(name = "ListingPageCan")
     public record Can(boolean edit, boolean status, boolean owner, boolean openGate, boolean copy, boolean export, boolean check, boolean customize, boolean add,
-                      boolean stop, boolean images, boolean delete, boolean preview) {
+                      boolean stop, boolean images, boolean delete, boolean preview, boolean copilot) {
     }
 
     /** Where the buttons lead: the list the person came from, and the pages that are not built yet. */
