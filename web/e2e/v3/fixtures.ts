@@ -124,8 +124,33 @@ export const listingPage = {
   columns: [column('item_name', 'Title', true), column('color', 'Màu'), column('size', 'Size'), column('price', 'Giá')],
   rows: [{ ...pageRow('JRS-0412', '', '', '', true), id: 'jrs' }, pageRow('JRS-0412-S-RD', 'Red', 'S', '$24.99'), pageRow('JRS-0412-M-RD', 'Red', 'M', '$24.99'), pageRow('JRS-0412-L-RD', 'Red', 'L', '$26.99'),
     pageRow('JRS-0412-S-BK', 'Black', 'S', '$24.99'), pageRow('JRS-0412-M-BK', 'Black', 'M', '$24.99'), pageRow('JRS-0412-L-BK', 'Black', 'L', '$26.99')],
-  can: { edit: true, status: false, owner: false, openGate: false, copy: true, export: true, check: true, customize: true, add: true, stop: false, images: true, delete: false, preview: true },
+  can: { edit: true, status: false, owner: false, openGate: false, copy: true, export: true, check: true, customize: true, add: true, stop: false, images: true, delete: false, preview: true, copilot: true },
   focus: null, links: { back: '/app/listings', export: '/app/export/sets', changes: '/app/export/changes' }, marketplace: null, owners: [], choices: [], titleColumn: 'item_name',
+};
+
+// the Copilot of a row (ADR-149): made-up questions and one answer, as the server would word them
+const copilotDisclaimer = 'Nội dung này đọc lại kết quả lần rà gần nhất. Đây không phải tư vấn pháp lý và không phê duyệt việc đăng bán.';
+export const copilotPanel = {
+  risk: risk('FIX', 'Cần sửa ngay'), checkedAt: '02/12 09:15', disclaimer: copilotDisclaimer,
+  questions: [
+    { action: 'WHY_REVIEW', topic: null, label: 'Vì sao dòng này có nhãn đó?' },
+    { action: 'TRADEMARK_SUMMARY', topic: null, label: 'Tóm tắt các phát hiện nhãn hiệu' },
+    { action: 'NEXT_ACTIONS', topic: null, label: 'Nên làm gì tiếp?' },
+    { action: 'REWRITE_PREVIEW', topic: null, label: 'Xem thử cách viết khác' },
+    { action: 'POLICY_QUESTION', topic: 'BRAND_REFERENCE', label: 'Chữ này có thể bị hiểu là nhắc đến thương hiệu không?' },
+    { action: 'POLICY_QUESTION', topic: 'EVIDENCE_GAP', label: 'Còn phải kiểm chứng bằng chứng nào?' },
+  ],
+};
+export const copilotAnswer = {
+  action: 'WHY_REVIEW', state: 'ANSWERED', note: null, risk: risk('FIX', 'Cần sửa ngay'), ai: 'FALLBACK', aiNote: 'Mô hình AI không phản hồi, nên hiện phần chữ của máy chủ.',
+  sections: [{ title: 'Lần rà đã lưu tìm thấy gì', references: ['F1'],
+    lines: ['Phát hiện cần sửa ngay: 1. Phát hiện nên xem: 0.', 'Cần sửa ngay · Title: Từ “Sunvale” trùng với nhãn hiệu “SUNVALE” trong danh mục tham chiếu.'] }],
+  evidence: [
+    { id: 'F1', label: 'Cần sửa ngay · Title · SUNVALE · Danh mục · số serial 00000001', url: 'https://tsdr.uspto.gov/#caseNumber=00000001' },
+    { id: 'P1', label: 'Trang chính sách chính thức (bản đã đọc 2026-12-01)', url: 'https://example.test/seller-policy/intellectual-property-of-others-and-counterfeit-listings' },
+  ],
+  missingEvidence: ['Phạm vi sử dụng của nhãn hiệu cần người có thẩm quyền xem.'], uncertainty: ['Đây là hướng dẫn chung, không phải kết luận về listing này.'],
+  nextActions: ['Đọc chính sách chính thức của sàn cho sản phẩm này.', 'Rà lại.'], rewrites: [], disclaimer: copilotDisclaimer,
 };
 
 // the drawer of the first row of the list: the same page, with the row of that listing

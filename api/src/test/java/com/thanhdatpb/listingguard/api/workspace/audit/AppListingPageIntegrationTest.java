@@ -89,6 +89,9 @@ class AppListingPageIntegrationTest extends FamilyBase {
         }
         assertThat(page.path("can").path("edit").asBoolean()).isTrue();
         assertThat(page.path("can").path("owner").asBoolean()).isFalse();
+        // the Copilot (AI-CP01) is off unless its flag is set: no button on the page and no address behind it
+        assertThat(page.path("can").path("copilot").asBoolean()).isFalse();
+        assertThat(read(w.seller(), "/app-api/listings/" + set.get(0).id() + "/copilot/" + set.get(0).id()).getStatus()).isEqualTo(404);
         // the page of a parent answers the same as the page of its child, without a focus
         JsonNode root = data(w.seller(), "/app-api/listings/" + set.get(0).id());
         assertThat(root.path("focus").isNull()).isTrue();

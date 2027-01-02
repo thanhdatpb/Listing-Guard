@@ -52,6 +52,7 @@ async function serve(page: Page, role: Role, locale: Locale, baseURL: string, pe
     if (path === '/listings') return data(fixtures.listings);
     if (path === '/listings/jrs') return data(peeking ? fixtures.peekPage : fixtures.listingPage);
     if (path === '/listings/jrs/findings/jrs') return data(fixtures.peekFindings);
+    if (path === '/listings/jrs/copilot/jrs') return data(post ? fixtures.copilotAnswer : fixtures.copilotPanel);
     if (path === '/listings/jrs/history') return data(fixtures.peekHistory);
     if (path === '/check/keywords/history') return data(fixtures.keywordPast);
     if (path.startsWith('/check/keywords/k/phrase/')) return data(fixtures.keywordDetail);
@@ -415,6 +416,32 @@ test('trademark investigator sees assigned projects, searches alerts and reports
   await page.goto('/app/export');
   await expect(page.getByRole('heading', { name: (await messages('vi'))['app.web.forbidden'] })).toBeVisible();
 });
+
+for (const size of sizes) {
+  test(`the Copilot of a row answers with evidence and fits at ${size.width}px`, async ({ page, baseURL }) => {
+    await page.setViewportSize(size);
+    await page.addInitScript({ path: axePath });
+    await serve(page, 'seller', 'vi', baseURL!);
+    const words = await messages('vi');
+    await page.goto('/app/listings/jrs');
+    await page.locator('#row-jrs').getByRole('button', { name: words['app.listing.findings.show'] }).click();
+    await page.getByRole('button', { name: `${words['app.copilot.open']}: JRS-0412` }).click();
+    await page.getByRole('button', { name: 'Vì sao dòng này có nhãn đó?' }).click();
+    const copilot = page.getByRole('region', { name: `${words['app.copilot.title']}: JRS-0412` });
+    await expect(copilot.getByRole('link', { name: `${words['app.copilot.opensource']}: F1` })).toHaveAttribute('rel', 'noopener noreferrer');
+    await copilot.getByRole('button', { name: `${words['app.copilot.head.evidence']} F1` }).click();
+    await expect(copilot.locator('li#copilot-jrs-F1')).toBeFocused();
+    await page.evaluate(() => document.fonts.ready);
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(page.locator('html')).toHaveCSS('background-color', themes[colorScheme]);
+      await audit(page, size.width, colorScheme);
+      if (process.env.LG_V3_SHOTS_DIR) {
+        await page.screenshot({ path: `${process.env.LG_V3_SHOTS_DIR}/copilot-${size.width}-vi-${colorScheme}.png`, fullPage: true, animations: 'disabled', caret: 'hide' });
+      }
+    }
+  });
+}
 
 for (const size of sizes) {
   test(`Quick Check rewrite is opt-in and fits at ${size.width}px`, async ({ page, baseURL }) => {

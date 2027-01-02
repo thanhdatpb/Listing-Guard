@@ -1691,6 +1691,84 @@
         }
       }
     },
+    "/app-api/listings/{id}/copilot/{rowId}" : {
+      "get" : {
+        "tags" : [ "app-api-copilot-controller" ],
+        "operationId" : "copilotQuestions",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "rowId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseCopilotPanel"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "app-api-copilot-controller" ],
+        "operationId" : "askCopilot",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "rowId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CopilotQuestion"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseCopilotAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/listings/{id}/columns" : {
       "post" : {
         "tags" : [ "app-api-listing-tools-controller" ],
@@ -8792,6 +8870,171 @@
           }
         }
       },
+      "CopilotQuestion" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string",
+            "enum" : [ "WHY_REVIEW", "POLICY_QUESTION", "TRADEMARK_SUMMARY", "NEXT_ACTIONS", "REWRITE_PREVIEW" ]
+          },
+          "topic" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "ORDINARY_USAGE", "BRAND_REFERENCE", "PRODUCT_RELEVANCE", "PRINTED_TEXT", "EVIDENCE_GAP", "TAKEDOWN", "REMEDIATION" ]
+          }
+        }
+      },
+      "AppResponseCopilotAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/CopilotAnswer"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "CopilotAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string",
+            "enum" : [ "WHY_REVIEW", "POLICY_QUESTION", "TRADEMARK_SUMMARY", "NEXT_ACTIONS", "REWRITE_PREVIEW" ]
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "ANSWERED", "NOTHING_FOUND", "NOT_CHECKED", "CHANGED", "UNAVAILABLE" ]
+          },
+          "note" : {
+            "type" : [ "string", "null" ]
+          },
+          "risk" : {
+            "$ref" : "#/components/schemas/ListingPageRisk"
+          },
+          "ai" : {
+            "type" : "string",
+            "enum" : [ "ASSISTED", "SERVER", "FALLBACK" ]
+          },
+          "aiNote" : {
+            "type" : "string"
+          },
+          "sections" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CopilotSection"
+            }
+          },
+          "evidence" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CopilotReference"
+            }
+          },
+          "missingEvidence" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "uncertainty" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "nextActions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "rewrites" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CopilotRewrite"
+            }
+          },
+          "disclaimer" : {
+            "type" : "string"
+          }
+        }
+      },
+      "CopilotReference" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "CopilotRewrite" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : [ "string", "null" ]
+          },
+          "tags" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CopilotTagChange"
+            }
+          },
+          "newWords" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "CopilotSection" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "references" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "CopilotTagChange" : {
+        "type" : "object",
+        "properties" : {
+          "from" : {
+            "type" : "string"
+          },
+          "to" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ListingPageRisk" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        }
+      },
       "ListingColumnsChange" : {
         "type" : "object",
         "properties" : {
@@ -9155,17 +9398,6 @@
           },
           "editable" : {
             "type" : "boolean"
-          }
-        }
-      },
-      "ListingPageRisk" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "string"
-          },
-          "label" : {
-            "type" : "string"
           }
         }
       },
@@ -15015,6 +15247,9 @@
           },
           "preview" : {
             "type" : "boolean"
+          },
+          "copilot" : {
+            "type" : "boolean"
           }
         }
       },
@@ -16415,6 +16650,53 @@
             "type" : "string"
           },
           "value" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppResponseCopilotPanel" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/CopilotPanel"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          }
+        }
+      },
+      "CopilotPanel" : {
+        "type" : "object",
+        "properties" : {
+          "risk" : {
+            "$ref" : "#/components/schemas/ListingPageRisk"
+          },
+          "checkedAt" : {
+            "type" : [ "string", "null" ]
+          },
+          "questions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CopilotSuggestion"
+            }
+          },
+          "disclaimer" : {
+            "type" : "string"
+          }
+        }
+      },
+      "CopilotSuggestion" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string",
+            "enum" : [ "WHY_REVIEW", "POLICY_QUESTION", "TRADEMARK_SUMMARY", "NEXT_ACTIONS", "REWRITE_PREVIEW" ]
+          },
+          "topic" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "ORDINARY_USAGE", "BRAND_REFERENCE", "PRODUCT_RELEVANCE", "PRINTED_TEXT", "EVIDENCE_GAP", "TAKEDOWN", "REMEDIATION" ]
+          },
+          "label" : {
             "type" : "string"
           }
         }

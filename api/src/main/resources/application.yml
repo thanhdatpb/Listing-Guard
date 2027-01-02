@@ -75,6 +75,11 @@ listing-guard:
     # default; it needs the listing page and the families. Off: no tab, and its API and its frame (/app/preview-frame) are a 404. It reads only.
     listing-preview:
       enabled: ${LISTING_GUARD_WORKSPACE_LISTING_PREVIEW_ENABLED:false}
+    # ADR-149: the Copilot of a row on the page of a listing. Fixed questions answered from the stored check of the row and reviewed knowledge; off by default,
+    # needs the listing page and the families. A model words an explanation only for a tenant named in listing-guard.llm.context.tenants, with a provider that
+    # allows LISTING_TEXT, and a rewrite preview needs listing-guard.llm.rewrite.enabled besides. Off: no panel and its routes are a 404. It changes no listing.
+    copilot:
+      enabled: ${LISTING_GUARD_WORKSPACE_COPILOT_ENABLED:false}
     # ADR-111: "Kiểm thiết kế", a design picture checked before any listing exists, and the project role DESIGNER. Off by default; on, it needs the pictures
     # (assets above, with their folder), the projects and the background audit, or the application does not start. Off: no menu entry and /app-api/design-checks is a 404.
     design-check:
