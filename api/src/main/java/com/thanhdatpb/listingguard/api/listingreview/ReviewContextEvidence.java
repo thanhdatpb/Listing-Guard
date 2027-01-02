@@ -156,6 +156,11 @@ class ReviewContextEvidence {
                 () -> knowledge.reading(client, marketplace, productType, snapshot, exactBrands, locale));
     }
 
+    /** Official policy pages of the verified retrieval snapshot, for a person to read; empty while reading them is off or nothing is ready. */
+    List<PolicySource> policies(String marketplace, Locale locale) {
+        return policyReadingEnabled ? policyReading(marketplace, locale) : List.of();
+    }
+
     /** The serial number of a record the served catalog confirmed; null when none of its sources is a USPTO one. */
     private static String serial(List<String> sources) {
         return sources.stream().map(SERIAL::matcher).filter(Matcher::matches).map(match -> match.group(1)).findFirst().orElse(null);
