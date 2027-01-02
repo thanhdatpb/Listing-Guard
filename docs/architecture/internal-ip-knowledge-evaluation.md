@@ -77,4 +77,46 @@ Giới hạn: fixture được viết cùng lúc với cách xếp hạng nên c
 có tri thức thật; đo cục bộ, chưa đo VPS hay tải đồng thời. Trên bộ này `HYBRID` không hơn `SEMANTIC`. Kết quả chưa đủ
 để đổi mặc định.
 
+## AI-KB03 · v3: trước và sau
+
+Bộ [knowledge/v3](../../eval/listing/knowledge/v3/) có 73 tài liệu tổng hợp và 20 truy vấn theo loại: khớp chính xác,
+biến thể từ, diễn đạt lại, tiếng Việt, mơ hồ, đoạn dài, bản trùng, xung đột, vòng đời, cách ly, marketplace, product,
+brand, injection và thiếu bằng chứng. Bộ được viết trong lúc tìm ca lỗi nên là bộ phát triển, không phải holdout. v2
+giữ nguyên làm đối chứng.
+
+```bash
+./mvnw -B -pl api -am test -Dskip.web=true \
+  -Dtest=KnowledgeRetrievalEvaluationTest -Dsurefire.failIfNoSpecifiedTests=false
+# đo model thật: bật một AI sidecar cục bộ rồi thêm -Dlg.knowledge.sidecar=http://127.0.0.1:18765
+```
+
+"Trước" là mã tại `fa5d0ff7` chạy cùng bộ và cùng test; "sau" là mã có AI-KB03. Đo ngày 2027-01-02 trên máy phát triển
+(Windows, PostgreSQL 16 trong Testcontainers, sidecar chỉ nạp engine `embed`), model pin all-MiniLM-L6-v2:
+
+| Phép đo | LEXICAL trước | LEXICAL sau | SEMANTIC trước | SEMANTIC sau | HYBRID trước | HYBRID sau |
+| --- | --- | --- | --- | --- | --- | --- |
+| Recall@3 | 0,594 | 0,938 | 0,875 | 0,906 | 0,844 | 0,969 |
+| Precision@3 | 0,442 | 0,698 | 0,651 | 0,674 | 0,628 | 0,721 |
+| MRR | 0,750 | 1,000 | 0,917 | 0,917 | 0,917 | 0,963 |
+| Tiếng Việt | 0/6 | 6/6 | 3/6 | 3/6 | 3/6 | 5/6 |
+| Biến thể từ | 1/4 | 4/4 | 4/4 | 4/4 | 4/4 | 4/4 |
+| Bản trùng | 1/3 | 3/3 | 2/3 | 3/3 | 1/3 | 3/3 |
+| Diễn đạt lại | 1/2 | 1/2 | 2/2 | 2/2 | 2/2 | 2/2 |
+| Đoạn văn lặp trong kết quả | 2 | 0 | 1 | 0 | 2 | 0 |
+| p50 / p95 một lượt đọc (ms) | 1,8 / 2,6 | 3,6 / 4,7 | 17,2 / 19,1 | 3,8 / 25,1 | 16,7 / 19,7 | 3,9 / 28,4 |
+
+Ở cả ba chế độ, trước và sau: 0 tài liệu không đủ tư cách được trả, 43/43 citation hợp lệ, xung đột giữ đủ 1/1 và
+2/2 truy vấn thiếu nguồn abstain (hai truy vấn này không có ứng viên nên được đọc `LEXICAL`). `LEXICAL` chậm hơn; phần đổi
+trên đường này là số từ khóa và cách chia theo độ dài. p95 của hai chế độ kia gồm lần đầu mỗi câu hỏi gọi sidecar.
+
+Trên v2, trước và sau giống nhau: `LEXICAL` 10/16, `SEMANTIC` và `HYBRID` 16/16. Với vector `hashing` mà CI dùng,
+`LEXICAL` trên v3 cũng tăng từ 0,594 lên 0,938; chất lượng semantic ở đó là **UNVERIFIED**.
+
+85 vector chunk: tạo 645 ms trước và 899 ms sau, 147.560 byte theo `pg_column_size`, bảng cùng khóa chính 245.760 byte.
+Trên 5.000 chunk nhiễu, `LEXICAL` đọc qua `idx_policy_knowledge_scope_topic` và `uq_policy_chunk_ordinal` (`Seq Scan`
+chỉ trên bảng project), `HYBRID` thêm `knowledge_chunk_vector_pkey`; không thêm chỉ mục.
+
+Giới hạn: tài liệu và truy vấn do chính người sửa viết, ít truy vấn, không có tri thức thật, chưa đo VPS hay tải đồng
+thời. Model pin là model tiếng Anh: ghi chú tiếng Việt vẫn yếu ở `SEMANTIC` (3/6). Kết quả chưa đủ để đổi mặc định.
+
 [Mô hình và giới hạn AI-KB01](internal-ip-knowledge-base.md)

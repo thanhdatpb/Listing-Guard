@@ -1,6 +1,6 @@
 # ADR-149 — A read-only Copilot answers fixed questions about one listing
 
-Proposed, 2027-01-02 (AI-CP01). Builds on ADR-037 (verified rewrite preview), ADR-065 and ADR-066 (projects), ADR-068 (listing page), ADR-146 and ADR-148
+Proposed, 2027-01-02 (AI-CP01, extended the same day by AI-CP02, see below). Builds on ADR-037 (verified rewrite preview), ADR-065 and ADR-066 (projects), ADR-068 (listing page), ADR-146 and ADR-148
 (model routes), and [the context intelligence design](../architecture/ai-context-intelligence.md).
 
 ## Why
@@ -17,8 +17,9 @@ number, an owner or a legal conclusion that no source holds, and this product mu
    readings for at most five marks, and the rewrite preview of ADR-037, whose proposals pass the existing checks before they are shown. A context answer with
    anything of its own is refused as a whole and the server's words are shown (`ai: FALLBACK`, with the reason).
 3. **References come from stored data.** `F` a finding (serial number and TSDR address as the check stored them; no owner is ever named), `C` the catalog
-   version, `P` an official policy page (https, only while policy reading is on), `K` approved knowledge by document number and version, never its title or
-   text. A section names only references of the same answer.
+   version, `P` an official policy page (https, only while policy reading is on), `K` approved knowledge by document key, revision, domain and case outcome
+   (AI-CP02; AI-CP01 named the database id), never its title or text. A section or finding names only references of the same answer, and each reference says
+   its kind.
 4. **The label is the stored one.** It is read from the stored check and never computed here. A check older than the listing's text or pictures is `CHANGED` or
    `NOT_CHECKED` with no label. The only write is the counted run of a rewrite preview: no listing, check, finding or status changes, and nothing approves
    publication.
@@ -31,6 +32,21 @@ number, an owner or a legal conclusion that no source holds, and this product mu
    question but the preview is still answered.
 7. **Routes** `GET` and `POST /app-api/listings/{id}/copilot/{rowId}`, internal like the rest of `/app-api`. `/api/v1`, the risk levels and the three labels do
    not change. Answers follow the console language; both bundles hold every sentence.
+
+## AI-CP02: what an answer shows
+
+The five questions, their routes, their rights and decisions 1 to 7 stay. The changes are additive in `/app-api` and change no table, level or status.
+
+- **Findings are structured.** Each has its severity and level, the place ("Bullet point 3"), the words the listing has there, the mark, and how it matched:
+  exact, similar spelling, famous name, watchlist, context or listing rule. The words come from the listing as it is; a text read from a picture has none.
+- **The trademark summary groups by mark.** One group, one reference for each registration, with the catalog the check used, and whether that catalog is old or
+  another one is served now. It says the stored check holds no owner, current status or goods and services.
+- **Next actions come worst first** and set apart what the editor of the listing can change from what a reviewer should look at.
+- **Reviewed knowledge stands beside the explanation** for at most two topics of the explained findings, read for the tenant and project of the listing. A
+  conflict asks for a reviewer.
+- **A rewrite preview shows before and after**, why a change was made (only a stored finding that the check of the preview reported before and no longer
+  reports after), the new words, and the stored findings that stay open. A changed row says that no stored finding was compared.
+- **The page** lists what was found, then what to do, with the full evidence one click away, and marks what a model chose or wrote.
 
 ## Consequences
 
