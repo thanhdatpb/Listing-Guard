@@ -129,6 +129,10 @@ below are the ones `/app-api` answers with.
 | 409 | `waiting` | The alert is already waiting for a lead's decision. | Wait for the lead; do not send it again. | Cảnh báo đang chờ duyệt; chờ lead quyết. |
 | 410 | `expired` | The stored result expired (59 minutes for a quick check). | Run the check again. | Kết quả đã hết hạn; chạy lại lần kiểm. |
 | 413 | `size` | The input is over the size limit. | Send less in one request. | Dữ liệu quá lớn; gửi ít lại. |
+| 404 | `ai-disabled` | Listing rewrite is switched off. | Keep the original and use deterministic findings. | AI chưa được kích hoạt. |
+| 422 | `ai-insufficient` | This listing row has insufficient evidence or has no verified suggestion. | Keep the original and review the findings. | Không đủ bằng chứng. |
+| 429 | `ai-limit` | The rewrite rate or inference budget is exhausted. | Wait for the limit to reset. | Đã đạt giới hạn sử dụng. |
+| 503 | `ai-unavailable` | Rewrite service, provider, or verification is temporarily unavailable. | Keep using the deterministic findings. | Tạm thời không khả dụng. |
 | 422 | `fix-not-safe` | The fix cannot be applied safely. | Keep the original text. | Không sửa an toàn được; giữ nguyên văn. |
 | 429 | `quota` | The monthly quota is used up (the `/app-api` form of `quota-exceeded`). | Wait for the reset, or upgrade the plan. | Hết hạn ngạch tháng; chờ reset hoặc nâng cấp gói. |
 | 429 | `phrase-daily-limit` | The daily phrase-screening budget is used up. | Try again tomorrow. | Hết ngân sách cụm từ trong ngày; thử lại ngày mai. |

@@ -182,6 +182,15 @@ class RewriteUnitTest {
     }
 
     @Test
+    void amazonUsSuggestionsAreRequestedInEnglish() {
+        for (RewriteProperties properties : List.of(PROPERTIES, THREE_ROUNDS)) {
+            var request = RewritePrompt.request(MAPPER, properties, "AMAZON", "Tasse en céramique", List.of(), List.of());
+            assertThat(request.system()).contains("Write the Amazon US suggestion in English.");
+            assertThat(request.user()).contains("Tasse en céramique");
+        }
+    }
+
+    @Test
     void withMoreRoundsTheFixedPartsComeFirstTheFeedbackFollowsAndTheCacheIdentityIsNew() throws Exception {
         List<RewritePrompt.Problem> problems = List.of(new RewritePrompt.Problem("title_length", "title", "Title one", "Too long"));
         RewritePrompt.Round earlier = new RewritePrompt.Round(1, 2, List.of(

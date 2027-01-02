@@ -160,9 +160,7 @@ public class ListingCheckScreen {
                 messages.get(viewer.locale(), "app.check.type.label",
                         messages.getOrDefault("app.check.type." + code, code),
                         classes.stream().map(String::valueOf).collect(Collectors.joining(", "))))));
-        ListingRewriter rewriter = rewriters.getIfAvailable();
-        boolean rewrite = environment.getProperty("listing-guard.llm.rewrite.enabled", Boolean.class, false)
-                && rewriter != null && rewriter.available();
+        boolean rewrite = environment.getProperty("listing-guard.llm.rewrite.enabled", Boolean.class, false);
         return new Context(marketplaces, productTypes, "ETSY",
                 types.containsKey("mug") ? "mug" : types.keySet().stream().findFirst().orElse(""), maxRows, rewrite,
                 minutesPerFinding, "findings * minutesPerFinding", "/app-api/check/listings/scan",
@@ -188,9 +186,7 @@ public class ListingCheckScreen {
         }
         RowCheckService.Prepared prepared = prepare(data, marketplace, mapping);
         BulkResult result = run(viewer, marketplace, type, prepared);
-        List<ListingCheckResults.RewriteOption> rewrites = rewriteOptions(viewer, marketplace, prepared, result);
-        ListingCheckResults.Entry stored = results.store(owner(viewer, session), marketplace.code(), type, prepared, result,
-                rewrites);
+        ListingCheckResults.Entry stored = results.store(owner(viewer, session), marketplace.code(), type, prepared, result, List.of());
         Scan response = view(viewer, stored, minutesPerFinding);
         metrics.record(viewer.clientId(), marketplace.code(), response.counts().total(), response.counts().ready(),
                 response.counts().blocked(), 0);
@@ -690,52 +686,72 @@ public class ListingCheckScreen {
         return items.stream().anyMatch(item -> expected.equals(item.level()));
     }
 
-    private List<ListingCheckResults.RewriteOption> rewriteOptions(Viewer viewer, EditorMarketplace marketplace,
-                                                                   RowCheckService.Prepared prepared, BulkResult result) {
+    public List<Fix> rewrite(Viewer viewer, String session, UUID id, int rowNumber) {
+        requireRole(viewer);
+        var entry = entry(viewer, session, id);
         if (!environment.getProperty("listing-guard.llm.rewrite.enabled", Boolean.class, false)) {
-            return List.of();
+            throw new Refusal(404, "ai-disabled");
         }
         ListingRewriter rewriter = rewriters.getIfAvailable();
         if (rewriter == null || !rewriter.available()) {
-            return List.of();
+            throw new Refusal(503, "ai-unavailable");
         }
+        if (rowNumber < 1 || rowNumber > entry.result().rows().size()) {
+            throw new Refusal(404, "expired");
+        }
+        BulkResult.Row row = entry.result().rows().get(rowNumber - 1);
+        var input = entry.input().inputs().get(rowNumber - 1);
+        if (input.listing() == null || row.detail() == null
+                || row.status() != Status.ERROR && row.detail().trademark().items().isEmpty()) {
+            throw new Refusal(422, "ai-insufficient");
+        }
+        var outcome = rewriter.suggest(viewer.clientId(), viewer.accountId(), entry.marketplace(), input.listing(), null);
+        switch (outcome.status()) {
+            case RATE_LIMITED -> throw new Refusal(429, "ai-limit");
+            case UNAVAILABLE -> throw new Refusal(503, "ai-unavailable");
+            case NONE_SAFE, NOT_NEEDED -> throw new Refusal(422, "ai-insufficient");
+            case SUGGESTIONS -> { }
+        }
+        List<ListingCheckResults.RewriteOption> options = rewriteOptions(viewer, entry.marketplace(), row, input.listing(),
+                outcome.candidates());
+        if (options.isEmpty()) {
+            throw new Refusal(422, "ai-insufficient");
+        }
+        if (!results.saveRewrites(owner(viewer, session), id, rowNumber, options)) {
+            throw new Refusal(410, "expired");
+        }
+        return options.stream().map(ListingCheckResults.RewriteOption::view).toList();
+    }
+
+    private List<ListingCheckResults.RewriteOption> rewriteOptions(Viewer viewer, String marketplace, BulkResult.Row row,
+                                                                   ObjectNode listing, List<RewriteCandidate> candidates) {
         List<ListingCheckResults.RewriteOption> options = new ArrayList<>();
-        for (int i = 0; i < result.rows().size(); i++) {
-            BulkResult.Row row = result.rows().get(i);
-            var input = prepared.inputs().get(i);
-            if (input.listing() == null || row.detail() == null
-                    || row.status() != Status.ERROR && row.detail().trademark().items().isEmpty()) {
+        // A preview shows no rewrite that adds a rule finding of any level.
+        Set<String> found = ruleKeys(evaluate(viewer, marketplace, listing));
+        for (RewriteCandidate rewrite : candidates) {
+            ObjectNode proposed = listing.deepCopy();
+            if (rewrite.title() != null) {
+                proposed.put("title", rewrite.title());
+            }
+            boolean valid = true;
+            for (RewriteCandidate.TagChange change : rewrite.tags()) {
+                ArrayNode tags = proposed.withArray("tags");
+                int rawIndex = rawTagIndex(tags, change.index(), change.from());
+                if (rawIndex < 0) {
+                    valid = false;
+                    break;
+                }
+                tags.set(rawIndex, com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.textNode(change.to()));
+            }
+            if (!valid || !found.containsAll(ruleKeys(evaluate(viewer, marketplace, proposed)))) {
                 continue;
             }
-            var outcome = rewriter.suggest(viewer.clientId(), viewer.accountId(), marketplace.code(), input.listing(), null);
-            // a preview shows no rewrite that adds a rule finding of any level (verified), so none is offered
-            Set<String> found = outcome.candidates().isEmpty() ? Set.of()
-                    : ruleKeys(evaluate(viewer, marketplace.code(), input.listing()));
-            for (RewriteCandidate rewrite : outcome.candidates()) {
-                ObjectNode proposed = input.listing().deepCopy();
-                if (rewrite.title() != null) {
-                    proposed.put("title", rewrite.title());
-                }
-                boolean valid = true;
-                for (RewriteCandidate.TagChange change : rewrite.tags()) {
-                    ArrayNode tags = proposed.withArray("tags");
-                    int rawIndex = rawTagIndex(tags, change.index(), change.from());
-                    if (rawIndex < 0) {
-                        valid = false;
-                        break;
-                    }
-                    tags.set(rawIndex, com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.textNode(change.to()));
-                }
-                if (!valid || !found.containsAll(ruleKeys(evaluate(viewer, marketplace.code(), proposed)))) {
-                    continue;
-                }
-                String before = input.listing().path("title").asText("");
-                String after = proposed.path("title").asText("");
-                String code = rewriteCode(row.index(), rewrite.number(), proposed);
-                Fix view = new Fix(code, "ADR-037", "title,tags", "REWRITE", clip(before, 120), clip(after, 120),
-                        "Verified listing rewrite with " + rewrite.tags().size() + " tag replacement(s).");
-                options.add(new ListingCheckResults.RewriteOption(row.index(), view, proposed));
-            }
+            String before = listing.path("title").asText("");
+            String after = proposed.path("title").asText("");
+            String code = rewriteCode(row.index(), rewrite.number(), proposed);
+            Fix view = new Fix(code, "ADR-037", "title,tags", "REWRITE", clip(before, 120), clip(after, 120),
+                    "Verified listing rewrite with " + rewrite.tags().size() + " tag replacement(s).");
+            options.add(new ListingCheckResults.RewriteOption(row.index(), view, proposed));
         }
         return List.copyOf(options);
     }

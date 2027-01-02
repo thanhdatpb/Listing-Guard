@@ -36,7 +36,7 @@ import org.springframework.stereotype.Component;
 /**
  * Asks a language model whether the word a catalog finding matched is a brand or an ordinary word in its sentence (ADR-036 item 8).
  * It sends the mark, its Nice classes, the field and a short span of text around the match, and nothing else of the listing. What
- * the answer may change is decided by {@link LlmJudgement}, which can only lower a MEDIUM catalog finding to LOW.
+ * the answer may change is decided by {@link LlmJudgement}, which can annotate a MEDIUM catalog finding while preserving its level.
  *
  * <p>With the prompt version {@code trademark-judge-2026-12} (ADR-051) it also sends an evidence pack the program computed in code:
  * the catalog's distinctiveness signals, whether the mark's Nice class is one of the declared product type, the last TSDR status the
@@ -123,7 +123,7 @@ public class TrademarkContextJudge {
             return Map.of();
         }
         String models = String.join(",", client.modelIds(PURPOSE, LISTING_TEXT, settings.maxOutputTokens()));
-        String component = prompt.identity() + ";models=" + models + ";max=" + settings.maxPerCheck() + ";snippet="
+        String component = prompt.identity() + ";decision=advisory-v1;models=" + models + ";max=" + settings.maxPerCheck() + ";snippet="
                 + settings.snippetChars();
         if (prompt.evidence()) {
             String digest = gatherer.digest(context);
@@ -184,7 +184,7 @@ public class TrademarkContextJudge {
                     judged = Judged.UNSURE;
                 }
                 if (pack != null) {
-                    // the evidence the model was given goes with the finding it lowers; the reason is added when the verdict is applied
+                    // the evidence the model was given goes with the finding it annotates; the reason is added when the verdict is applied
                     judged = new Judged(judged.verdict(), judged.reason(), new JudgeBasis(prompt.version(), pack.asMap(), null));
                 }
                 verdicts.put(index, judged);

@@ -11,6 +11,8 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * A bounded, expiring, in-memory cache for callers that own a public fixture or other non-private input.
@@ -42,9 +44,14 @@ public final class LlmCache {
 
     /** SHA-256 of the model id and every part of the request that can change the answer. */
     public static String key(String modelId, LlmRequest request) {
+        return key(modelId, request, null, "", Set.of());
+    }
+
+    static String key(String modelId, LlmRequest request, UUID tenant, String purpose, Set<LlmDataClass> data) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            for (String part : new String[] {modelId, request.system(), request.user(), request.jsonSchema(),
+            for (String part : new String[] {modelId, String.valueOf(tenant), purpose, data.stream().sorted().toList().toString(),
+                    request.system(), request.user(), request.jsonSchema(),
                     String.valueOf(request.maxOutputTokens())}) {
                 byte[] bytes = part.getBytes(StandardCharsets.UTF_8);
                 digest.update(Integer.toString(bytes.length).getBytes(StandardCharsets.UTF_8));

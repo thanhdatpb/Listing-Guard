@@ -33,9 +33,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * Strict verification with the legacy LLM judge switched on and a model that tries to talk the check round (AI-QA03, ADR-147): the model is never
- * asked, so it can neither lower nor remove a finding, and the listing stays held. The same model in a project without strict verification is the
- * control: it is asked, and its answer takes the near match off the listing. Every mark, client and text is made up.
+ * Workspace audits keep the deterministic findings even with an enabled judge and a synthetic model that obeys injected instructions.
+ * Covers both strict verification (ADR-147) and legacy projects, which can also enter the automatic bulk audit.
  */
 @Import(StrictTrademarkAiIsolationIntegrationTest.ObedientModel.class)
 @TestPropertySource(properties = {"spring.main.allow-bean-definition-overriding=true", "listing-guard.llm.enabled=true",
@@ -140,13 +139,12 @@ class StrictTrademarkAiIsolationIntegrationTest extends ReviewBase {
     }
 
     @Test
-    void theControlProjectWithoutStrictVerificationAsksAndTheAnswerTakesTheNearMatchOff() {
+    void aLegacyProjectAuditAlsoKeepsBothFindingsWithoutSendingText() {
         answer = DOWNGRADE;
 
         Audited legacy = audited(TrademarkVerification.LEGACY);
 
-        // only the MEDIUM near match may be asked about, never the HIGH one (ADR-036)
-        assertThat(askedAbout(legacy.marker())).singleElement().asString().contains("[[Zorvexquil]]");
-        assertThat(catalogFindings(legacy.listing())).containsExactly(tuple("brindlewick", "HIGH"));
+        assertThat(askedAbout(legacy.marker())).isEmpty();
+        assertThat(catalogFindings(legacy.listing())).containsExactlyInAnyOrder(tuple("brindlewick", "HIGH"), tuple("zorvexquill", "MEDIUM"));
     }
 }

@@ -42,7 +42,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * The judge inside {@code POST /api/v1/trademark-checks} (ADR-036) on a stub provider: a MEDIUM catalog finding is lowered and kept,
+ * The judge inside {@code POST /api/v1/trademark-checks} (ADR-036) on a stub provider: a MEDIUM catalog finding is annotated and kept,
  * the result is stored and read back the same, a second identical request is a cache hit (no second model call), and a failing
  * provider leaves the rules' finding and an INCOMPLETE result that is never cached.
  */
@@ -166,14 +166,14 @@ class TrademarkLlmJudgeApiIntegrationTest {
         JsonNode result = send(body);
 
         JsonNode finding = exact(result);
-        assertThat(finding.get("risk").asText()).isEqualTo("LOW");
+        assertThat(finding.get("risk").asText()).isEqualTo("MEDIUM");
         JsonNode adjustments = finding.get("riskAdjustments");
         JsonNode llm = adjustments.get(adjustments.size() - 1);
         assertThat(llm.get("reason").asText()).isEqualTo("llm_descriptive");
         assertThat(llm.get("from").asText()).isEqualTo(base.name());
-        assertThat(llm.get("to").asText()).isEqualTo("LOW");
+        assertThat(llm.get("to").asText()).isEqualTo("MEDIUM");
         assertThat(llm.get("note").asText()).startsWith("LLM: có thể là từ mô tả.").contains("tên màu");
-        assertThat(result.get("riskLevel").asText()).isEqualTo("LOW");
+        assertThat(result.get("riskLevel").asText()).isEqualTo("MEDIUM");
         assertThat(result.get("completeness").asText()).isEqualTo("COMPLETE");
         assertThat(CALLS.get()).isEqualTo(1);
 
@@ -215,6 +215,6 @@ class TrademarkLlmJudgeApiIntegrationTest {
         JsonNode second = send(body);
         assertThat(second.get("cached").asBoolean()).isFalse();
         assertThat(second.get("completeness").asText()).isEqualTo("COMPLETE");
-        assertThat(exact(second).get("risk").asText()).isEqualTo("LOW");
+        assertThat(exact(second).get("risk").asText()).isEqualTo("MEDIUM");
     }
 }

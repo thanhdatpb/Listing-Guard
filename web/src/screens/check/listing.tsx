@@ -62,6 +62,7 @@ export default function ListingCheck({ t, csrf }: { t: Translate; csrf: string }
   const [shown, setShown] = useState<Shown | null>(null);
   const [problem, setProblem] = useState('');
   const [notice, setNotice] = useState('');
+  const [aiState, setAiState] = useState<{ row: number; text: string } | null>(null);
   const [reporting, setReporting] = useState<number | null>(null);
   const [reason, setReason] = useState('');
   const [step, setStep] = useState<QuickCheckListingMapping | null>(null);
@@ -90,15 +91,31 @@ export default function ListingCheck({ t, csrf }: { t: Translate; csrf: string }
 
   const run = useMutation({
     mutationFn: () => post<QuickCheckListingScan>('/check/listings/scan', body(), csrf),
-    onMutate: () => { setProblem(''); setShown(null); },
+    onMutate: () => { setProblem(''); setShown(null); setAiState(null); },
     onSuccess: answer => { setStep(null); setScan(answer); setRows(answer.rows); setOpen(answer.rows.find(row => row.findings.length > 0)?.index ?? null); },
     onError: columnsRefused,
   });
   const fixAll = useMutation({
     mutationFn: () => post<{ changed: number; rows: QuickCheckListingRow[] }>('/check/listings/fix-all-certain', body(), csrf),
-    onMutate: () => { setProblem(''); setShown(null); },
+    onMutate: () => { setProblem(''); setShown(null); setAiState(null); },
     onSuccess: answer => { setRows(answer.rows); setScan(current => current && { ...current, id: '' }); setNotice(fill(t('app.check.lfixall.done'), answer.changed)); },
     onError: refused,
+  });
+  const rewrite = useMutation({
+    mutationFn: ({ id, row }: { id: string; row: number }) => post<QuickCheckListingRow["fixes"]>('/check/listings/rewrite', { id, row }, csrf),
+    onMutate: ({ row }) => { setAiState({ row, text: t('app.ai.pending') }); setShown(null); },
+    onSuccess: (fixes, { row }) => {
+      setRows(current => current.map(item => item.index === row
+        ? { ...item, fixes: [...item.fixes.filter(fix => fix.action !== 'REWRITE'), ...fixes] } : item));
+      setAiState({ row, text: t('app.ai.done') });
+    },
+    onError: (error, { row }) => {
+      const code = error instanceof ApiError ? error.code : '';
+      const text = code === 'ai-limit' ? t('app.ai.limit')
+        : code === 'ai-insufficient' ? t('app.ai.insufficient')
+        : code === 'ai-disabled' ? t('app.ai.disabled') : t('app.ai.unavailable');
+      setAiState({ row, text });
+    },
   });
   const preview = useMutation({
     mutationFn: (pick: { row: number; fix: string }) => post<QuickCheckListingPreview>('/check/listings/preview-fix', { id: scan?.id, row: pick.row, fixCode: pick.fix }, csrf)
@@ -157,8 +174,8 @@ export default function ListingCheck({ t, csrf }: { t: Translate; csrf: string }
   if (!ctx) return <Skeleton label={t('app.web.loading')} />;
 
   const stored = scan != null && scan.id !== '';
-  const busy = run.isPending || fixAll.isPending;
-  const certain = rows.some(row => row.fixes.length > 0);
+  const busy = run.isPending || fixAll.isPending || rewrite.isPending;
+  const certain = rows.some(row => row.fixes.some(fix => fix.action !== 'REWRITE'));
 
   const openList = (title: string, findings: QuickCheckListingPreview['remaining']) => findings.length > 0 && <>
     <p className="m-0 font-semibold">{title}</p>
@@ -169,9 +186,12 @@ export default function ListingCheck({ t, csrf }: { t: Translate; csrf: string }
   const detail = (row: QuickCheckListingRow) => <div className="grid gap-3 border-t border-border p-3">
     {row.findings.map((finding, index) => <div key={index} className="grid gap-1">
       <p className="m-0"><strong>{levelWord(finding.level, t)}</strong> · {finding.field && `${finding.field} · `}{finding.message}</p>
-      {finding.evidence && <p className="m-0 text-ink-muted">{finding.evidence}</p>}
-      {finding.explanation && <p className="m-0 text-ink-muted">{finding.explanation}
-        {finding.explanationUrl && <> · <a href={finding.explanationUrl} target="_blank" rel="noreferrer noopener">{t('app.check.lmore')}</a></>}</p>}
+      {(finding.evidence || finding.explanation) && <details>
+        <summary>{t(finding.explanation ? 'app.ai.explain' : 'app.ai.evidence')}</summary>
+        {finding.evidence && <p className="m-0 text-ink-muted">{finding.evidence}</p>}
+        {finding.explanation && <p className="m-0 text-ink-muted">{finding.explanation}
+          {finding.explanationUrl && <> · <a href={finding.explanationUrl} target="_blank" rel="noreferrer noopener">{t('app.check.lmore')}</a></>}</p>}
+      </details>}
       {stored && finding.position >= 0 && <span><ActionButton kind="text" action={{ label: t('app.check.report'), run: () => { setReporting(finding.position); setReason(''); } }} /></span>}
       {reporting === finding.position && <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); report.mutate(finding.position); }}>
         <label className="grid min-w-48 flex-1 gap-1">{fill(t('app.check.report.reason'), finding.message)}
@@ -180,10 +200,15 @@ export default function ListingCheck({ t, csrf }: { t: Translate; csrf: string }
         <button type="submit" className={button} disabled={report.isPending || reason.trim() === ''}>{t('app.check.report.send')}</button>
       </form>}
     </div>)}
+    {scan?.id && row.findings.length > 0 && (ctx.rewriteEnabled
+      ? <span><button type="button" className={button} disabled={busy || preview.isPending || apply.isPending}
+        onClick={() => rewrite.mutate({ id: scan.id, row: row.index })}>{t('app.ai.rewrite')}</button></span>
+      : <p className="m-0 text-ink-muted">{t('app.ai.disabled')}</p>)}
+    {aiState?.row === row.index && <p role="status" className="m-0">{aiState.text}</p>}
     {row.fixes.map(fix => <div key={fix.code} className="grid gap-1 rounded-md border border-border p-2">
       <p className="m-0">{fix.description}</p>
       <p className="m-0 text-ink-muted"><span>{fix.field}: </span><del>{fix.before}</del> <ins>{fix.after}</ins></p>
-      {stored && <span><ActionButton action={{ label: t('app.check.lfix.preview'), run: () => preview.mutate({ row: row.index, fix: fix.code }) }} /></span>}
+      {stored && <span><ActionButton action={{ label: t(fix.action === 'REWRITE' ? 'app.ai.recheck' : 'app.check.lfix.preview'), run: () => preview.mutate({ row: row.index, fix: fix.code }) }} /></span>}
       {shown && shown.row === row.index && shown.fix === fix.code && <div className="grid gap-2" role="group" aria-label={t('app.check.lfix.result')}>
         <p className="m-0">{levelWord(shown.preview.levelBefore, t)} → {levelWord((shown.applied ?? shown.preview).levelAfter, t)}</p>
         <ul className="m-0 grid gap-1 pl-4">{changes((shown.preview.before ?? {}) as Record_, (shown.applied?.after ?? shown.preview.after) as Record_).map(item =>

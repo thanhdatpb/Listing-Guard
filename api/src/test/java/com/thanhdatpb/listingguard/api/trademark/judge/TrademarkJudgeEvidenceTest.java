@@ -40,7 +40,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The evidence pack of the trademark judge (ADR-051) on a stub provider: what the model is shown, what is left {@code unknown}, what
- * the finding keeps when it is lowered, and what stays exactly as ADR-036 had it. No network and no database.
+ * the finding keeps with its advisory, and the original prompt's compatibility. No network and no database.
  */
 class TrademarkJudgeEvidenceTest {
 
@@ -157,16 +157,16 @@ class TrademarkJudgeEvidenceTest {
                     + "Nice classes of the matched mark: 25\nField of the listing: title\n<<<DATA\n");
         });
         assertThat(sources.lookups).as("no evidence is gathered for the old prompt").hasValue(0);
-        assertThat(after.findings().getFirst().risk()).isEqualTo(RiskLevel.LOW);
+        assertThat(after.findings().getFirst().risk()).isEqualTo(RiskLevel.MEDIUM);
         RiskAdjustment adjustment = after.findings().getFirst().evidence().riskAdjustments().getLast();
         assertThat(adjustment.reason()).isEqualTo(AdjustmentReason.LLM_DESCRIPTIVE);
-        assertThat(adjustment.judge()).as("the adjustment is exactly the one of ADR-036").isNull();
+        assertThat(adjustment.judge()).as("the original prompt produces an advisory without an evidence pack").isNull();
         assertThat(judge.fingerprintComponents(context(null)).get(TrademarkContextJudge.COMPONENT))
-                .isEqualTo(JudgePrompt.load().identity() + ";models=stub:model-1;max=8;snippet=60");
+                .isEqualTo(JudgePrompt.load().identity() + ";decision=advisory-v1;models=stub:model-1;max=8;snippet=60");
     }
 
     @Test
-    void theEvidencePromptShowsTheFactsAfterTheFixedTextAndKeepsThemWithTheDemotion() {
+    void theEvidencePromptShowsTheFactsAfterTheFixedTextAndKeepsThemWithTheAdvisory() {
         Stub stub = new Stub();
         Sources sources = new Sources();
         sources.tsdr = new TsdrState("LIVE", 12);
@@ -185,7 +185,7 @@ class TrademarkJudgeEvidenceTest {
             assertThat(request.user().indexOf("<<<DATA")).isGreaterThan(request.user().indexOf("verified_case"));
         });
         RiskAdjustment adjustment = after.findings().getFirst().evidence().riskAdjustments().getLast();
-        assertThat(after.findings().getFirst().risk()).isEqualTo(RiskLevel.LOW);
+        assertThat(after.findings().getFirst().risk()).isEqualTo(RiskLevel.MEDIUM);
         assertThat(adjustment.judge().promptVersion()).isEqualTo(JudgePrompt.EVIDENCE_VERSION);
         assertThat(adjustment.judge().reason()).isEqualTo("Dodger là tên màu của áo.");
         assertThat(adjustment.judge().evidence()).containsEntry("distinctiveness_tier", "ORDINARY")
@@ -208,7 +208,7 @@ class TrademarkJudgeEvidenceTest {
             }
             assertThat(request.user()).contains("Nice classes of the matched mark: unknown");
         });
-        assertThat(after.findings().getFirst().risk()).as("the verdict decides as before").isEqualTo(RiskLevel.LOW);
+        assertThat(after.findings().getFirst().risk()).as("the authoritative finding level is preserved").isEqualTo(RiskLevel.MEDIUM);
         assertThat(after.findings().getFirst().evidence().riskAdjustments().getLast().judge().evidence().values())
                 .containsOnly("unknown");
     }

@@ -366,4 +366,33 @@ class LlmClientTest {
         assertThat(lines.get(1)).contains("outcome=CACHE_HIT");
         assertThat(String.join("\n", lines)).doesNotContain("Dodger", "Nguyen", "true");
     }
+
+    @Test
+    void aCacheHitRequiresTheSameTenantAndPurpose() {
+        Stub only = new Stub("only:m");
+        LlmClient client = client(endpoint("only", only, 10, 10, true, false));
+        var tenantA = java.util.UUID.randomUUID();
+        var tenantB = java.util.UUID.randomUUID();
+        var source = call("synthetic");
+        var first = new LlmClient.Call("first", source.request(), source.data(), true, tenantA, null);
+        var otherTenant = new LlmClient.Call("first", source.request(), source.data(), true, tenantB, null);
+        var otherPurpose = new LlmClient.Call("second", source.request(), source.data(), true, tenantA, null);
+
+        assertThat(client.complete(first).cached()).isFalse();
+        assertThat(client.complete(first).cached()).isTrue();
+        assertThat(client.complete(otherTenant).cached()).isFalse();
+        assertThat(client.complete(otherPurpose).cached()).isFalse();
+        assertThat(only.calls).isEqualTo(3);
+    }
+
+    @Test
+    void recognizablePrivateTextStopsBeforeDispatchAndDoesNotReachTheAuditLog() {
+        Stub only = new Stub("only:m");
+        LlmClient client = client(endpoint("only", only, 10, 10, true, false));
+
+        assertThatThrownBy(() -> client.complete(call("Sample mug, contact test@example.invalid")))
+                .isInstanceOf(LlmUnavailableException.class);
+        assertThat(only.calls).isZero();
+        assertThat(auditLines.list).noneMatch(line -> line.getFormattedMessage().contains("test@example.invalid"));
+    }
 }

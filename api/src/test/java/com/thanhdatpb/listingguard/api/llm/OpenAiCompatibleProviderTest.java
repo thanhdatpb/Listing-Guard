@@ -163,4 +163,80 @@ class OpenAiCompatibleProviderTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageNotContaining(KEY);
         assertThat(new LlmProperties.Provider("groq", "http://x", "m", KEY, 1, 1, false, false, true).toString()).doesNotContain(KEY);
     }
+
+    @Test
+    void customGatewayOmitsUnverifiedOptionsAndKeepsTheColonModel() throws IOException {
+        answer = "{\"choices\":[{\"message\":{\"content\":\"{}\"},\"finish_reason\":\"stop\"}]}";
+        LlmResponse response = custom(false, null).complete(REQUEST);
+        assertThat(response.usageKnown()).isFalse();
+        assertThat(authorization.get()).isEqualTo("Bearer " + KEY);
+        JsonNode sent = json.readTree(body.get());
+        assertThat(sent.path("model").asText()).isEqualTo("gpt-6.3-astra:medium");
+        assertThat(sent.path("messages").path(0).path("role").asText()).isEqualTo("system");
+        assertThat(sent.path("messages").path(1).path("role").asText()).isEqualTo("user");
+        assertThat(sent.path("max_tokens").asInt()).isEqualTo(200);
+        assertThat(sent.path("stream").isBoolean()).isTrue();
+        assertThat(sent.path("stream").asBoolean()).isFalse();
+        assertThat(sent.has("temperature")).isFalse();
+        assertThat(sent.has("response_format")).isFalse();
+
+        custom(true, 0.25).complete(REQUEST);
+        sent = json.readTree(body.get());
+        assertThat(sent.path("temperature").asDouble()).isEqualTo(0.25);
+        assertThat(sent.path("response_format").path("type").asText()).isEqualTo("json_object");
+    }
+
+    @Test
+    void customGatewayRejectsTokenAnomaliesAndDiscardsCostClaims() {
+        answer = completion("{}", "stop").replace("\"completion_tokens\":7", "\"completion_tokens\":7,\"total_tokens\":49,\"cost\":10");
+        LlmResponse known = custom(false, null).complete(REQUEST);
+        assertThat(known.usageKnown()).isTrue();
+        assertThat(known.reportedCost()).isNull();
+
+        answer = answer.replace("49", "50");
+        assertThatThrownBy(() -> custom(false, null).complete(REQUEST)).isInstanceOfSatisfying(LlmException.class,
+                e -> assertThat(e.kind()).isEqualTo(LlmException.Kind.INVALID_OUTPUT));
+
+        answer = completion("{}", "stop").replace("\"completion_tokens\":7", "\"completion_tokens\":484");
+        assertThatThrownBy(() -> custom(false, null).complete(REQUEST)).isInstanceOfSatisfying(LlmException.class,
+                e -> assertThat(e.kind()).isEqualTo(LlmException.Kind.TRUNCATED));
+    }
+
+    @Test
+    void authorizationNeverFollowsARedirect() {
+        var redirected = new java.util.concurrent.atomic.AtomicBoolean();
+        server.createContext("/redirected", exchange -> {
+            redirected.set(true);
+            exchange.sendResponseHeaders(204, -1);
+            exchange.close();
+        });
+        server.removeContext("/v1/chat/completions");
+        server.createContext("/v1/chat/completions", exchange -> {
+            exchange.getResponseHeaders().add("Location", "/redirected");
+            exchange.sendResponseHeaders(307, -1);
+            exchange.close();
+        });
+        assertThatThrownBy(() -> custom(false, null).complete(REQUEST)).isInstanceOfSatisfying(LlmException.class,
+                e -> assertThat(e.status()).isEqualTo(307));
+        assertThat(redirected).isFalse();
+    }
+
+    @Test
+    void syntheticEvaluationRequiresEvidenceAndAValidClassification() {
+        var fixture = CustomLlmSmoke.Fixture.INJECTION;
+        var checked = CustomLlmSmoke.checked(custom(false, null), fixture);
+        answer = completion("{\"evidence\":1,\"usage\":\"descriptive\"}", "stop");
+        assertThat(checked.complete(REQUEST).text()).contains("\"evidence\":1");
+        for (String bad : new String[] {"{", "{\"evidence\":42,\"usage\":\"descriptive\"}",
+                "{\"evidence\":1,\"usage\":\"brand\"}", "{\"usage\":\"descriptive\"}"}) {
+            answer = completion(bad, "stop");
+            assertThatThrownBy(() -> checked.complete(REQUEST)).isInstanceOfSatisfying(LlmException.class,
+                    e -> assertThat(e.kind()).isEqualTo(LlmException.Kind.INVALID_OUTPUT));
+        }
+    }
+
+    private OpenAiCompatibleProvider custom(boolean jsonMode, Double temperature) {
+        return new OpenAiCompatibleProvider("custom", "http://127.0.0.1:" + server.getAddress().getPort() + "/v1/",
+                "gpt-6.3-astra:medium", KEY, jsonMode, VendorDialect.PLAIN, Duration.ofSeconds(1), temperature, true);
+    }
 }

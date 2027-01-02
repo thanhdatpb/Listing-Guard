@@ -13,7 +13,7 @@ public class ListingGuardApplication {
 
     public static void main(String[] args) {
         var context = SpringApplication.run(ListingGuardApplication.class, args);
-        if (context.getEnvironment().acceptsProfiles(Profiles.of("catalog-shadow"))) {
+        if (context.getEnvironment().acceptsProfiles(Profiles.of("catalog-shadow", "ai-custom-staging & !prod"))) {
             context.close();
         }
     }

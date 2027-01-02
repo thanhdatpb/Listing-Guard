@@ -54,7 +54,8 @@ class AdminOverviewTest {
         when(screens.open(any(), any())).thenReturn(true);
         overview = new AdminOverview(screens, new AdminMenu(screens, source), checks, projects, accounts, new ConsoleMessages(source),
                 // no quality of the check: the block of ADR-132 has tests of its own with a database
-                Clock.fixed(Instant.parse("2026-12-24T10:00:00Z"), ZoneOffset.UTC), mock(ObjectProvider.class));
+                Clock.fixed(Instant.parse("2026-12-24T10:00:00Z"), ZoneOffset.UTC), mock(ObjectProvider.class),
+                mock(com.thanhdatpb.listingguard.api.llm.CustomLlmProperties.class));
     }
 
     @AfterEach

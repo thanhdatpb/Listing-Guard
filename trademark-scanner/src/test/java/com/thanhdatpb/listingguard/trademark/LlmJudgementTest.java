@@ -38,15 +38,15 @@ class LlmJudgementTest {
         TrademarkResult after = LlmJudgement.apply(before, Map.of(0, DESCRIPTIVE), false);
 
         assertThat(after.findings()).hasSize(1);
-        TrademarkFinding lowered = after.findings().get(0);
-        assertThat(lowered.risk()).isEqualTo(RiskLevel.LOW);
-        assertThat(lowered.message()).isEqualTo("message");
-        RiskAdjustment adjustment = lowered.evidence().riskAdjustments().get(0);
+        TrademarkFinding annotated = after.findings().get(0);
+        assertThat(annotated.risk()).isEqualTo(RiskLevel.MEDIUM);
+        assertThat(annotated.message()).isEqualTo("message");
+        RiskAdjustment adjustment = annotated.evidence().riskAdjustments().get(0);
         assertThat(adjustment.reason()).isEqualTo(AdjustmentReason.LLM_DESCRIPTIVE);
         assertThat(adjustment.from()).isEqualTo(RiskLevel.MEDIUM);
-        assertThat(adjustment.to()).isEqualTo(RiskLevel.LOW);
+        assertThat(adjustment.to()).isEqualTo(RiskLevel.MEDIUM);
         assertThat(adjustment.note()).startsWith(LlmJudgement.LABEL).contains("Dodger blue là tên màu.");
-        assertThat(after.riskLevel()).isEqualTo(RiskLevel.LOW);
+        assertThat(after.riskLevel()).isEqualTo(RiskLevel.MEDIUM);
         assertThat(after.completeness()).isEqualTo(Completeness.COMPLETE);
     }
 

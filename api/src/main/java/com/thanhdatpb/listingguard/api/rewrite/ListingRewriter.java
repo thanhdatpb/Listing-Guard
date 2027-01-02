@@ -146,6 +146,10 @@ public class ListingRewriter {
                 previous.add(new RewritePrompt.Round(round, answer.candidates().size(), judged.rejected()));
             }
             throw new IllegalStateException("max-rounds is at least 1, so the first round always ends the press or continues it");
+        } catch (LlmUnavailableException e) {
+            log.info("Rewrite suggestions: the model could not be asked ({}, round {})", e.reason(), round);
+            Status status = e.reason() == LlmUnavailableException.Reason.QUOTA_EXHAUSTED ? Status.RATE_LIMITED : Status.UNAVAILABLE;
+            return RewriteOutcome.ended(status, List.of(), null, title, round, max, Stop.UNAVAILABLE);
         } catch (PlanNotAllowedException | TrademarkUnavailableException e) {
             // a pack the plan lacks or a catalog that is not served: the candidates cannot be verified, so none is shown
             log.info("Rewrite suggestions not available: {}", e.getClass().getSimpleName());
@@ -158,39 +162,45 @@ public class ListingRewriter {
     private record Answer(List<RewritePrompt.Raw> candidates, String model) {
     }
 
-    /** One call through the shared client, or null when it could not run or its answer is not the JSON the schema describes. */
+    /** One call through the shared client, or null when the answer does not match the schema. */
     private Answer ask(UUID clientId, String marketplace, String title, List<IndexedTag> tags, List<Problem> problems,
                        List<RewritePrompt.Round> previous, int round) {
         List<String> tagTexts = tags.stream().map(IndexedTag::text).toList();
-        try {
-            LlmClient.Result result = client.complete(new LlmClient.Call(round == 1 ? PURPOSE : REPAIR_PURPOSE,
-                    RewritePrompt.request(mapper, properties, marketplace, title, tagTexts, problems, previous, round), DATA, false, clientId, null));
-            List<RewritePrompt.Raw> parsed = RewritePrompt.parse(mapper, result.text());
-            if (parsed == null) {
-                LlmClient.outputRejected(round == 1 ? PURPOSE : REPAIR_PURPOSE);
-                log.info("Rewrite suggestions: the model's answer was not the expected JSON (round {})", round);
-                return null;
-            }
-            return new Answer(parsed, result.model());
-        } catch (LlmUnavailableException e) {
-            // the message never carries listing text (ADR-036); the reason is enough to diagnose
-            log.info("Rewrite suggestions: the model could not be asked ({}, round {})", e.reason(), round);
+        String purpose = round == 1 ? PURPOSE : REPAIR_PURPOSE;
+        LlmClient.Result result = client.complete(new LlmClient.Call(purpose,
+                RewritePrompt.request(mapper, properties, marketplace, title, tagTexts, problems, previous, round), DATA, false, clientId, null));
+        List<RewritePrompt.Raw> parsed = RewritePrompt.parse(mapper, result.text());
+        if (parsed == null) {
+            LlmClient.outputRejected(purpose);
+            log.info("Rewrite suggestions: the model's answer was not the expected JSON (round {})", round);
             return null;
         }
+        return new Answer(parsed, result.model());
     }
 
-    /** The findings the call is about: every ERROR of the rules and every trademark finding, with the seller's own text. */
+    /** The rule errors and trademark findings on fields this rewrite can edit. */
     private static List<Problem> problems(Evaluation base) {
         List<Problem> out = new ArrayList<>();
         for (Finding finding : base.errors()) {
-            out.add(new Problem(finding.ruleId(), finding.field() == null ? "" : finding.field(), cut(finding.value(), MAX_VALUE_CHARS),
-                    finding.message()));
+            if (editable(finding.field())) {
+                out.add(new Problem(finding.ruleId(), finding.field(), cut(finding.value(), MAX_VALUE_CHARS), finding.message()));
+            }
         }
         for (TrademarkFinding finding : base.trademark().findings()) {
-            out.add(new Problem(finding.ruleId(), finding.evidence().field() == null ? "" : finding.evidence().field(),
-                    cut(finding.evidence().snippet(), MAX_VALUE_CHARS), finding.message()));
+            if (editable(finding.evidence().field())) {
+                out.add(new Problem(finding.ruleId(), finding.evidence().field(), cut(finding.evidence().snippet(), MAX_VALUE_CHARS),
+                        finding.message()));
+            }
         }
         return out;
+    }
+
+    private static boolean editable(String field) {
+        return field != null && (field.equals("title") || field.equals("tags") || field.startsWith("tags["));
+    }
+
+    private static String feedback(Finding finding) {
+        return editable(finding.field()) ? cut(finding.message(), MAX_FEEDBACK_CHARS) : "finding on a field outside the rewrite";
     }
 
     private static String cut(String value, int max) {
@@ -316,7 +326,7 @@ public class ListingRewriter {
         }
         for (Finding finding : judged.errors()) {
             reasons.add(new Reason("listing_rule", finding.ruleId(), finding.field() == null ? "" : finding.field(),
-                    cut(finding.message(), MAX_FEEDBACK_CHARS)));
+                    feedback(finding)));
         }
         Set<String> known = base.trademarkSignatures();
         Set<String> added = new LinkedHashSet<>();
@@ -343,7 +353,7 @@ public class ListingRewriter {
         Set<String> copied = Set.copyOf(RewriteFacts.texts(copy));
         return judged.rules().findings().stream().filter(finding -> !known.contains(about(finding, copied)))
                 .map(finding -> new Reason("listing_rule", finding.ruleId(), finding.field() == null ? "" : finding.field(),
-                        cut(finding.message(), MAX_FEEDBACK_CHARS)))
+                        feedback(finding)))
                 .toList();
     }
 

@@ -207,7 +207,7 @@ class TrademarkJudgeEvidenceApiIntegrationTest {
         assertThat(basis.get("evidence").size()).isEqualTo(9);
         assertThat(basis.get("evidence").get("product_class_overlap").asText()).isEqualTo("no");
         assertThat(basis.get("evidence").get("verified_case").asText()).isEqualTo("none");
-        assertThat(result.get("findings").get(exactIndex(result)).get("risk").asText()).isEqualTo("LOW");
+        assertThat(result.get("findings").get(exactIndex(result)).get("risk").asText()).isEqualTo("MEDIUM");
 
         assertThat(read(client, result.get("checkId").asText()).get("findings")).isEqualTo(result.get("findings"));
         assertThat(jdbc.queryForObject("SELECT risk_adjustments::text FROM trademark_check_finding WHERE check_id = ?::uuid AND "

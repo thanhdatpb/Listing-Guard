@@ -66,6 +66,17 @@ public class ListingCheckResults {
         return Optional.ofNullable(entries.get(id)).filter(entry -> entry.owner().equals(owner));
     }
 
+    synchronized boolean saveRewrites(Owner owner, UUID id, int row, List<RewriteOption> options) {
+        Entry entry = find(owner, id).orElse(null);
+        if (entry == null) {
+            return false;
+        }
+        List<RewriteOption> merged = new ArrayList<>(entry.rewrites().stream().filter(option -> option.row() != row).toList());
+        merged.addAll(options);
+        entries.put(id, new Entry(id, owner, entry.marketplace(), entry.productType(), entry.input(), entry.result(), merged, entry.expires()));
+        return true;
+    }
+
     public synchronized Optional<FeedbackTarget> target(Owner owner, UUID id, int position) {
         if (position < 0) {
             return Optional.empty();

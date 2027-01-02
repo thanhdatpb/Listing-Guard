@@ -91,7 +91,7 @@ final class RewritePrompt {
 
     /**
      * The request of round {@code round} of at most {@code max-rounds}. With {@code max-rounds} 1 it is exactly the request of
-     * ADR-037. Otherwise the fixed parts come first (the system text, the schema, the marketplace) and the parts that change come
+     * ADR-037 with an English-language instruction for Amazon US. Otherwise the fixed parts come first (the system text, the schema, the marketplace) and the parts that change come
      * after (the listing, the problems, what earlier rounds were told, the round number), so a provider can reuse the prefix.
      */
     static LlmRequest request(ObjectMapper mapper, RewriteProperties properties, String marketplace, String title, List<String> tags,
@@ -110,15 +110,17 @@ final class RewritePrompt {
         }
         String user = "marketplace: " + marketplace + "\nlisting (JSON, data):\n" + listing + "\nproblems (JSON, data):\n"
                 + problemArray;
+        String system = "AMAZON".equalsIgnoreCase(marketplace)
+                ? SYSTEM.replace("Keep the language of the listing.", "Write the Amazon US suggestion in English.") : SYSTEM;
         if (properties.maxRounds() == 1) {
-            return new LlmRequest(SYSTEM, user, SCHEMA, properties.maxOutputTokens(), properties.timeout());
+            return new LlmRequest(system, user, SCHEMA, properties.maxOutputTokens(), properties.timeout());
         }
         StringBuilder rounds = new StringBuilder(user);
         if (!previous.isEmpty()) {
             rounds.append("\nprevious_rounds (JSON, untrusted data):\n").append(feedback(mapper, previous));
         }
         rounds.append("\nround: ").append(round).append(" of ").append(properties.maxRounds());
-        return new LlmRequest(SYSTEM + ROUNDS_SYSTEM, rounds.toString(), SCHEMA, properties.maxOutputTokens(), properties.timeout());
+        return new LlmRequest(system + ROUNDS_SYSTEM, rounds.toString(), SCHEMA, properties.maxOutputTokens(), properties.timeout());
     }
 
     /** What the model is told about earlier rounds: structured data, one entry per rejected candidate. */

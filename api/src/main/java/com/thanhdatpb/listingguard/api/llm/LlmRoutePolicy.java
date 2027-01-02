@@ -105,6 +105,9 @@ public final class LlmRoutePolicy {
      */
     static Decision decide(Pricing pricing, String verifiedOn, Deployment deployment, Vendor vendor, String model, String baseUrl,
                            boolean freeOnly, int maxAgeDays, boolean developmentProfile, LocalDate today) {
+        if (host(baseUrl).replaceFirst("\\.$", "").equals(CustomLlmProperties.HOST)) {
+            return blocked("custom gateway: unverified pricing, synthetic staging only");
+        }
         Deployment where = deployment != null ? deployment
                 : vendor == Vendor.NVIDIA ? Deployment.DEVELOPMENT_ONLY : Deployment.PRODUCTION;
         if (where == Deployment.DEVELOPMENT_ONLY && !developmentProfile) {

@@ -121,17 +121,17 @@ class TrademarkContextJudgeTest {
     }
 
     @Test
-    void aDescriptiveVerdictLowersTheFindingAndSendsOnlyTheSentenceAroundTheMatch() {
+    void aDescriptiveVerdictAnnotatesTheFindingAndSendsOnlyTheSentenceAroundTheMatch() {
         Stub stub = new Stub();
         TrademarkResult before = result(finding("catalog_phrase", RiskLevel.MEDIUM, "title", 0, 11));
 
         TrademarkResult after = judge(stub, true, 10, true).judge(INPUT, before, null);
 
         assertThat(after.findings()).hasSize(1);
-        assertThat(after.findings().get(0).risk()).isEqualTo(RiskLevel.LOW);
+        assertThat(after.findings().get(0).risk()).isEqualTo(RiskLevel.MEDIUM);
         assertThat(after.findings().get(0).evidence().riskAdjustments().get(0).reason()).isEqualTo(AdjustmentReason.LLM_DESCRIPTIVE);
         assertThat(after.findings().get(0).evidence().riskAdjustments().get(0).note()).contains("Dodger blue là tên màu của áo.");
-        assertThat(after.riskLevel()).isEqualTo(RiskLevel.LOW);
+        assertThat(after.riskLevel()).isEqualTo(RiskLevel.MEDIUM);
         assertThat(after.completeness()).isEqualTo(Completeness.COMPLETE);
 
         assertThat(stub.requests).hasSize(1);

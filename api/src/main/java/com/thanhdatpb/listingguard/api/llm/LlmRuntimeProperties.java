@@ -36,7 +36,7 @@ public record LlmRuntimeProperties(
         @DefaultValue Map<String, Long> purposeTokenLimits) {
 
     static final Set<String> PURPOSES = Set.of("listing-context", "design-context", "rewrite_suggestion",
-            "rewrite_repair", "trademark_context_judge", "policy-analysis");
+            "rewrite_repair", "trademark_context_judge", "policy-analysis", CustomLlmSmoke.PURPOSE);
 
     public record Price(BigDecimal inputUsdPerMillion, BigDecimal outputUsdPerMillion, boolean reportsUsd) {
         public Price {
