@@ -6,6 +6,8 @@ import com.thanhdatpb.listingguard.api.app.Viewer;
 import com.thanhdatpb.listingguard.api.app.listings.CopilotView.Action;
 import com.thanhdatpb.listingguard.api.app.listings.CopilotView.Ai;
 import com.thanhdatpb.listingguard.api.app.listings.CopilotView.Answer;
+import com.thanhdatpb.listingguard.api.app.listings.CopilotView.Kind;
+import com.thanhdatpb.listingguard.api.app.listings.CopilotView.Match;
 import com.thanhdatpb.listingguard.api.app.listings.CopilotView.Panel;
 import com.thanhdatpb.listingguard.api.app.listings.CopilotView.Question;
 import com.thanhdatpb.listingguard.api.app.listings.CopilotView.Reference;
@@ -21,13 +23,18 @@ import com.thanhdatpb.listingguard.api.console.ConsoleUser;
 import com.thanhdatpb.listingguard.api.console.workspace.WorkspaceAuditViews;
 import com.thanhdatpb.listingguard.api.listingreview.ContextAdvisory;
 import com.thanhdatpb.listingguard.api.listingreview.ListingExplanation;
+import com.thanhdatpb.listingguard.api.policy.PolicyKnowledge.Disposition;
 import com.thanhdatpb.listingguard.api.policy.PolicyKnowledge.Topic;
 import com.thanhdatpb.listingguard.api.policy.PolicyKnowledgeStore;
+import com.thanhdatpb.listingguard.api.rewrite.ListingEvaluator.Evaluation;
 import com.thanhdatpb.listingguard.api.rewrite.ListingRewriter;
 import com.thanhdatpb.listingguard.api.rewrite.RewriteCandidate;
 import com.thanhdatpb.listingguard.api.rewrite.RewriteFacts;
 import com.thanhdatpb.listingguard.api.rewrite.RewriteOutcome;
+import com.thanhdatpb.listingguard.api.trademark.CatalogDates;
+import com.thanhdatpb.listingguard.api.trademark.TrademarkCatalogRuntime;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkCheckService;
+import com.thanhdatpb.listingguard.api.trademark.TrademarkUnavailableException;
 import com.thanhdatpb.listingguard.api.workspace.ListingStatusService;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess;
 import com.thanhdatpb.listingguard.api.workspace.WorkspaceAccess.Actor;
@@ -39,11 +46,18 @@ import com.thanhdatpb.listingguard.api.workspace.audit.AuditModels.StoredFinding
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditStore;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Level;
 import com.thanhdatpb.listingguard.api.workspace.audit.AuditTypes.Source;
+import com.thanhdatpb.listingguard.api.workspace.audit.FindingFingerprints;
 import com.thanhdatpb.listingguard.api.workspace.profile.RuleCatalog;
 import com.thanhdatpb.listingguard.trademark.FindingSource;
 import com.thanhdatpb.listingguard.trademark.ListingClasses;
+import com.thanhdatpb.listingguard.trademark.config.RuleIds;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -53,7 +67,11 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -75,6 +93,11 @@ public class CopilotScreen {
             Comparator.<StoredFinding>comparingInt(finding -> finding.level().weight()).reversed().thenComparingInt(StoredFinding::position);
     /** The most findings an answer lists one by one; the table of the row holds them all. */
     private static final int MAX_LINES = 20;
+    /** The reviewed knowledge of this many topics of the explained findings is read, worst first; each is two statements of the request. */
+    private static final int MAX_TOPICS = 2;
+    /** The most characters of the listing's words shown for one finding. */
+    private static final int MAX_TERM = 80;
+    private static final Pattern PLACE = Pattern.compile("\\[(\\d+)]");
 
     private final ListingPageScreen pages;
     private final ListingStatusService statusService;
@@ -82,24 +105,33 @@ public class CopilotScreen {
     private final ObjectProvider<WorkspaceAuditViews> auditViews;
     private final ListingExplanation explanation;
     private final TrademarkCheckService trademarks;
+    private final TrademarkCatalogRuntime catalogs;
+    private final CatalogDates catalogDates;
     private final ObjectProvider<AuditContexts> auditContexts;
     private final ObjectProvider<ListingRewriter> rewriters;
     private final WorkspaceAccess access;
     private final ConsoleMessages messages;
+    private final Clock clock;
+    private final int maxCatalogAgeDays;
 
     CopilotScreen(ListingPageScreen pages, ListingStatusService statusService, ObjectProvider<AuditStore> audits, ObjectProvider<WorkspaceAuditViews> auditViews,
-                  ListingExplanation explanation, TrademarkCheckService trademarks, ObjectProvider<AuditContexts> auditContexts,
-                  ObjectProvider<ListingRewriter> rewriters, WorkspaceAccess access, ConsoleMessages messages) {
+                  ListingExplanation explanation, TrademarkCheckService trademarks, TrademarkCatalogRuntime catalogs, CatalogDates catalogDates,
+                  ObjectProvider<AuditContexts> auditContexts, ObjectProvider<ListingRewriter> rewriters, WorkspaceAccess access, ConsoleMessages messages,
+                  Clock clock, @Value("${listing-guard.llm.context.max-catalog-age-days:45}") int maxCatalogAgeDays) {
         this.pages = pages;
         this.statusService = statusService;
         this.audits = audits;
         this.auditViews = auditViews;
         this.explanation = explanation;
         this.trademarks = trademarks;
+        this.catalogs = catalogs;
+        this.catalogDates = catalogDates;
         this.auditContexts = auditContexts;
         this.rewriters = rewriters;
         this.access = access;
         this.messages = messages;
+        this.clock = clock;
+        this.maxCatalogAgeDays = maxCatalogAgeDays;
     }
 
     /** One row of the page and its stored check; {@code current} when the check is of the text and the pictures the row has now. */
@@ -191,43 +223,107 @@ public class CopilotScreen {
         List<String> lines = new ArrayList<>();
         lines.add(messages.get("app.copilot.why.counts", findings.stream().filter(f -> f.level().weight() == 3).count(),
                 findings.stream().filter(f -> f.level().weight() == 2).count()));
-        List<String> cited = new ArrayList<>();
-        lines.addAll(listed(row, findings, draft, cited));
-        draft.sections.add(new Section(messages.get("app.copilot.why.title"), lines, cited));
+        if (findings.size() > MAX_LINES) {
+            lines.add(messages.get("app.copilot.line.more", findings.size() - MAX_LINES));
+        }
+        draft.sections.add(new Section(messages.get("app.copilot.why.title"), listed(row, findings, draft), lines, List.of(), List.of()));
         List<ListingExplanation.Finding> marks = marks(findings);
         if (marks.isEmpty()) {
             return Optional.of(server(row, Action.WHY_REVIEW, State.ANSWERED, null, draft));
         }
-        ContextAdvisory advisory = explanation.explain(request(row, marks), row.locale());
+        ListingExplanation.Explained explained = explanation.explain(request(row, marks), row.locale());
         // the model took its seconds: the person and the row are looked at again before anything is said
-        return again(user, row).map(now -> same(row, now) ? explained(row, findings, advisory, draft) : changed(row, Action.WHY_REVIEW));
+        return again(user, row).map(now -> same(row, now) ? explained(row, findings, explained, draft) : changed(row, Action.WHY_REVIEW));
     }
 
-    private Answer explained(Row row, List<StoredFinding> findings, ContextAdvisory advisory, Draft draft) {
-        for (ContextAdvisory.Explanation item : advisory.explanations()) {
-            int index = item.finding().findingIndex();
-            ContextAdvisory.ActionPlan plan = item.actionPlan();
-            List<String> said = new ArrayList<>(List.of(plan.identified(), plan.why(), item.contextExplanation(), item.productExplanation()));
-            said.addAll(plan.evidence());
-            draft.sections.add(new Section(subject(findings.get(index)), said, List.of(cite(row, findings.get(index), index, draft))));
-            draft.missing.addAll(plan.evidenceNeeded());
-            draft.uncertain.addAll(plan.uncertainty());
-            draft.next.add(item.recommendation());
-            draft.next.add(plan.review());
-        }
-        official(advisory.policyReading(), draft);
-        limited(findings, draft);
+    private Answer explained(Row row, List<StoredFinding> findings, ListingExplanation.Explained explained, Draft draft) {
+        ContextAdvisory advisory = explained.advisory();
         Ai ai = switch (advisory.status()) {
             case AVAILABLE -> Ai.ASSISTED;
             case NOT_NEEDED, NO_FINDINGS -> Ai.SERVER;
             default -> Ai.FALLBACK;
         };
+        for (ContextAdvisory.Explanation item : advisory.explanations()) {
+            int index = item.finding().findingIndex();
+            ContextAdvisory.ActionPlan plan = item.actionPlan();
+            List<String> said = new ArrayList<>(List.of(plan.identified(), plan.why(), item.productExplanation()));
+            // what a model chose is set apart from what the server derived
+            List<String> chosen = List.of();
+            if (ai == Ai.ASSISTED) {
+                chosen = List.of(item.contextExplanation(), item.recommendation());
+            } else {
+                said.add(2, item.contextExplanation());
+                draft.next.add(item.recommendation());
+            }
+            said.addAll(plan.evidence());
+            draft.sections.add(new Section(subject(findings.get(index)), List.of(), said, chosen, List.of(cite(row, findings.get(index), index, draft))));
+            draft.missing.addAll(plan.evidenceNeeded());
+            draft.uncertain.addAll(plan.uncertainty());
+            draft.next.add(plan.review());
+        }
+        knowledge(row, explained.topics(), draft);
+        official(advisory.policyReading(), draft);
+        limited(findings, draft);
         String note = switch (ai) {
             case ASSISTED -> messages.get("app.copilot.ai.assisted");
             case SERVER -> messages.get("app.copilot.ai.server");
             case FALLBACK -> messages.get("app.copilot.fallback." + advisory.status().name().toLowerCase(Locale.ROOT));
         };
         return answer(row, Action.WHY_REVIEW, State.ANSWERED, null, ai, note, draft);
+    }
+
+    /** What the company's reviewed knowledge says about the topics of the explained findings, with the documents it stands on. */
+    private void knowledge(Row row, List<Topic> topics, Draft draft) {
+        List<String> lines = new ArrayList<>();
+        List<String> cited = new ArrayList<>();
+        for (Topic topic : topics.stream().limit(MAX_TOPICS).toList()) {
+            Optional<ListingExplanation.Knowledge> known = explanation.knowledge(row.client(), row.account().projectId(), row.marketplace(), topic,
+                    row.locale());
+            if (known.isEmpty()) {
+                return;   // reading is off, which a question about policy says
+            }
+            if (found(known.get())) {
+                lines.add(messages.get("app.copilot.knowledge.about", topicLabel(topic), known.get().guidance()));
+                cited.addAll(cited(known.get(), draft));
+            } else {
+                draft.missing.add(messages.get("app.copilot.missing.knowledgefor", topicLabel(topic)));
+            }
+        }
+        if (!lines.isEmpty()) {
+            draft.sections.add(new Section(messages.get("app.copilot.section.knowledge"), List.of(), lines, List.of(), cited));
+            draft.uncertain.add(messages.get("app.copilot.uncertain.internal"));
+        }
+    }
+
+    private static boolean found(ListingExplanation.Knowledge known) {
+        PolicyKnowledgeStore.Status status = known.reading().status();
+        return status == PolicyKnowledgeStore.Status.READY || status == PolicyKnowledgeStore.Status.CONFLICT;
+    }
+
+    /** A reference for each document a reading cites, by its key and version and never by its title or text; a conflict asks for a reviewer. */
+    private List<String> cited(ListingExplanation.Knowledge known, Draft draft) {
+        PolicyKnowledgeStore.Reading reading = known.reading();
+        List<String> ids = new ArrayList<>();
+        for (PolicyKnowledgeStore.Citation citation : reading.citations()) {
+            String ref = "K" + (draft.evidence.values().stream().filter(item -> item.kind() == Kind.KNOWLEDGE).count() + 1);
+            String label = messages.get("app.copilot.ref.knowledge", citation.documentKey(), citation.version(),
+                    messages.get("app.copilot.domain." + citation.domain().name().toLowerCase(Locale.ROOT)));
+            if (citation.disposition() != Disposition.CHECK) {
+                label = messages.get("app.copilot.ref.joined", label,
+                        messages.get("app.copilot.disposition." + citation.disposition().name().toLowerCase(Locale.ROOT)));
+            }
+            List<PolicyKnowledgeStore.Citation> copies = reading.sameText().getOrDefault(citation.chunkId(), List.of());
+            if (!copies.isEmpty()) {
+                label = messages.get("app.copilot.ref.also", label, copies.stream()
+                        .map(copy -> messages.get("app.copilot.ref.version", copy.documentKey(), copy.version())).collect(Collectors.joining(", ")));
+            }
+            draft.evidence.put(ref, new Reference(ref, Kind.KNOWLEDGE, label, null));
+            ids.add(ref);
+        }
+        if (reading.status() == PolicyKnowledgeStore.Status.CONFLICT) {
+            draft.next.add(messages.get("app.copilot.next.reviewer"));
+        }
+        return ids;
     }
 
     // ------------------------------------------------------------------ the trademark findings, as stored
@@ -239,32 +335,86 @@ public class CopilotScreen {
         Draft draft = new Draft();
         partialTrademark(row, draft);
         List<StoredFinding> findings = row.findings();
-        String catalog = row.check().audit().catalogVersion();
-        if (catalog != null) {
-            draft.evidence.put("C1", new Reference("C1", messages.get("app.copilot.ref.catalog", catalog), null));
-        }
-        List<String> cited = new ArrayList<>();
-        List<String> lines = new ArrayList<>();
-        int marks = 0;
-        for (int i = 0; i < findings.size(); i++) {
-            StoredFinding finding = findings.get(i);
-            if (trademark(finding) && ++marks <= MAX_LINES) {
-                lines.add(messages.get("app.copilot.line.finding", level(finding), fieldLabel(finding), text(finding)));
-                cited.add(cite(row, finding, i, draft));
-            }
-        }
-        if (marks == 0) {
+        List<String> compared = compared(row, draft);
+        Map<String, List<Integer>> names = names(findings);
+        if (names.isEmpty()) {
             return server(row, Action.TRADEMARK_SUMMARY, State.NOTHING_FOUND, messages.get("app.copilot.note.notrademark"), draft);
         }
-        if (marks > MAX_LINES) {
-            lines.add(messages.get("app.copilot.line.more", marks - MAX_LINES));
+        FindingFingerprints words = FindingFingerprints.of(row.listing());
+        List<CopilotView.Finding> shown = names.values().stream().limit(MAX_LINES).map(places -> group(row, words, findings, places, draft)).toList();
+        List<String> lines = new ArrayList<>();
+        if (names.size() > MAX_LINES) {
+            lines.add(messages.get("app.copilot.line.more", names.size() - MAX_LINES));
         }
         String classes = pages.classesLine(row.actor(), row.account(), row.listing());
         if (classes != null) {
             lines.add(classes);
         }
-        draft.sections.add(new Section(messages.get("app.copilot.section.trademark", marks), lines, cited));
+        draft.sections.add(new Section(messages.get("app.copilot.section.trademark", names.size()), shown, lines, List.of(), compared));
+        draft.missing.add(messages.get("app.copilot.missing.registry"));
         return server(row, Action.TRADEMARK_SUMMARY, State.ANSWERED, null, draft);
+    }
+
+    /** The catalog the stored check was compared with: its date, whether it is old, and whether another one is served now. */
+    private List<String> compared(Row row, Draft draft) {
+        String version = row.check().audit().catalogVersion();
+        if (version == null) {
+            return List.of();
+        }
+        LocalDate date = catalogDates.of(version).orElse(null);
+        String label = date == null ? messages.get("app.copilot.ref.catalog", version)
+                : messages.get("app.copilot.ref.catalogdated", version, ConsoleDates.date(messages, date.atStartOfDay(messages.zone()).toInstant()));
+        draft.evidence.put("C1", new Reference("C1", Kind.CATALOG, label, null));
+        if (date != null && ChronoUnit.DAYS.between(date, LocalDate.now(clock.withZone(ZoneOffset.UTC))) > maxCatalogAgeDays) {
+            draft.uncertain.add(messages.get("app.copilot.uncertain.oldcatalog", maxCatalogAgeDays));
+        }
+        String served = served(row);
+        if (served != null && !served.equals(version)) {
+            draft.uncertain.add(messages.get("app.copilot.uncertain.othercatalog", served));
+            draft.next.add(messages.get("app.copilot.next.recheck"));
+        }
+        return List.of("C1");
+    }
+
+    private String served(Row row) {
+        try {
+            return catalogs.demoServing(row.client(), row.marketplace(), Map.of()).orElseGet(() -> catalogs.serving(row.marketplace())).catalogVersion();
+        } catch (TrademarkUnavailableException e) {
+            return null;
+        }
+    }
+
+    /** The trademark findings by what they name, worst first: their places in the findings. */
+    private static Map<String, List<Integer>> names(List<StoredFinding> findings) {
+        Map<String, List<Integer>> names = new LinkedHashMap<>();
+        for (int i = 0; i < findings.size(); i++) {
+            if (trademark(findings.get(i))) {
+                names.computeIfAbsent(name(findings.get(i)), key -> new ArrayList<>()).add(i);
+            }
+        }
+        return names;
+    }
+
+    private static String name(StoredFinding finding) {
+        return finding.mark() == null ? finding.ruleId() : finding.mark().toLowerCase(Locale.ROOT);
+    }
+
+    /** The findings of one name as one: every place, the words found there, and a reference for each registration. */
+    private CopilotView.Finding group(Row row, FindingFingerprints words, List<StoredFinding> findings, List<Integer> places, Draft draft) {
+        StoredFinding worst = findings.get(places.getFirst());
+        Match match = places.stream().anyMatch(place -> match(findings.get(place)) == Match.EXACT) ? Match.EXACT : match(worst);
+        List<String> ids = new ArrayList<>();
+        Set<String> registrations = new HashSet<>();
+        Map<String, String> terms = new LinkedHashMap<>();
+        for (int place : places) {
+            StoredFinding finding = findings.get(place);
+            if (registrations.add(Objects.toString(finding.serial(), ""))) {
+                ids.add(cite(row, finding, place, draft));
+            }
+            words.words(finding).map(CopilotScreen::cut).ifPresent(term -> terms.putIfAbsent(term.toLowerCase(Locale.ROOT), term));
+        }
+        String where = places.stream().map(place -> where(findings.get(place))).distinct().collect(Collectors.joining("; "));
+        return view(worst, match, where, terms.isEmpty() ? null : String.join(", ", terms.values()), ids);
     }
 
     // ------------------------------------------------------------------ what a person can do
@@ -279,30 +429,45 @@ public class CopilotScreen {
         if (findings.stream().allMatch(finding -> finding.level() == Level.INFO)) {
             return server(row, Action.NEXT_ACTIONS, State.NOTHING_FOUND, messages.get("app.copilot.note.nofindings"), draft);
         }
-        List<String> fixes = new ArrayList<>();
-        List<String> cited = new ArrayList<>();
-        for (int i = 0; i < findings.size() && fixes.size() < MAX_LINES; i++) {
-            StoredFinding finding = findings.get(i);
-            if (!trademark(finding) && finding.level() != Level.INFO) {
-                fixes.add(messages.get("app.copilot.line.fix", fieldLabel(finding),
-                        finding.suggestion() == null || finding.suggestion().isBlank() ? text(finding) : finding.suggestion()));
-                cited.add(cite(row, finding, i, draft));
-            }
-        }
-        if (!fixes.isEmpty()) {
-            draft.sections.add(new Section(messages.get("app.copilot.section.rules"), fixes, cited));
-        }
         List<ListingExplanation.Finding> marks = marks(findings);
-        if (!marks.isEmpty()) {
-            for (ContextAdvisory.Explanation item : explanation.describe(request(row, marks), row.locale()).explanations()) {
-                int index = item.finding().findingIndex();
+        Map<Integer, ContextAdvisory.Explanation> explained = marks.isEmpty() ? Map.of()
+                : explanation.describe(request(row, marks), row.locale()).explanations().stream()
+                        .collect(Collectors.toMap(item -> item.finding().findingIndex(), item -> item));
+        Map<String, List<Integer>> names = names(findings);
+        List<String> change = new ArrayList<>();
+        List<String> changed = new ArrayList<>();
+        List<String> review = new ArrayList<>();
+        List<String> reviewed = new ArrayList<>();
+        // worst first, so the first line is the first thing to do
+        for (int i = 0; i < findings.size() && change.size() < MAX_LINES; i++) {
+            StoredFinding finding = findings.get(i);
+            ContextAdvisory.Explanation item = explained.get(i);
+            if (item != null) {
                 ContextAdvisory.ActionPlan plan = item.actionPlan();
-                draft.sections.add(new Section(subject(findings.get(index)), List.of(plan.review(), plan.sellerOption()),
-                        List.of(cite(row, findings.get(index), index, draft))));
+                String places = names.get(name(finding)).stream().map(place -> where(findings.get(place))).distinct().collect(Collectors.joining("; "));
+                String subject = finding.mark() == null ? places : messages.get("app.copilot.section.mark", finding.mark(), places);
+                String ref = cite(row, finding, i, draft);
+                change.add(messages.get("app.copilot.line.finding", level(finding), subject, plan.sellerOption()));
+                changed.add(ref);
+                review.add(messages.get("app.copilot.line.fix", subject, plan.review()));
+                reviewed.add(ref);
                 draft.missing.addAll(plan.evidenceNeeded());
                 draft.uncertain.addAll(plan.uncertainty());
                 draft.next.add(item.recommendation());
+            } else if (!trademark(finding) && finding.level() != Level.INFO) {
+                change.add(messages.get("app.copilot.line.finding", level(finding), where(finding),
+                        finding.suggestion() == null || finding.suggestion().isBlank() ? text(finding) : finding.suggestion()));
+                changed.add(cite(row, finding, i, draft));
             }
+        }
+        if (!change.isEmpty()) {
+            String title = mayEdit(row.actor(), row.listing()) ? "app.copilot.section.change" : "app.copilot.section.changeother";
+            draft.sections.add(new Section(messages.get(title), List.of(), change, List.of(), changed));
+        }
+        if (!review.isEmpty()) {
+            draft.sections.add(new Section(messages.get("app.copilot.section.review"), List.of(), review, List.of(), reviewed));
+        }
+        if (!marks.isEmpty()) {
             limited(findings, draft);
             draft.next.add(messages.get("app.copilot.next.policy"));
         }
@@ -317,28 +482,21 @@ public class CopilotScreen {
 
     private Answer policy(Row row, Topic topic) {
         Draft draft = new Draft();
-        Optional<ContextAdvisory.KnowledgeAdvice> known = explanation.knowledge(row.client(), row.account().projectId(), row.marketplace(), topic,
-                row.locale());
+        Optional<ListingExplanation.Knowledge> known = explanation.knowledge(row.client(), row.account().projectId(), row.marketplace(), topic, row.locale());
         List<ContextAdvisory.PolicySource> sources = explanation.policies(row.marketplace(), row.locale());
         boolean answered = !sources.isEmpty();
         if (known.isEmpty()) {
             draft.missing.add(messages.get("app.copilot.missing.knowledgeoff"));
         } else {
-            ContextAdvisory.KnowledgeAdvice advice = known.get();
-            boolean found = advice.status() == PolicyKnowledgeStore.Status.READY || advice.status() == PolicyKnowledgeStore.Status.CONFLICT;
+            boolean found = found(known.get());
             answered |= found;
             if (!found) {
                 draft.missing.add(messages.get("app.copilot.missing.knowledge"));
             }
-            List<String> cited = new ArrayList<>();
-            for (ContextAdvisory.KnowledgeCitation citation : advice.citations()) {
-                String ref = "K" + (cited.size() + 1);
-                cited.add(ref);
-                draft.evidence.put(ref, new Reference(ref, messages.get("app.copilot.ref.knowledge", citation.documentId(), citation.version()), null));
-            }
-            draft.sections.add(new Section(topicLabel(topic), List.of(advice.guidance()), cited));
-            if (advice.status() == PolicyKnowledgeStore.Status.CONFLICT) {
-                draft.next.add(messages.get("app.copilot.next.reviewer"));
+            List<String> cited = cited(known.get(), draft);
+            draft.sections.add(new Section(topicLabel(topic), List.of(), List.of(known.get().guidance()), List.of(), cited));
+            if (!cited.isEmpty()) {
+                draft.uncertain.add(messages.get("app.copilot.uncertain.internal"));
             }
         }
         if (sources.isEmpty()) {
@@ -378,16 +536,15 @@ public class CopilotScreen {
         Draft draft = new Draft();
         return switch (outcome.status()) {
             case SUGGESTIONS -> {
-                for (RewriteCandidate candidate : outcome.candidates()) {
-                    ObjectNode after = listing.deepCopy();
-                    if (candidate.title() != null) {
-                        after.put("title", candidate.title());
-                    }
-                    candidate.tags().forEach(tag -> after.withArray("tags").add(tag.to()));
-                    draft.rewrites.add(new Rewrite(candidate.title(), candidate.tags().stream().map(tag -> new TagChange(tag.from(), tag.to())).toList(),
-                            RewriteFacts.newWords(listing, after)));
+                List<StoredFinding> findings = row.findings();
+                for (int i = 0; i < outcome.candidates().size(); i++) {
+                    draft.rewrites.add(rewritten(listing, outcome, i, findings));
                 }
                 draft.uncertain.add(messages.get("app.copilot.uncertain.rewrite"));
+                if (!row.current()) {
+                    // no stored finding is compared then, so no reason and nothing left open would not mean there is nothing
+                    draft.uncertain.add(messages.get(row.check() == null ? "app.copilot.note.notchecked" : "app.copilot.note.changed"));
+                }
                 draft.next.add(messages.get("app.copilot.next.words"));
                 draft.next.add(messages.get("app.copilot.next.save"));
                 yield answer(row, Action.REWRITE_PREVIEW, State.ANSWERED, null, Ai.ASSISTED, messages.get("app.copilot.ai.rewrite"), draft);
@@ -400,6 +557,46 @@ public class CopilotScreen {
             case UNAVAILABLE -> answer(row, Action.REWRITE_PREVIEW, State.UNAVAILABLE, messages.get("app.copilot.note.rewritedown"), Ai.FALLBACK,
                     messages.get("app.copilot.ai.none"), draft);
         };
+    }
+
+    /** One accepted candidate: what of the stored findings it no longer holds, the words it adds and what stays open. */
+    private Rewrite rewritten(ObjectNode listing, RewriteOutcome outcome, int number, List<StoredFinding> findings) {
+        RewriteCandidate candidate = outcome.candidates().get(number);
+        ObjectNode copy = listing.deepCopy();
+        Set<String> places = new HashSet<>();
+        if (candidate.title() != null) {
+            copy.put("title", candidate.title());
+            places.add("title");
+        }
+        candidate.tags().forEach(tag -> {
+            copy.withArray("tags").add(tag.to());
+            places.add("tags[" + tag.index() + "]");
+        });
+        RewriteOutcome.Checks checks = outcome.checked();
+        // fixed only when the check of the preview saw it before the change and no longer sees it after
+        List<StoredFinding> fixed = findings.stream().filter(finding -> finding.level() != Level.INFO && places.contains(finding.field())
+                && reports(checks.before(), finding) && !reports(checks.after().get(number), finding)).toList();
+        List<String> open = findings.stream().filter(finding -> finding.level() != Level.INFO && !fixed.contains(finding)).limit(MAX_LINES)
+                .map(finding -> messages.get("app.copilot.line.finding", level(finding), where(finding), text(finding))).toList();
+        return new Rewrite(candidate.title() == null ? null : outcome.originalTitle(), candidate.title(), reasons(fixed, "title"),
+                candidate.tags().stream().map(tag -> new TagChange(tag.from(), tag.to(), reasons(fixed, "tags[" + tag.index() + "]"))).toList(),
+                RewriteFacts.newWords(listing, copy), open);
+    }
+
+    private List<String> reasons(List<StoredFinding> fixed, String field) {
+        return fixed.stream().filter(finding -> field.equals(finding.field()))
+                .map(finding -> trademark(finding) && finding.mark() != null ? messages.get("app.copilot.reason.mark", finding.mark())
+                        : messages.get("app.copilot.reason.rule", text(finding)))
+                .distinct().toList();
+    }
+
+    /** Whether a check reports what a stored finding names, at its place. */
+    private static boolean reports(Evaluation checked, StoredFinding finding) {
+        if (trademark(finding)) {
+            return checked.trademark().findings().stream().anyMatch(found -> Objects.equals(found.evidence().field(), finding.field())
+                    && (finding.mark() == null ? finding.ruleId().equals(found.ruleId()) : finding.mark().equalsIgnoreCase(found.evidence().matchedMark())));
+        }
+        return checked.rules().findings().stream().anyMatch(found -> finding.ruleId().equals(found.ruleId()) && Objects.equals(found.field(), finding.field()));
     }
 
     private boolean mayEdit(Actor actor, Listing listing) {
@@ -431,18 +628,45 @@ public class CopilotScreen {
 
     // ------------------------------------------------------------------ the parts of an answer
 
-    /** One line for each finding, each with its reference; what is left over is counted. */
-    private List<String> listed(Row row, List<StoredFinding> findings, Draft draft, List<String> cited) {
-        List<String> lines = new ArrayList<>();
+    /** Each finding with the words the listing has there; what is left over is counted by the caller. */
+    private List<CopilotView.Finding> listed(Row row, List<StoredFinding> findings, Draft draft) {
+        FindingFingerprints words = FindingFingerprints.of(row.listing());
+        List<CopilotView.Finding> shown = new ArrayList<>();
         for (int i = 0; i < findings.size() && i < MAX_LINES; i++) {
             StoredFinding finding = findings.get(i);
-            lines.add(messages.get("app.copilot.line.finding", level(finding), fieldLabel(finding), text(finding)));
-            cited.add(cite(row, finding, i, draft));
+            shown.add(view(finding, match(finding), where(finding), words.words(finding).map(CopilotScreen::cut).orElse(null),
+                    List.of(cite(row, finding, i, draft))));
         }
-        if (findings.size() > MAX_LINES) {
-            lines.add(messages.get("app.copilot.line.more", findings.size() - MAX_LINES));
+        return shown;
+    }
+
+    private CopilotView.Finding view(StoredFinding finding, Match match, String where, String term, List<String> references) {
+        String severity = finding.level().weight() == 3 ? "severe" : finding.level().weight() == 2 ? "caution" : "note";
+        return new CopilotView.Finding(severity, level(finding), where, term, finding.mark(), match,
+                messages.get("app.copilot.match." + match.name().toLowerCase(Locale.ROOT)), text(finding), references);
+    }
+
+    private static Match match(StoredFinding finding) {
+        if (!trademark(finding)) {
+            return Match.RULE;
         }
-        return lines;
+        return switch (finding.ruleId()) {
+            case RuleIds.CATALOG_EXACT, RuleIds.CATALOG_PHRASE -> Match.EXACT;
+            case RuleIds.CATALOG_FUZZY -> Match.SIMILAR;
+            case RuleIds.FAMOUS_NAME -> Match.NAME;
+            case RuleIds.WATCHLIST_MATCH -> Match.WATCHLIST;
+            default -> Match.CONTEXT;
+        };
+    }
+
+    private static String cut(String words) {
+        return words.codePointCount(0, words.length()) <= MAX_TERM ? words : words.substring(0, words.offsetByCodePoints(0, MAX_TERM)) + "…";
+    }
+
+    /** The field, and the place in a list as a person counts it: "Bullet point 3". */
+    private String where(StoredFinding finding) {
+        Matcher place = PLACE.matcher(Objects.toString(finding.field(), ""));
+        return place.find() ? messages.get("app.copilot.where.item", fieldLabel(finding), Integer.parseInt(place.group(1)) + 1) : fieldLabel(finding);
     }
 
     /**
@@ -452,20 +676,21 @@ public class CopilotScreen {
     private String cite(Row row, StoredFinding finding, int index, Draft draft) {
         WorkspaceAuditViews views = auditViews.getIfAvailable();
         String source = views == null ? "" : views.source(finding, row.marketplace());
-        String label = finding.mark() == null ? messages.get("app.copilot.ref.finding", level(finding), fieldLabel(finding), source)
-                : messages.get("app.copilot.ref.mark", level(finding), fieldLabel(finding), finding.mark(), source);
+        String label = finding.mark() == null ? messages.get("app.copilot.ref.finding", level(finding), where(finding), source)
+                : messages.get("app.copilot.ref.mark", level(finding), where(finding), finding.mark(), source);
         if (finding.serial() != null) {
             label = messages.get("app.copilot.ref.serial", label, finding.serial());
         }
         String ref = "F" + (index + 1);
-        draft.evidence.put(ref, new Reference(ref, label, https(finding.tsdrUrl())));
+        draft.evidence.put(ref, new Reference(ref, Kind.FINDING, label, https(finding.tsdrUrl())));
         return ref;
     }
 
     private void official(List<ContextAdvisory.PolicySource> sources, Draft draft) {
         for (int i = 0; i < sources.size(); i++) {
             String ref = "P" + (i + 1);
-            draft.evidence.put(ref, new Reference(ref, messages.get("app.copilot.ref.policy", sources.get(i).version()), https(sources.get(i).url())));
+            draft.evidence.put(ref, new Reference(ref, Kind.POLICY_PAGE, messages.get("app.copilot.ref.policy", sources.get(i).version()),
+                    https(sources.get(i).url())));
         }
     }
 
@@ -479,8 +704,8 @@ public class CopilotScreen {
         for (int i = 0; i < findings.size(); i++) {
             StoredFinding finding = findings.get(i);
             if (trademark(finding) && finding.level() != Level.INFO) {
-                once.putIfAbsent(finding.mark() == null ? finding.ruleId() : finding.mark().toLowerCase(Locale.ROOT), new ListingExplanation.Finding(i,
-                        finding.pack(), finding.ruleId(), FindingSource.valueOf(finding.source().name()), finding.field(), finding.mark(), finding.serial()));
+                once.putIfAbsent(name(finding), new ListingExplanation.Finding(i, finding.pack(), finding.ruleId(),
+                        FindingSource.valueOf(finding.source().name()), finding.field(), finding.mark(), finding.serial()));
             }
         }
         return List.copyOf(once.values());
@@ -547,7 +772,7 @@ public class CopilotScreen {
     }
 
     private String subject(StoredFinding finding) {
-        return finding.mark() == null ? fieldLabel(finding) : messages.get("app.copilot.section.mark", finding.mark(), fieldLabel(finding));
+        return finding.mark() == null ? where(finding) : messages.get("app.copilot.section.mark", finding.mark(), where(finding));
     }
 
     /** Why the stored check says nothing about the row as it is now. */

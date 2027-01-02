@@ -16,9 +16,14 @@ import java.util.UUID;
  * @param rounds        model calls made for this press; 0 when the press ended before the model was asked
  * @param maxRounds     the configured most
  * @param stop          why the rounds ended; null when the model was not asked
+ * @param checked       what the checks found in the listing and in each candidate, for a caller that says why a candidate passed; null without suggestions
  */
 public record RewriteOutcome(Status status, List<RewriteCandidate> candidates, UUID runId, String originalTitle, int rounds,
-                             int maxRounds, Stop stop) {
+                             int maxRounds, Stop stop, Checks checked) {
+
+    /** The checks of the listing as it was and, in the candidates' order, of the listing with each candidate. */
+    public record Checks(ListingEvaluator.Evaluation before, List<ListingEvaluator.Evaluation> after) {
+    }
 
     public enum Status {
         /** at least one candidate passed every check */
@@ -52,7 +57,11 @@ public record RewriteOutcome(Status status, List<RewriteCandidate> candidates, U
 
     /** An outcome that says nothing about rounds. */
     public RewriteOutcome(Status status, List<RewriteCandidate> candidates, UUID runId, String originalTitle) {
-        this(status, candidates, runId, originalTitle, 0, 1, null);
+        this(status, candidates, runId, originalTitle, 0, 1, null, null);
+    }
+
+    RewriteOutcome checkedAs(Checks checks) {
+        return new RewriteOutcome(status, candidates, runId, originalTitle, rounds, maxRounds, stop, checks);
     }
 
     static RewriteOutcome of(Status status, String originalTitle) {
@@ -62,7 +71,7 @@ public record RewriteOutcome(Status status, List<RewriteCandidate> candidates, U
     /** The press ended after {@code rounds} calls of the model, for the reason {@code stop}. */
     static RewriteOutcome ended(Status status, List<RewriteCandidate> candidates, UUID runId, String originalTitle, int rounds,
                                 int maxRounds, Stop stop) {
-        return new RewriteOutcome(status, candidates, runId, originalTitle, rounds, maxRounds, stop);
+        return new RewriteOutcome(status, candidates, runId, originalTitle, rounds, maxRounds, stop, null);
     }
 
     public boolean hasSuggestions() {

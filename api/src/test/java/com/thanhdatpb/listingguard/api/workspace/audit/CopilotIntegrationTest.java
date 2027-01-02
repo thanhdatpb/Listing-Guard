@@ -3,7 +3,9 @@ package com.thanhdatpb.listingguard.api.workspace.audit;
 import static com.thanhdatpb.listingguard.api.console.ConsoleTestSupport.signedIn;
 import static com.thanhdatpb.listingguard.api.rewrite.StubLlm.answer;
 import static com.thanhdatpb.listingguard.api.rewrite.StubLlm.candidate;
+import static com.thanhdatpb.listingguard.api.rewrite.StubLlm.tag;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -25,10 +27,12 @@ import com.thanhdatpb.listingguard.rag.llm.LlmException;
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -87,8 +91,11 @@ class CopilotIntegrationTest extends ListingPageBase {
     }
 
     private void serveMark() {
-        String version = AuditCatalogFixtures.importCatalog(importer, trademarkRulesets, "copilot-" + UUID.randomUUID().toString().substring(0, 8),
-                AuditCatalogFixtures.registered(MARK, "uspto:" + SERIAL));
+        serveLines(AuditCatalogFixtures.registered(MARK, "uspto:" + SERIAL));
+    }
+
+    private void serveLines(String... lines) {
+        String version = AuditCatalogFixtures.importCatalog(importer, trademarkRulesets, "copilot-" + UUID.randomUUID().toString().substring(0, 8), lines);
         activations.activate(version, CatalogActivations.Reason.MANUAL, null, "test");
         runtime.refreshActivation();
     }
@@ -154,8 +161,18 @@ class CopilotIntegrationTest extends ListingPageBase {
             ids.add(item.path("id").asText());
             assertThat(item.path("url").isNull() || item.path("url").asText().startsWith("https://")).as(item.toString()).isTrue();
         });
-        answer.path("sections").forEach(section -> section.path("references").forEach(reference -> assertThat(ids).contains(reference.asText())));
+        answer.path("sections").forEach(section -> {
+            section.path("references").forEach(reference -> assertThat(ids).contains(reference.asText()));
+            section.path("findings").forEach(finding -> finding.path("references").forEach(reference -> assertThat(ids).contains(reference.asText())));
+        });
         assertThat(Pattern.compile("serial ([0-9]+)").matcher(answer.toString()).results().map(found -> found.group(1))).containsOnly(SERIAL);
+        assertThat(answer.toString().toLowerCase(Locale.ROOT)).doesNotContain("an toàn", "được phép");
+    }
+
+    private static List<JsonNode> findingsOf(JsonNode answer) {
+        List<JsonNode> findings = new ArrayList<>();
+        answer.path("sections").forEach(section -> section.path("findings").forEach(findings::add));
+        return findings;
     }
 
     /** Everything the database holds of the listing and its check: asking changes none of it. */
@@ -358,6 +375,24 @@ class CopilotIntegrationTest extends ListingPageBase {
     }
 
     @Test
+    void aRewriteSaysWhichStoredFindingsItNoLongerHoldsAndWhichStayOpen() throws Exception {
+        World w = world();
+        serveMark();
+        listed(w);
+        Listing listing = etsyListing(w, w.seller(), w.alphaShop(), "CP-12", MARK + " cotton mug", "A cotton mug like " + MARK + ".",
+                "coffee mug," + MARK + " gift");
+        audit();
+        llm.reply(answer(candidate("Plain cotton mug", tag(1, MARK + " gift", "mug gift"))));
+
+        JsonNode rewrite = ask(w.seller(), listing, "REWRITE_PREVIEW").path("rewrites").get(0);
+
+        assertThat(rewrite.path("titleBefore").asText()).isEqualTo(MARK + " cotton mug");
+        assertThat(rewrite.path("titleReasons")).singleElement().satisfies(reason -> assertThat(reason.asText()).contains("Không còn chữ trùng", MARK));
+        assertThat(rewrite.path("tags").get(0).path("reasons")).singleElement().satisfies(reason -> assertThat(reason.asText()).contains(MARK));
+        assertThat(rewrite.path("remaining")).singleElement().satisfies(line -> assertThat(line.asText()).contains("Mô tả"));
+    }
+
+    @Test
     void guidanceIsCitedByItsNumberOnlyAndOnlyTheCompanysOwn() throws Exception {
         World w = world();
         World other = world();
@@ -371,8 +406,8 @@ class CopilotIntegrationTest extends ListingPageBase {
         JsonNode policy = data(question(w.seller(), listing.id(), listing.id(), "POLICY_QUESTION", "TAKEDOWN"));
         assertThat(policy.path("state").asText()).isEqualTo("ANSWERED");
         assertThat(policy.path("evidence")).hasSize(1);
-        Long document = jdbc.queryForObject("SELECT id FROM policy_document WHERE knowledge_client_id = ?", Long.class, w.client());
-        assertThat(policy.path("evidence").get(0).path("label").asText()).isEqualTo("Hướng dẫn đã duyệt " + document + ", bản 1");
+        assertThat(policy.path("evidence").get(0).path("kind").asText()).isEqualTo("KNOWLEDGE");
+        assertThat(policy.path("evidence").get(0).path("label").asText()).isEqualTo("Hướng dẫn đã duyệt takedown-notes, bản 1 (quy trình nội bộ)");
         assertThat(policy.toString()).doesNotContain("INJECTION_CANARY", "Synthetic note", "other company");
         assertThat(policy.path("risk").path("label").asText()).isEqualTo("Cần sửa ngay");
         assertThat(llm.requests()).isEmpty();
@@ -409,12 +444,150 @@ class CopilotIntegrationTest extends ListingPageBase {
     }
 
     @Test
-    void everyRequestOfTheCopilotStaysWithinTheBudgetOfStatements() throws Exception {
+    void eachFindingSaysWhereItStandsAndHowItMatchedAndOneMarkIsOneGroup() throws Exception {
+        World w = world();
+        serveMark();
+        Listing listing = etsyListing(w, w.seller(), w.alphaShop(), "CP-9", MARK + " cotton mug", "A cotton mug.", "coffee mug," + MARK + " gift");
+        audit();
+
+        JsonNode why = ask(w.seller(), listing, "WHY_REVIEW");
+        assertThat(findingsOf(why)).filteredOn(finding -> MARK.equalsIgnoreCase(finding.path("mark").asText()))
+                .extracting(finding -> finding.path("where").asText(), finding -> finding.path("term").asText(), finding -> finding.path("match").asText())
+                .containsExactlyInAnyOrder(tuple("Tiêu đề", MARK, "EXACT"), tuple("Tag 2", MARK, "EXACT"));
+        citesOnlyItsEvidence(why);
+
+        JsonNode marks = ask(w.seller(), listing, "TRADEMARK_SUMMARY");
+        assertThat(marks.path("sections").get(0).path("title").asText()).isEqualTo("Phát hiện nhãn hiệu (1)");
+        assertThat(findingsOf(marks)).singleElement().satisfies(finding -> {
+            assertThat(finding.path("where").asText()).contains("Tiêu đề", "Tag 2");
+            assertThat(finding.path("references")).hasSize(1);
+        });
+        assertThat(marks.path("evidence")).extracting(item -> item.path("kind").asText()).containsExactly("CATALOG", "FINDING");
+        assertThat(marks.path("missingEvidence").toString()).contains("USPTO TSDR");
+        citesOnlyItsEvidence(marks);
+    }
+
+    @Test
+    void theSummarySaysWhenAnotherCatalogIsServedNow() throws Exception {
+        World w = world();
+        serveMark();
+        Listing listing = marked(w, "CP-10");
+        serveLines(AuditCatalogFixtures.registered(MARK, "uspto:" + SERIAL), AuditCatalogFixtures.registered("Quilbrant", "uspto:90000002"));
+
+        JsonNode marks = ask(w.seller(), listing, "TRADEMARK_SUMMARY");
+        assertThat(marks.path("state").asText()).isEqualTo("ANSWERED");
+        assertThat(marks.path("uncertainty").toString()).contains("một catalog nhãn hiệu khác");
+        assertThat(marks.path("nextActions").toString()).contains("Rà lại");
+    }
+
+    @Test
+    void aRowChangedSinceItsCheckAnswersNothingStoredToAnyQuestion() throws Exception {
         World w = world();
         serveMark();
         listed(w);
-        Listing listing = marked(w, "CP-7");
-        ingest(w, "budget-notes", "Synthetic note.");
+        Listing listing = marked(w, "CP-11");
+        jdbc.update("UPDATE workspace_listing SET fields = jsonb_set(fields, '{title}', '\"" + MARK + " travel mug\"'), version = version + 1 WHERE id = ?",
+                listing.id());
+
+        for (String action : List.of("WHY_REVIEW", "TRADEMARK_SUMMARY", "NEXT_ACTIONS")) {
+            JsonNode answer = ask(w.seller(), listing, action);
+            assertThat(answer.path("state").asText()).as(action).isEqualTo("CHANGED");
+            assertThat(answer.path("risk").path("code").asText()).as(action).isEqualTo("NONE");
+            assertThat(answer.path("sections")).as(action).isEmpty();
+            assertThat(answer.path("evidence")).as(action).isEmpty();
+        }
+        JsonNode policy = data(question(w.seller(), listing.id(), listing.id(), "POLICY_QUESTION", "TAKEDOWN"));
+        assertThat(policy.path("risk").path("code").asText()).isEqualTo("NONE");
+        assertThat(llm.requests()).isEmpty();
+
+        // a preview checks the text as it is now, and compares no finding of the old check with it
+        llm.reply(answer(candidate("Plain travel mug")));
+        JsonNode preview = ask(w.seller(), listing, "REWRITE_PREVIEW");
+        assertThat(preview.path("risk").path("code").asText()).isEqualTo("NONE");
+        assertThat(preview.path("uncertainty").toString()).contains("đã thay đổi sau lần rà");
+        assertThat(preview.path("rewrites").get(0).path("titleReasons")).isEmpty();
+        assertThat(preview.path("rewrites").get(0).path("remaining")).isEmpty();
+    }
+
+    @Test
+    void whatTheSellerCanChangeIsSetApartFromWhatNeedsAReviewer() throws Exception {
+        World w = world();
+        serveMark();
+        Listing listing = marked(w, "CP-12");
+
+        JsonNode mine = ask(w.seller(), listing, "NEXT_ACTIONS");
+        assertThat(mine.path("sections")).extracting(section -> section.path("title").asText())
+                .containsExactly("Bạn có thể sửa gì", "Việc cần người xem trước");
+        assertThat(mine.path("nextActions").toString()).contains("Rà lại");
+        citesOnlyItsEvidence(mine);
+
+        // a reviewer reads the same findings and does not edit the listing
+        assertThat(ask(w.reviewer(), listing, "NEXT_ACTIONS").path("sections").get(0).path("title").asText())
+                .isEqualTo("Người sửa listing này có thể sửa gì");
+    }
+
+    @Test
+    void reviewedKnowledgeOfTheListingsProjectStandsBesideTheFindingAndAConflictAsksForAReviewer() throws Exception {
+        World w = world();
+        serveMark();
+        Listing listing = marked(w, "CP-13");
+        for (PolicyKnowledge.Topic topic : PolicyKnowledge.Topic.values()) {
+            String name = topic.name().toLowerCase(Locale.ROOT).replace('_', '-');
+            guidance(w, w.alpha().id(), "alpha-" + name, topic);
+            guidance(w, w.beta().id(), "beta-" + name, topic);
+        }
+
+        JsonNode why = ask(w.seller(), listing, "WHY_REVIEW");
+        assertThat(why.path("evidence")).extracting(item -> item.path("kind").asText()).contains("KNOWLEDGE", "FINDING");
+        assertThat(why.toString()).contains("alpha-").doesNotContain("beta-", "Synthetic note");
+        citesOnlyItsEvidence(why);
+
+        past(w, "accepted-case", PolicyKnowledge.Disposition.ACCEPTED_IN_CASE);
+        past(w, "rejected-case", PolicyKnowledge.Disposition.REJECTED_IN_CASE);
+        JsonNode policy = data(question(w.seller(), listing.id(), listing.id(), "POLICY_QUESTION", "REMEDIATION"));
+        assertThat(policy.path("state").asText()).isEqualTo("ANSWERED");
+        assertThat(policy.path("evidence")).extracting(item -> item.path("label").asText()).containsExactlyInAnyOrder(
+                "Hướng dẫn đã duyệt accepted-case, bản 1 (ví dụ đã sửa) · vụ đó chấp nhận",
+                "Hướng dẫn đã duyệt rejected-case, bản 1 (ví dụ đã sửa) · vụ đó từ chối");
+        assertThat(policy.path("nextActions").toString()).contains("mâu thuẫn");
+        assertThat(policy.path("risk").path("label").asText()).isEqualTo("Cần sửa ngay");
+        assertThat(llm.requests()).isEmpty();
+    }
+
+    @Test
+    void answersInTheLanguageOfThePerson() throws Exception {
+        World w = world();
+        serveMark();
+        Listing listing = marked(w, "CP-14");
+        for (String action : List.of("WHY_REVIEW", "TRADEMARK_SUMMARY", "NEXT_ACTIONS", "POLICY_QUESTION")) {
+            nextRequest();
+            var body = mapper.createObjectNode().put("action", action).put("topic", "TAKEDOWN");
+            JsonNode answer = data(mvc.perform(post(path(listing.id(), listing.id())).with(signedIn(userOf(w.seller()))).with(csrf().asHeader())
+                    .cookie(new Cookie("lg_lang", "en")).contentType("application/json").content(mapper.writeValueAsString(body))).andReturn().getResponse());
+            assertThat(answer.path("disclaimer").asText()).as(action).contains("not legal advice");
+            // what the server writes itself; a stored finding sentence stays in the language of its ruleset, as on the listing page
+            List<String> written = new ArrayList<>();
+            for (String member : List.of("note", "aiNote", "missingEvidence", "uncertainty")) {
+                written.add(answer.path(member).toString());
+            }
+            answer.path("evidence").forEach(item -> written.add(item.path("label").asText()));
+            answer.path("sections").forEach(section -> written.add(section.path("title").asText()));
+            findingsOf(answer).forEach(finding -> written.add(finding.path("matchLabel").asText() + finding.path("levelLabel").asText()
+                    + finding.path("where").asText()));
+            assertThat(String.join("\n", written)).as(action).doesNotContainPattern("[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]");
+        }
+    }
+
+    @Test
+    void everyRequestOfTheCopilotStaysWithinTheBudgetOfStatements() throws Exception {
+        World w = world();
+        serveLines(AuditCatalogFixtures.registered(MARK, "uspto:" + SERIAL), AuditCatalogFixtures.registered("Quilbrant", "uspto:90000002"));
+        listed(w);
+        // two marks and reviewed guidance for every topic: the longest path of each question
+        Listing listing = mug(w, "CP-7", MARK + " Quilbrant mug", "A cotton mug.");
+        for (PolicyKnowledge.Topic topic : PolicyKnowledge.Topic.values()) {
+            guidance(w, null, "budget-" + topic.name().toLowerCase(Locale.ROOT).replace('_', '-'), topic);
+        }
         llm.reply(CONTEXT_ANSWER);
         withinBudget(() -> read(w.seller(), path(listing.id(), listing.id())));
         for (String action : List.of("WHY_REVIEW", "TRADEMARK_SUMMARY", "NEXT_ACTIONS")) {
@@ -432,8 +605,25 @@ class CopilotIntegrationTest extends ListingPageBase {
     }
 
     private void ingest(World w, String key, String text) {
-        ReflectionTestUtils.invokeMethod(knowledge, "ingestFixture", new PolicyKnowledge.Scope(w.client(), null, "ETSY"),
-                new PolicyKnowledge.Fixture(key, 1, "Synthetic note " + key, PolicyKnowledge.Domain.INTERNAL_SOP, PolicyKnowledge.Topic.TAKEDOWN, null,
-                        PolicyKnowledge.Approval.APPROVED, "fixture-reviewer", LocalDate.of(2025, 1, 1), null, PolicyKnowledge.Disposition.CHECK, text, null));
+        ingest(w, null, new PolicyKnowledge.Fixture(key, 1, "Synthetic note " + key, PolicyKnowledge.Domain.INTERNAL_SOP, PolicyKnowledge.Topic.TAKEDOWN, null,
+                PolicyKnowledge.Approval.APPROVED, "fixture-reviewer", LocalDate.of(2025, 1, 1), null, PolicyKnowledge.Disposition.CHECK, text, null));
+    }
+
+    private void guidance(World w, UUID project, String key, PolicyKnowledge.Topic topic) {
+        ingest(w, project, new PolicyKnowledge.Fixture(key, 1, "Synthetic note " + key, PolicyKnowledge.Domain.INTERNAL_SOP, topic, null,
+                PolicyKnowledge.Approval.APPROVED, "fixture-reviewer", LocalDate.of(2025, 1, 1), null, PolicyKnowledge.Disposition.CHECK,
+                "Synthetic guidance " + key + ".", null));
+    }
+
+    private void past(World w, String key, PolicyKnowledge.Disposition disposition) {
+        var reviewed = new PolicyKnowledge.HistoricalCase("A synthetic finding.", "Synthetic evidence.", "A synthetic decision.", "A synthetic reason.",
+                "catalog-1", "ruleset-1", "A synthetic resolution of " + key + ".", Instant.parse("2024-12-01T00:00:00Z"));
+        ingest(w, null, new PolicyKnowledge.Fixture(key, 1, "Synthetic case " + key, PolicyKnowledge.Domain.REMEDIATION_EXAMPLE,
+                PolicyKnowledge.Topic.REMEDIATION, null, PolicyKnowledge.Approval.APPROVED, "fixture-reviewer", LocalDate.of(2025, 1, 1), null, disposition, null,
+                reviewed));
+    }
+
+    private void ingest(World w, UUID project, PolicyKnowledge.Fixture fixture) {
+        ReflectionTestUtils.invokeMethod(knowledge, "ingestFixture", new PolicyKnowledge.Scope(w.client(), project, "ETSY"), fixture);
     }
 }
