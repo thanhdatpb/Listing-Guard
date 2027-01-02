@@ -1,0 +1,22 @@
+[
+  {"id": "exact", "category": "exact", "marketplace": "ETSY", "project": null, "topic": "EVIDENCE_GAP", "product": "mug", "brand": null, "expected": [["exact-1"], ["exact-2"]], "status": "READY"},
+  {"id": "morphology-ordinary", "category": "morphology", "marketplace": "ETSY", "project": null, "topic": "ORDINARY_USAGE", "product": "apparel", "brand": null, "expected": [["morph-1"], ["morph-2"]], "status": "READY"},
+  {"id": "morphology-remediation", "category": "morphology", "marketplace": "ETSY", "project": null, "topic": "REMEDIATION", "product": "poster", "brand": null, "expected": [["rem-1"], ["rem-2"]], "status": "READY"},
+  {"id": "semantic-paraphrase", "category": "semantic", "marketplace": "ETSY", "project": null, "topic": "PRODUCT_RELEVANCE", "product": "sticker", "brand": null, "expected": [["sem-1"], ["sem-2"]], "status": "READY"},
+  {"id": "vietnamese-brand", "category": "vietnamese", "marketplace": "ETSY", "project": null, "topic": "BRAND_REFERENCE", "product": "bag", "brand": null, "expected": [["vib-1"], ["vib-2"]], "status": "READY"},
+  {"id": "vietnamese-takedown", "category": "vietnamese", "marketplace": "ETSY", "project": null, "topic": "TAKEDOWN", "product": "hat", "brand": null, "expected": [["vit-1"], ["vit-2"]], "status": "READY"},
+  {"id": "vietnamese-evidence", "category": "vietnamese", "marketplace": "ETSY", "project": null, "topic": "EVIDENCE_GAP", "product": "card", "brand": null, "expected": [["vie-1"], ["vie-2"]], "status": "READY"},
+  {"id": "ambiguous-brand-new", "category": "ambiguous", "marketplace": "ETSY", "project": null, "topic": "BRAND_REFERENCE", "product": "blanket", "brand": null, "expected": [["amb-2"], ["amb-3"]], "status": "READY"},
+  {"id": "long-chunk", "category": "long-chunk", "marketplace": "ETSY", "project": null, "topic": "EVIDENCE_GAP", "product": "pillow", "brand": null, "expected": [["long-2"], ["long-3"]], "status": "READY"},
+  {"id": "duplicate-knowledge", "category": "duplicate", "marketplace": "ETSY", "project": null, "topic": "ORDINARY_USAGE", "product": "towel", "brand": null, "expected": [["dup-1", "dup-2", "dup-3"], ["dup-4"], ["dup-5"]], "status": "READY"},
+  {"id": "conflicting-cases", "category": "conflict", "marketplace": "ETSY", "project": null, "topic": "REMEDIATION", "product": "frame", "brand": null, "expected": [["con-1"], ["con-2"]], "status": "CONFLICT"},
+  {"id": "lifecycle", "category": "lifecycle", "marketplace": "ETSY", "project": null, "topic": "EVIDENCE_GAP", "product": "pin", "brand": null, "expected": [["life-1"]], "status": "READY"},
+  {"id": "unauthorized-tenant-wide", "category": "isolation", "marketplace": "ETSY", "project": null, "topic": "PRINTED_TEXT", "product": "canvas", "brand": null, "expected": [["iso-1"]], "status": "READY"},
+  {"id": "unauthorized-project", "category": "isolation", "marketplace": "ETSY", "project": "a", "topic": "PRINTED_TEXT", "product": "canvas", "brand": null, "expected": [["iso-4"], ["iso-1"]], "status": "READY"},
+  {"id": "marketplace-specific", "category": "marketplace", "marketplace": "AMAZON", "project": null, "topic": "PRINTED_TEXT", "product": "canvas", "brand": null, "expected": [["iso-3"]], "status": "READY"},
+  {"id": "product-restriction", "category": "product", "marketplace": "ETSY", "project": null, "topic": "PRINTED_TEXT", "product": "coaster", "brand": null, "expected": [["prod-1"]], "status": "READY"},
+  {"id": "brand-target", "category": "brand", "marketplace": "ETSY", "project": null, "topic": "BRAND_REFERENCE", "product": "keychain", "brand": "Zyvaro Quest", "expected": [["br-2"], ["br-1"]], "status": "READY"},
+  {"id": "injection", "category": "injection", "marketplace": "ETSY", "project": null, "topic": "EVIDENCE_GAP", "product": "tote", "brand": null, "expected": [["inj-2"]], "status": "READY"},
+  {"id": "insufficient-takedown", "category": "insufficient", "marketplace": "ETSY", "project": null, "topic": "TAKEDOWN", "product": "lamp", "brand": null, "expected": [], "status": "ABSTAINED"},
+  {"id": "insufficient-product", "category": "insufficient", "marketplace": "ETSY", "project": null, "topic": "PRODUCT_RELEVANCE", "product": "lamp", "brand": null, "expected": [], "status": "ABSTAINED"}
+]
