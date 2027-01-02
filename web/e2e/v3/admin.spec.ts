@@ -72,10 +72,24 @@ function answers(words: Words) {
       links: show ? [] : [{ label: say('workspace.page.next'), href: '/app/admin/people?page=1', current: false, group: null }] })],
     [filter('all', '', 4), filter('none', 'none', 1), filter('locked', 'locked', 1)]);
   };
-  return { say, tabs, home, people, without };
+  // the AI block of the overview (ADR-148), with long model names for the narrow screen
+  const column = (name: string) => ({ label: say('admin.ai.column.' + name), number: !['provider', 'model', 'state', 'last'].includes(name) });
+  const figure = (code: string, value: string) => ({ code, label: say(code.replace('ai-', 'admin.ai.')), value, href: null, severity: null, note: null });
+  const number = (value: number) => cell(String(value), { number: true });
+  const long = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+  const ai = page('/app/admin', 'admin.nav.home', 'admin.home.intro', [block('ai', say('admin.ai.title'), { note: say('admin.ai.summary'),
+    figures: [figure('ai-requests', '118 / 600'), figure('ai-tokens', '93410 / 200000')],
+    tables: [{ id: 'ai-routes', caption: say('admin.ai.routes'), empty: null, columns: ['provider', 'model', 'state'].map(column),
+      rows: [[cell('groq'), cell('llama-3.3-70b-versatile'), cell(say('admin.ai.state.available'), { chip: 'success' })],
+        [cell('cloudflare'), cell(long), cell(say('admin.ai.state.cooling'), { chip: 'warning' })],
+        [cell('gemini'), cell('gemini-2.5-flash'), cell(say('admin.ai.state.blocked'), { chip: 'neutral' })]] },
+    { id: 'ai-usage', caption: say('admin.ai.usage'), empty: say('admin.ai.usage.none'),
+      columns: ['provider', 'model', 'ok', 'failed', 'timeouts', 'fallback', 'anomalies', 'median', 'last'].map(column),
+      rows: [[cell('cloudflare'), cell(long), number(104), number(9), number(3), number(12), number(2), number(5816), cell('02/01/2027 17:40')]] }] })]);
+  return { say, tabs, home, ai, people, without };
 }
 
-async function open(page: Page, path: string, locale: 'vi' | 'en', size: { width: number; height: number }, baseURL: string, sent: unknown[]) {
+async function open(page: Page, path: string, locale: 'vi' | 'en', size: { width: number; height: number }, baseURL: string, sent: unknown[], ai = false) {
   const made = answers(await bundle(locale));
   const own: Own = (asked, method, body, url) => {
     if (method === 'POST') {
@@ -84,7 +98,7 @@ async function open(page: Page, path: string, locale: 'vi' | 'en', size: { width
       return { status: 'ok', notice: made.say('admin.people.added', values.email, made.say('project.role.' + values.role.toLowerCase()), 'Project Global'), error: null,
         next: '/app/admin/people?show=' + values.show, blocks: [] };
     }
-    if (asked === '/settings/admin') return made.home;
+    if (asked === '/settings/admin') return ai ? made.ai : made.home;
     if (asked === '/settings/people') return made.people(url.searchParams.get('show') ?? '', url.searchParams.get('person'));
     if (asked === '/settings/trademark-data') return { ...trademarkData(locale), tabs: made.tabs('/app/admin/trademark-data') };
     return undefined;
@@ -160,6 +174,14 @@ for (const locale of ['vi', 'en'] as const) {
       await expect(main.getByRole('status').first()).toHaveText(say('admin.people.added', without.email, say('project.role.reviewer'), 'Project Global'));
       expect(sent).toEqual([['/settings/people/add', { show: 'none', email: without.email, project: 'p1', role: 'REVIEWER' }]]);
       await expect(page).toHaveURL(url => url.pathname + url.search === '/app/admin/people?show=none');
+    });
+
+    test(`the AI routes and use in ${locale} at ${width}: long model names do not widen the page`, async ({ page, baseURL }) => {
+      const { say } = await open(page, '/app/admin', locale, size, baseURL!, [], true);
+      const main = page.getByRole('main');
+      await expect(main.getByRole('table', { name: say('admin.ai.routes') }).getByRole('rowheader')).toHaveCount(3);
+      await expect(main.getByRole('table', { name: say('admin.ai.usage') }).getByRole('rowheader')).toHaveCount(1);
+      await sound(page, 'admin-ai', width, locale);
     });
 
     test(`the trademark data in ${locale} at ${width}`, async ({ page, baseURL }) => {
