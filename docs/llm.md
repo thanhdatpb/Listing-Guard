@@ -12,7 +12,7 @@ descriptive word** here? The answer is JSON (`likely_mark_use`, `likely_descript
 
 The model never decides in place of the rules:
 
-- `likely_descriptive` keeps the finding, lowers it from MEDIUM to LOW (the informational level) and adds a risk adjustment
+- `likely_descriptive` keeps the finding at its deterministic level and adds an advisory entry
   `llm_descriptive` with the reason. The console shows the label "LLM: có thể là từ mô tả" (English: "LLM: may be a descriptive word")
   and the reason.
 - Anything else, and any answer that is not exactly the JSON schema, changes nothing.
@@ -21,7 +21,7 @@ The model never decides in place of the rules:
 - A project with strict trademark verification (`REQUIRE_COMPLETE_CATALOG`) never asks the judge: its check is the rules' own
   ([ADR-147](adr/ADR-147-no-model-in-strict-verification.md)).
 - A reason that speaks of registration, a serial number, a goods class, legality, infringement or safety to sell counts as `unsure`.
-- The audit of saved listings records no LOW finding, so there a lowered finding no longer shows on the listing.
+- Bulk and saved-listing audits run deterministic checks. Contextual analysis is an explicit action in review.
 
 ## Cost
 
@@ -29,6 +29,8 @@ The model never decides in place of the rules:
 stops before a provider's limit (the shipped limits are lower than the vendors' free limits). When no provider has quota left the
 step is skipped: the result stays as the rules made it, is marked `INCOMPLETE` with `skippedRuleIds: ["llm_context_judge"]`, is not
 cached and is not charged to the plan's quota, so the next check retries.
+
+The [custom gateway](ai/custom-provider.md) currently has a separate synthetic staging command and unverified pricing.
 
 ## Register a key
 
@@ -153,15 +155,14 @@ the vendor's terms; an agreement with your clients may be needed.
   data kinds, outcome and tokens, never the prompt or the answer. The managed runtime adds `llm_runtime` lines for its admission
   decisions and records each attempt in PostgreSQL (`llm_attempt`, V128). The API keeps no answer cache.
 - **Database**: table `llm_usage` (V41) holds requests and tokens per day and provider, nothing else.
-- **A finding**: `riskAdjustments` has an entry with reason `llm_descriptive`, `from` = the level the rule assigned, `to` = `LOW`. With the
+- **A finding**: `riskAdjustments` has an entry with reason `llm_descriptive`, `from` = the level the rule assigned, `to` = the existing deterministic finding level. With the
   evidence prompt it also has `judgeEvidence`: the prompt version, the evidence fields as they were sent and the model's reason.
-- **Analysis version**: with the judge on, the fingerprint holds `llm_judge = <prompt version>:<hash>;models=...;max=...;snippet=...`,
+- **Analysis version**: with the judge on, the fingerprint holds `llm_judge = <prompt version>:<hash>;decision=advisory-v1;models=...;max=...;snippet=...`,
   so a new prompt, model, order or setting misses the cache.
 
 ## Measure it before you rely on it
 
-The judge can lower a finding that a seller was later claimed on. The default catch line of the backtest (ADR-032) is trademark
-level MEDIUM, so a demotion to LOW **can** lose a claimed listing. Measure with your own labelled file:
+Use the backtest to confirm identical deterministic classifications and review contextual notes on a labelled synthetic file.
 
 ```bash
 # before and after in one run; needs the LLM settings above and a served trademark catalog
@@ -221,13 +222,12 @@ Handmade [[Lunaria]] ceramic mug
 DATA>>>
 ```
 
-The answer is the same JSON as before, and only `likely_descriptive` changes anything. `judgeEvidence` of a lowered finding then holds
+The answer is the same JSON as before, and only `likely_descriptive` changes anything. `judgeEvidence` of an annotated finding then holds
 the nine fields above exactly as sent, the prompt version and the model's reason; it holds no prompt and no sentence of the listing.
 
-**What does not change.** No rule uses the pack. Which finding the judge looks at is as before: a catalog finding at MEDIUM, and with
+The pack applies to eligible MEDIUM catalog findings. With
 ruleset `trademark-risk-2026-12` only the MEDIUM that `catalog_ordinary_exact` gives, so a watchlist match, a several-word match, a
-tier `STRONG` mark and a match in `brand` or `shop_name` (all HIGH there) are never sent. The code can only lower a level. A past
-`confirmed` decision is shown to the model; it does not block a demotion.
+tier `STRONG` mark and a match in `brand` or `shop_name` (all HIGH there) are never sent. The advisory preserves all levels. The model can see a past `confirmed` decision.
 
 **Cost.** A few hundred more input tokens per judged finding. The data of the call is declared `LISTING_TEXT` as before: a provider
 that may not receive listing text receives nothing, and nothing is gathered. With the evidence prompt and verified cases on, a digest of
@@ -236,13 +236,13 @@ analysis (it uses a unit of quota where plans are on). The TSDR status is not pa
 
 **Measured: not yet (chưa đo).** `eval/listing/trademark/judge-cases.tsv` holds 17 invented cases and `TrademarkJudgeEvalGateTest` runs
 them in CI with a scripted model, once with each prompt (report `api/target/eval-listing/trademark-judge.md`). That gate proves the
-program around the model: no level goes up, no watchlist, brand-field, `STRONG` or several-word finding is sent or lowered, the
+program around the model: deterministic risk stays fixed, watchlist, brand-field, `STRONG` and several-word findings are excluded, the
 evidence prompt ends where the old one ends when the facts are missing, and a missing fact reads `unknown`. It says nothing about how
 often a real model agrees with labels. To measure that, with a Groq key and its listing-text flag set (it needs the settings above),
 run the same labelled sample set and your labelled file once for each prompt and compare the two outputs:
 
 ```bash
-# the labelled sample set of eval-listing (fictional marks): the step works and which labelled levels it changes
+# the labelled sample set of eval-listing (fictional marks): compare deterministic levels and judge activity
 LISTING_GUARD_LLM_JUDGE_PROMPT_VERSION=trademark-judge-2026-11 docker compose run --rm eval-listing --llm-judge
 LISTING_GUARD_LLM_JUDGE_PROMPT_VERSION=trademark-judge-2026-12 docker compose run --rm eval-listing --llm-judge
 # your own labelled file (ADR-032): recall of claimed rows, rows lost, unclaimed rows flagged, per prompt
@@ -257,7 +257,7 @@ LISTING_GUARD_LLM_JUDGE_PROMPT_VERSION=trademark-judge-2026-12 docker compose ru
 | Rows lost, unclaimed rows flagged (backtest) | chưa đo | chưa đo |
 | Agreement with the verdicts of [ADR-034](adr/ADR-034-finding-feedback-and-value-dashboard.md) feedback | chưa đo; no command compares the judge with those verdicts yet (they would have to be exported as labels first) | chưa đo |
 
-Keep the evidence prompt off if recall of claimed rows is lower than with the old prompt.
+The offline gate also checks the published historical labels by projecting the legacy downgrade in test code only.
 
 ## Limits of this feature
 
@@ -307,7 +307,7 @@ and finds nothing the original did not; and the changed listing has fewer `ERROR
 that adds a word about rights or law the listing does not state (such as "trademarked", "legal" or "patented") is dropped
 ([ADR-147](adr/ADR-147-no-model-in-strict-verification.md)). The checks do not
 store anything, are not cached, are not in the history and use no quota (a client still needs the `listing-rules` and `trademark-risk`
-packs). The context judge is not asked: it can only lower a finding, so the plain scan is at least as strict. A passed proposal is **not
+packs). The context judge is not asked: the deterministic scan decides whether the suggestion passes. A passed proposal is **not
 legal clearance**: the trademark disclaimer is printed with it.
 
 | Result | Meaning |
