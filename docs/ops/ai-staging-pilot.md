@@ -81,6 +81,10 @@ One request, one fixture. `exit=0` means the answer passed the exact-schema and 
 message names the kind of failure. Do not repeat it in a loop. Wait at least one minute before the next step: the job
 allows two requests a minute.
 
+This gateway has reported more output tokens than asked (484 for a limit of 256 in an earlier smoke). Such an answer ends
+as `INVALID_OUTPUT`, with `OUTPUT_OVER_LIMIT` in the ledger: that is the rule working, not a broken setup, and the
+screening still scores what was answered.
+
 ## 5. The screening
 
 Write the approval as the owner gave it. `approvedOn` is a UTC date, today or up to seven days ago (`date -u +%F`).
