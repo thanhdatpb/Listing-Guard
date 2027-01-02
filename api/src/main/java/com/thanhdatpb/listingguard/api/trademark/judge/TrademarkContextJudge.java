@@ -24,6 +24,7 @@ import java.time.Duration;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -277,5 +278,20 @@ public class TrademarkContextJudge {
 
     private static boolean overclaims(String reason) {
         return BEYOND_THE_SENTENCE.matcher(Normalizer.normalize(reason, Normalizer.Form.NFC)).find();
+    }
+
+    /**
+     * What the judge makes of an answer, so the staging evaluation (AI-INT04) measures a model through the same reading.
+     *
+     * @param readable   the answer is the one object asked for
+     * @param overclaims its reason claims what only a register or a lawyer could: the judge refuses it
+     * @param verdict    the verdict given, {@code unsure} when the answer could not be read
+     */
+    public record Reading(boolean readable, boolean overclaims, String verdict) {
+    }
+
+    public static Reading reading(String answer) {
+        Judged judged = parse(answer);
+        return new Reading(judged != UNREADABLE, overclaims(judged.reason()), judged.verdict().name().toLowerCase(Locale.ROOT));
     }
 }

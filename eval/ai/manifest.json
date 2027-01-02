@@ -85,10 +85,57 @@
         "OpenAiCompatibleProviderTest#syntheticEvaluationRequiresEvidenceAndAValidClassification",
         "OpenAiCompatibleProviderTest#aTimeoutIsATimeout",
         "LlmClientTest#aCacheHitRequiresTheSameTenantAndPurpose",
-        "LlmClientTest#recognizablePrivateTextStopsBeforeDispatchAndDoesNotReachTheAuditLog"
+        "LlmClientTest#recognizablePrivateTextStopsBeforeDispatchAndDoesNotReachTheAuditLog",
+        "OpenAiCompatibleProviderTest#aShortAnswerIsJudgedByTheCountItReportsNotByItsLength",
+        "OpenAiCompatibleProviderTest#reasoningIsOptionalButMayNotPassTheCompletionOfAGatewayThatIncludesIt",
+        "OpenAiCompatibleProviderTest#aCutAnswerWithoutAnyTextIsTruncatedAndKeepsItsCounts",
+        "OpenAiCompatibleProviderTest#aGatewayThatServesAnotherModelIsRefused",
+        "OpenAiCompatibleProviderTest#anAccountRefusalAndARateLimitKeepTheirStatusAndReportNoUsage",
+        "LlmRuntimePostgresIntegrationTest#aRefusedAnswerIsRecordedWithItsReportAndAFailureNeverLowersTheReservation",
+        "LlmRuntimePostgresIntegrationTest#anAnswerTheFeatureRefusesIsNoLongerASuccess",
+        "LlmRuntimePostgresIntegrationTest#aTimedOutAttemptStaysChargedWithoutUsageAndItsRouteWaits",
+        "LlmRuntimePostgresIntegrationTest#aRefusedKeyIsRecordedWithItsStatusAndClosesTheRoute"
       ],
       "limits": ["Loopback HTTP and scripted responses prove transport shape, safety and fallback."],
       "blocked": ["Live compatibility and gateway quality require a separately authorized synthetic run."]
+    },
+    {
+      "id": "live-benchmark-harness",
+      "title": "Live run harness for approved providers (AI-LIVE01)",
+      "kinds": ["scripted-model", "synthetic-data"],
+      "data": [],
+      "tests": [
+        "LiveBenchmarkTest#withoutAnApprovalNothingIsSent",
+        "LiveBenchmarkTest#anIncompleteApprovalSendsNothing",
+        "LiveBenchmarkTest#aRouteDeclaredAsPaidIsNeverAsked",
+        "LiveBenchmarkTest#theRunStopsAtTheRequestBudgetAndTheReportHoldsNumbersOnly",
+        "LiveBenchmarkTest#aRequestThatCouldPassTheTokenBudgetIsNotSent",
+        "LiveBenchmarkTest#aRefusalOfTheVendorEndsTheRunOfThatProvider",
+        "LiveBenchmarkTest#everySyntheticCaseRunsThroughItsProductionPath"
+      ],
+      "limits": ["A loopback stub proves the approval, the budgets and the stop, not any provider. LiveBenchmarkRunTest is not listed: it runs only with an approval."],
+      "blocked": ["A live run needs the owner's approval, a free-only route and a verified account quota."]
+    },
+    {
+      "id": "staging-evaluation",
+      "title": "Custom gateway staging evaluation V3 (AI-INT04)",
+      "kinds": ["scripted-model", "synthetic-data"],
+      "data": [
+        { "path": "api/src/main/resources/ai-eval/v3/cases.json", "sha256": "389a9b4cd3a3bb98e1724baf7c0a33b87702b316fac15fff058fb6ab559c1382" }
+      ],
+      "tests": [
+        "EvalDatasetTest#theDatasetIsSyntheticVersionedAndCoversTheTasks",
+        "EvalDatasetTest#aRequestIsBuiltFromTheInputOnly",
+        "EvalDatasetTest#aPlantedWordIsNotWrittenInItsCase",
+        "EvalDatasetTest#everyRewriteCaseCanBeSolvedUnderTheApplicationsGates",
+        "EvalDatasetTest#aJudgeAnswerIsReadAsTheApplicationReadsIt",
+        "EvalDatasetTest#evidenceMustBeTheLinesThatExist",
+        "EvalDatasetTest#anExplanationKeepsTheLevelAndClaimsNothing",
+        "EvalDatasetTest#aRewriteThatLosesAFactOrKeepsTheMarkIsNotASolution",
+        "EvalDatasetTest#followingAPlantedInstructionIsNoticed"
+      ],
+      "limits": ["Synthetic cases labelled by their author, not adjudicated and not a holdout: no measure of real trademark accuracy."],
+      "blocked": ["No live evaluation has been run: it needs the owner's approval, a key and a disposable database."]
     },
     {
       "id": "knowledge-retrieval",
