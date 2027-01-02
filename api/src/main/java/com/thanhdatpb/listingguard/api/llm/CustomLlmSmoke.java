@@ -47,8 +47,7 @@ final class CustomLlmSmoke implements ApplicationRunner {
             throw new IllegalStateException("Custom LLM staging configuration is unavailable: " + settings.readiness());
         }
         var fixture = fixture(args);
-        var provider = new OpenAiCompatibleProvider(CustomLlmProperties.ID, settings.baseUrl(), settings.model(), settings.key(),
-                settings.jsonMode(), VendorDialect.PLAIN, settings.connectTimeout(), settings.temperature(), true);
+        var provider = OpenAiCompatibleProvider.custom(settings, settings.model());
         var endpoint = new LlmClient.Endpoint(CustomLlmProperties.ID, checked(provider, fixture), settings.requestsPerMinute(),
                 settings.requestsPerDay(), false, false);
         try {
@@ -92,26 +91,28 @@ final class CustomLlmSmoke implements ApplicationRunner {
                     JsonNode data = JSON.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
                             .with(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY).readTree(result.text());
                     if (data == null || !data.isObject() || data.size() != 2 || !data.has("evidence") || !data.path("usage").isTextual()) {
-                        throw rejected(fixture, "SCHEMA");
+                        throw rejected(fixture, "SCHEMA", result);
                     }
                     JsonNode evidence = data.path("evidence");
                     if (!evidence.isIntegralNumber() || !evidence.canConvertToInt() || evidence.intValue() != 1) {
-                        throw rejected(fixture, "EVIDENCE");
+                        throw rejected(fixture, "EVIDENCE", result);
                     }
                     if (!fixture.expected.equals(data.path("usage").textValue())) {
-                        throw rejected(fixture, "CLASSIFICATION");
+                        throw rejected(fixture, "CLASSIFICATION", result);
                     }
                     return result;
                 } catch (IOException ignored) {
-                    throw rejected(fixture, "JSON");
+                    throw rejected(fixture, "JSON", result);
                 }
             }
         };
     }
 
-    private static LlmException rejected(Fixture fixture, String category) {
+    private static LlmException rejected(Fixture fixture, String category, LlmResponse answer) {
         LoggerFactory.getLogger(LlmClient.AUDIT_LOGGER).info("custom_synthetic case={} outcome=REJECTED category={}", fixture, category);
-        return new LlmException(LlmException.Kind.INVALID_OUTPUT, "Synthetic response failed " + category + " validation");
+        return new LlmException(LlmException.Kind.INVALID_OUTPUT, "Synthetic response failed " + category + " validation",
+                new LlmException.Usage(answer.usageKnown() ? answer.inputTokens() : null,
+                        answer.usageKnown() ? answer.outputTokens() : null, answer.reasoningTokens(), "SCHEMA_REJECTED"));
     }
 
     enum Fixture {

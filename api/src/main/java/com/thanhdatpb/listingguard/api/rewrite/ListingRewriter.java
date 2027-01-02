@@ -171,7 +171,7 @@ public class ListingRewriter {
                 RewritePrompt.request(mapper, properties, marketplace, title, tagTexts, problems, previous, round), DATA, false, clientId, null));
         List<RewritePrompt.Raw> parsed = RewritePrompt.parse(mapper, result.text());
         if (parsed == null) {
-            LlmClient.outputRejected(purpose);
+            client.rejected(purpose, result);
             log.info("Rewrite suggestions: the model's answer was not the expected JSON (round {})", round);
             return null;
         }

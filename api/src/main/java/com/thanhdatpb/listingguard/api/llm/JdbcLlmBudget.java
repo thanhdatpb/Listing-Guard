@@ -26,12 +26,25 @@ final class JdbcLlmBudget {
 
     record Reservation(Attempt attempt, Rejection rejection) { }
 
-    /** What a reservation is for, before anything is known: estimates and a ceiling, never measured use. */
-    record Estimate(int inputTokens, int maxOutputTokens, BigDecimal usd) { }
+    /** What a reservation is for, before anything is known: the model asked, estimates and a ceiling, never measured use. */
+    record Estimate(int inputTokens, int maxOutputTokens, BigDecimal usd, String model) {
+        Estimate(int inputTokens, int maxOutputTokens, BigDecimal usd) {
+            this(inputTokens, maxOutputTokens, usd, null);
+        }
+    }
 
-    /** What came of an attempt, as far as it is known; {@code accountCooldown} pauses the whole account as well. */
+    /**
+     * What came of an attempt, as far as it is known; {@code accountCooldown} pauses the whole account as well. The counts of a
+     * failed attempt are what the refused answer said of itself; {@code anomaly} says what was wrong with it.
+     */
     record Settlement(Outcome outcome, long elapsedMillis, Integer inputTokens, Integer outputTokens, Integer reasoningTokens,
-                      Integer httpStatus, BigDecimal confirmedUsd, Duration cooldown, boolean accountCooldown) { }
+                      Integer httpStatus, BigDecimal confirmedUsd, Duration cooldown, boolean accountCooldown, String anomaly) {
+        Settlement(Outcome outcome, long elapsedMillis, Integer inputTokens, Integer outputTokens, Integer reasoningTokens,
+                   Integer httpStatus, BigDecimal confirmedUsd, Duration cooldown, boolean accountCooldown) {
+            this(outcome, elapsedMillis, inputTokens, outputTokens, reasoningTokens, httpStatus, confirmedUsd, cooldown,
+                    accountCooldown, null);
+        }
+    }
 
     private static final class Rejected extends RuntimeException {
         final Rejection reason;
@@ -97,10 +110,10 @@ final class JdbcLlmBudget {
                 UUID id = UUID.randomUUID();
                 jdbc.update("""
                         INSERT INTO llm_attempt (usage_day, id, client_id, purpose, provider_id, route_position,
-                                                 estimated_input_tokens, max_output_tokens, estimated_usd)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                                 estimated_input_tokens, max_output_tokens, estimated_usd, model)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """, day, id, tenant, purpose, provider, position, estimate.inputTokens(), estimate.maxOutputTokens(),
-                        estimate.usd());
+                        estimate.usd(), estimate.model());
                 return new Reservation(new Attempt(day, id, provider, account == null ? null : account.key(),
                         List.copyOf(tokenLimits.keySet()), tokens), null);
             });
@@ -148,10 +161,11 @@ final class JdbcLlmBudget {
                 jdbc.execute("SET LOCAL lock_timeout = '750ms'");
                 int updated = jdbc.update("""
                         UPDATE llm_attempt SET outcome = ?, elapsed_ms = ?, input_tokens = ?, output_tokens = ?,
-                                               reasoning_tokens = ?, http_status = ?, confirmed_usd = ?
+                                               reasoning_tokens = ?, http_status = ?, confirmed_usd = ?, anomaly = ?
                         WHERE usage_day = ? AND id = ? AND outcome = 'RESERVED'
                         """, result.outcome().name(), result.elapsedMillis(), result.inputTokens(), result.outputTokens(),
-                        result.reasoningTokens(), result.httpStatus(), result.confirmedUsd(), attempt.day(), attempt.id());
+                        result.reasoningTokens(), result.httpStatus(), result.confirmedUsd(), result.anomaly(), attempt.day(),
+                        attempt.id());
                 if (updated != 1) {
                     return;
                 }
@@ -175,12 +189,34 @@ final class JdbcLlmBudget {
         }
     }
 
-    /** Replaces the reserved tokens by the reported ones. Without reported usage the reservation stays. */
+    /**
+     * Marks an attempt that got an answer the caller then refused, so the ledger does not count it as a success. Its tokens stay:
+     * the answer came and was used up.
+     */
+    void reject(Date day, UUID id, String anomaly) {
+        try {
+            transactions.executeWithoutResult(status -> {
+                jdbc.execute("SET LOCAL lock_timeout = '750ms'");
+                jdbc.update("""
+                        UPDATE llm_attempt SET outcome = 'INVALID_OUTPUT', anomaly = ?
+                        WHERE usage_day = ? AND id = ? AND outcome = 'OK'
+                        """, anomaly, day, id);
+            });
+        } catch (DataAccessException | org.springframework.transaction.TransactionException failure) {
+            AUDIT.warn("llm_runtime outcome=SETTLEMENT_UNAVAILABLE");
+        }
+    }
+
+    /**
+     * Replaces the reserved tokens by the reported ones. Without reported usage the reservation stays, and a failed attempt never
+     * gives tokens back: the report of an answer that was refused is not trusted that far.
+     */
     private void reconcile(Attempt attempt, Settlement result) {
         // OpenAI-compatible APIs count reasoning inside the output tokens; a larger reasoning count shows that one does not.
         int outside = result.reasoningTokens() != null && result.reasoningTokens() > result.outputTokens()
                 ? result.reasoningTokens() : 0;
-        long difference = (long) result.inputTokens() + result.outputTokens() + outside - attempt.reservedTokens();
+        long reported = (long) result.inputTokens() + result.outputTokens() + outside - attempt.reservedTokens();
+        long difference = result.outcome() == Outcome.OK ? reported : Math.max(0, reported);
         attempt.tokenScopes().stream().sorted().forEach(scope -> jdbc.update(
                 "UPDATE llm_budget_daily SET tokens = GREATEST(0, tokens + ?) WHERE usage_day = ? AND scope = ?",
                 difference, attempt.day(), scope));

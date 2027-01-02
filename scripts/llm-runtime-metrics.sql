@@ -2,7 +2,7 @@
 WITH today AS (
     SELECT * FROM llm_attempt WHERE usage_day = (statement_timestamp() AT TIME ZONE 'UTC')::date
 )
-SELECT purpose, provider_id,
+SELECT purpose, provider_id, model,
        count(*) AS reservations,
        count(*) FILTER (WHERE outcome NOT IN ('UNSENT', 'RESERVED')) AS settled_attempts,
        -- The provider answered. A timeout, a cancellation or a transport error leaves it unknown whether the request was processed.
@@ -34,6 +34,9 @@ SELECT purpose, provider_id,
        count(*) FILTER (WHERE outcome = 'RATE_LIMIT') AS rate_limited,
        count(*) FILTER (WHERE outcome = 'INVALID_OUTPUT') AS invalid_output,
        count(*) FILTER (WHERE outcome = 'TRUNCATED') AS truncated,
+       -- Codes of what was wrong: over the asked limit, usage that does not add up, another model served, or refused by the feature.
+       count(anomaly) AS anomalies,
+       count(*) FILTER (WHERE output_tokens > max_output_tokens) AS output_over_asked_limit,
        (SELECT u.requests FROM llm_usage u WHERE u.provider_id = today.provider_id
          AND u.usage_day = (statement_timestamp() AT TIME ZONE 'UTC')::date) AS provider_budget_used,
        count(*) FILTER (WHERE http_status IN (401, 402, 403)) AS account_refusals,
@@ -42,5 +45,5 @@ SELECT purpose, provider_id,
        (SELECT r.cool_until FROM llm_provider_runtime r
         WHERE r.provider_id = today.provider_id AND r.cool_until > statement_timestamp()) AS cooling_until
 FROM today
-GROUP BY purpose, provider_id
-ORDER BY purpose, provider_id;
+GROUP BY purpose, provider_id, model
+ORDER BY purpose, provider_id, model;

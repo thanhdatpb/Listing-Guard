@@ -113,9 +113,14 @@ public final class LlmClient {
         }
     }
 
-    /** An answer, and where it came from; {@code cached} answers cost no request. */
+    /** An answer, and where it came from; {@code cached} answers cost no request. {@code receipt} is its ledger row, or null. */
     public record Result(String text, String providerId, String model, int inputTokens, int outputTokens, boolean cached,
-                         boolean usageKnown) {
+                         boolean usageKnown, LlmRuntime.Receipt receipt) {
+        public Result(String text, String providerId, String model, int inputTokens, int outputTokens, boolean cached,
+                      boolean usageKnown) {
+            this(text, providerId, model, inputTokens, outputTokens, cached, usageKnown, null);
+        }
+
         public Result(String text, String providerId, String model, int inputTokens, int outputTokens, boolean cached) {
             this(text, providerId, model, inputTokens, outputTokens, cached, true);
         }
@@ -208,7 +213,7 @@ public final class LlmClient {
                 var completion = runtime.complete(call, eligible);
                 LlmResponse response = completion.response();
                 return new Result(response.text(), completion.endpoint().id(), completion.endpoint().provider().modelId(),
-                        response.inputTokens(), response.outputTokens(), false, response.usageKnown());
+                        response.inputTokens(), response.outputTokens(), false, response.usageKnown(), completion.receipt());
             } catch (LlmException e) {
                 throw new LlmUnavailableException(LlmUnavailableException.Reason.PROVIDERS_FAILED);
             }
@@ -380,9 +385,15 @@ public final class LlmClient {
                 && (account == null || usage.reserve(account.key(), day, account.requestsPerDay()));
     }
 
-    /** A model answer that the caller's schema or validator refused (ADR-146): counted by purpose, never with the answer. */
-    public static void outputRejected(String purpose) {
+    /**
+     * A model answer that the caller's schema or validator refused (ADR-146): counted by purpose, never with the answer, and marked
+     * in the ledger when the answer has a row there.
+     */
+    public void rejected(String purpose, Result result) {
         audit.info("llm_output purpose={} outcome=SCHEMA_REJECTED", purpose);
+        if (runtime != null && result.receipt() != null) {
+            runtime.rejected(result.receipt(), "SCHEMA_REJECTED");
+        }
     }
 
     /** One line per attempt of the two paths (ADR-036 item 7): who received which kinds of data, and what came of it. Never content. */

@@ -137,8 +137,78 @@ class OpenAiCompatibleProviderTest {
         }
 
         answer = completion("{}", "stop").replace("\"completion_tokens\":7", "\"completion_tokens\":201");
-        assertThatThrownBy(() -> provider(true).complete(REQUEST)).isInstanceOfSatisfying(LlmException.class,
-                e -> assertThat(e.kind()).isEqualTo(LlmException.Kind.TRUNCATED));
+        assertRefused(provider(true), REQUEST, LlmException.Kind.INVALID_OUTPUT, OpenAiCompatibleProvider.OUTPUT_OVER_LIMIT, 201);
+    }
+
+    @Test
+    void aShortAnswerIsJudgedByTheCountItReportsNotByItsLength() {
+        answer = completion("{}", "stop").replace("\"completion_tokens\":7", "\"completion_tokens\":498");
+
+        // the two-character answer was not cut, but the gateway says it passed the limit of 200: refused, not waived
+        assertRefused(custom(false, null), REQUEST, LlmException.Kind.INVALID_OUTPUT, OpenAiCompatibleProvider.OUTPUT_OVER_LIMIT, 498);
+
+        LlmResponse accepted = custom(false, null).complete(new LlmRequest("s", "u", "{}", 512, Duration.ofSeconds(2)));
+        assertThat(accepted.text()).isEqualTo("{}");
+        assertThat(accepted.outputTokens()).isEqualTo(498);
+    }
+
+    @Test
+    void reasoningIsOptionalButMayNotPassTheCompletionOfAGatewayThatIncludesIt() {
+        answer = completion("{}", "stop").replace("\"completion_tokens\":7", "\"completion_tokens\":7,\"total_tokens\":49");
+        assertThat(custom(false, null).complete(REQUEST).reasoningTokens()).isNull();
+
+        answer = completion("{}", "stop").replace("\"completion_tokens\":7",
+                "\"completion_tokens\":7,\"completion_tokens_details\":{\"reasoning_tokens\":8}");
+        assertRefused(custom(false, null), REQUEST, LlmException.Kind.INVALID_OUTPUT, OpenAiCompatibleProvider.INCONSISTENT_USAGE, 7);
+        // a normal vendor may count reasoning outside the completion, and the ledger adds it
+        assertThat(provider(true).complete(REQUEST).reasoningTokens()).isEqualTo(8);
+    }
+
+    @Test
+    void aCutAnswerWithoutAnyTextIsTruncatedAndKeepsItsCounts() {
+        answer = "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null},\"finish_reason\":\"length\"}],"
+                + "\"usage\":{\"prompt_tokens\":42,\"completion_tokens\":200}}";
+
+        assertRefused(custom(false, null), REQUEST, LlmException.Kind.TRUNCATED, null, 200);
+    }
+
+    @Test
+    void aGatewayThatServesAnotherModelIsRefused() {
+        String stub = completion("{}", "stop");
+        for (String served : new String[] {"gpt-6.3-astra", "gpt-6.3-astra:medium", "gpt-6.3-astra-2026-05-01"}) {
+            answer = stub.replace("\"choices\"", "\"model\":\"" + served + "\",\"choices\"");
+            assertThat(custom(false, null).complete(REQUEST).servedModel()).isEqualTo(served);
+        }
+
+        for (String served : new String[] {"gpt-6.3-astra:low", "gpt-6.3-astra-mini", "claude-haiku-4-5", "gpt-6.3"}) {
+            answer = stub.replace("\"choices\"", "\"model\":\"" + served + "\",\"choices\"");
+            assertRefused(custom(false, null), REQUEST, LlmException.Kind.INVALID_OUTPUT,
+                    OpenAiCompatibleProvider.SERVED_MODEL_MISMATCH, 7);
+        }
+        // only the unverified gateway is held to its served name
+        assertThat(provider(true).complete(REQUEST).servedModel()).isEqualTo("gpt-6.3");
+    }
+
+    @Test
+    void anAccountRefusalAndARateLimitKeepTheirStatusAndReportNoUsage() {
+        for (int refused : new int[] {401, 429}) {
+            status = refused;
+            answer = "{\"error\":\"no\"}";
+            assertThatThrownBy(() -> custom(false, null).complete(REQUEST)).isInstanceOfSatisfying(LlmException.class, e -> {
+                assertThat(e.status()).isEqualTo(refused);
+                assertThat(e.kind()).isEqualTo(refused == 429 ? LlmException.Kind.RATE_LIMIT : LlmException.Kind.BAD_STATUS);
+                assertThat(e.usage()).isNull();
+            });
+        }
+    }
+
+    private static void assertRefused(OpenAiCompatibleProvider provider, LlmRequest request, LlmException.Kind kind, String anomaly,
+                                      int outputTokens) {
+        assertThatThrownBy(() -> provider.complete(request)).isInstanceOfSatisfying(LlmException.class, e -> {
+            assertThat(e.kind()).isEqualTo(kind);
+            assertThat(e.usage().anomaly()).isEqualTo(anomaly);
+            assertThat(e.usage().outputTokens()).isEqualTo(outputTokens);
+        });
     }
 
     @Test
@@ -194,12 +264,10 @@ class OpenAiCompatibleProviderTest {
         assertThat(known.reportedCost()).isNull();
 
         answer = answer.replace("49", "50");
-        assertThatThrownBy(() -> custom(false, null).complete(REQUEST)).isInstanceOfSatisfying(LlmException.class,
-                e -> assertThat(e.kind()).isEqualTo(LlmException.Kind.INVALID_OUTPUT));
+        assertRefused(custom(false, null), REQUEST, LlmException.Kind.INVALID_OUTPUT, OpenAiCompatibleProvider.INCONSISTENT_USAGE, 7);
 
         answer = completion("{}", "stop").replace("\"completion_tokens\":7", "\"completion_tokens\":484");
-        assertThatThrownBy(() -> custom(false, null).complete(REQUEST)).isInstanceOfSatisfying(LlmException.class,
-                e -> assertThat(e.kind()).isEqualTo(LlmException.Kind.TRUNCATED));
+        assertRefused(custom(false, null), REQUEST, LlmException.Kind.INVALID_OUTPUT, OpenAiCompatibleProvider.OUTPUT_OVER_LIMIT, 484);
     }
 
     @Test

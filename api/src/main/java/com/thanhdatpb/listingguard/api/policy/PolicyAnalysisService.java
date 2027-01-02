@@ -19,6 +19,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -69,8 +70,17 @@ public class PolicyAnalysisService {
         if (!permits.tryAcquire()) {
             return Result.incomplete(Reason.ANALYZER_BUSY);
         }
-        var task = new FutureTask<>(() -> analyzeOnce(marketplace, language, listing,
-                managed() ? new PolicyAnalyzer(runtime.policyProvider(client, provider, dailyLimit)) : analyzer));
+        var answered = new AtomicReference<LlmRuntime.Receipt>();
+        var task = new FutureTask<>(() -> {
+            var result = analyzeOnce(marketplace, language, listing, managed()
+                    ? new PolicyAnalyzer(runtime.policyProvider(client, provider, dailyLimit, answered::set)) : analyzer);
+            // an answer the citation check could not use is not a success of the provider in the ledger
+            if (answered.get() != null && (result.reason() == Reason.LLM_INVALID_OUTPUT || result.reason() == Reason.LLM_TRUNCATED
+                    || result.reason() == Reason.LLM_REFUSED)) {
+                runtime.rejected(answered.get(), "SCHEMA_REJECTED");
+            }
+            return result;
+        });
         Thread.startVirtualThread(() -> {
             try {
                 task.run();

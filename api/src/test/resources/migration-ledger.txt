@@ -122,3 +122,4 @@ V127__workspace_design_check_fingerprint.sql
 V128__llm_runtime_budget.sql
 V129__knowledge_chunk_vector.sql
 V130__llm_route_budget.sql
+V131__llm_attempt_model_anomaly.sql

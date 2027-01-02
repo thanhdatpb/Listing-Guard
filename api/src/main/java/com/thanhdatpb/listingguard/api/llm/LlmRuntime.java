@@ -18,6 +18,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
@@ -31,7 +32,10 @@ public final class LlmRuntime {
     static final String POLICY = "policy-analysis";
     static final String POLICY_PROVIDER = "policy-analyzer";
 
-    record Completion(LlmClient.Endpoint endpoint, LlmResponse response) { }
+    /** An attempt in the ledger, so that a caller that refuses its answer can say so. */
+    public record Receipt(java.sql.Date day, UUID id) { }
+
+    public record Completion(LlmClient.Endpoint endpoint, LlmResponse response, Receipt receipt) { }
 
     private final LlmRuntimeProperties settings;
     private final JdbcLlmBudget budget;
@@ -68,7 +72,11 @@ public final class LlmRuntime {
         return outputTokens <= settings.outputLimits().getOrDefault(endpoint.id(), Integer.MAX_VALUE);
     }
 
-    Completion complete(LlmClient.Call call, List<LlmClient.Endpoint> eligible) {
+    /**
+     * Reserves and sends a call over the routes given, in the order of the purpose's route. The staging evaluation gives exactly
+     * one (AI-INT04).
+     */
+    public Completion complete(LlmClient.Call call, List<LlmClient.Endpoint> eligible) {
         List<LlmClient.Endpoint> routed = route(call.purpose(), eligible).stream()
                 .filter(endpoint -> supportsOutput(endpoint, call.request().maxOutputTokens())).toList();
         if (routed.isEmpty()) {
@@ -133,7 +141,7 @@ public final class LlmRuntime {
                 }
                 var reservation = budget.reserve(call.tenant(), call.purpose(), endpoint.id(), endpoint.requestsPerDay(),
                         endpoint.requestsPerMinute(), position, limits, routeTokens, account,
-                        estimate(promptBytes, call.request().maxOutputTokens(), price));
+                        estimate(promptBytes, call.request().maxOutputTokens(), price, endpoint.provider().modelId()));
                 if (reservation.rejection() != null) {
                     event(call, reservation.rejection().name());
                     continue;
@@ -150,19 +158,24 @@ public final class LlmRuntime {
                             response.reasoningTokens(), null, cost, null, false));
                     LlmClient.audit(call, endpoint.id(), endpoint.provider().modelId(), "OK", response.inputTokens(), response.outputTokens());
                     event(call, position > 1 ? "FALLBACK_OK" : "OK");
-                    return new Completion(endpoint, response);
+                    return new Completion(endpoint, response, new Receipt(attempt.day(), attempt.id()));
                 } catch (LlmException failure) {
                     last = failure;
                     boolean cancelled = Thread.currentThread().isInterrupted();
                     var outcome = cancelled ? JdbcLlmBudget.Outcome.CANCELLED : JdbcLlmBudget.Outcome.valueOf(failure.kind().name());
                     boolean retry = !cancelled && retryable(failure.kind());
                     boolean dispatched = workerOwnsPermit.get();
-                    Duration backoff = !retry || !dispatched ? null : failure.retryAfter() != null ? failure.retryAfter()
-                            : failure.kind() == LlmException.Kind.RATE_LIMIT ? LlmClient.RATE_LIMIT_COOLDOWN : settings.failureCooldown();
+                    Duration backoff = !retry || !dispatched ? null : pauseAfter(failure);
+                    // a refused answer still used tokens: what it reported is recorded, and the reservation is never lowered
+                    var usage = failure.usage();
+                    boolean counted = usage != null && usage.inputTokens() != null && usage.outputTokens() != null;
                     settle(attempt, new JdbcLlmBudget.Settlement(dispatched ? outcome : JdbcLlmBudget.Outcome.UNSENT, elapsed(started),
-                            null, null, null, failure.status() > 0 ? failure.status() : null, null, backoff, failure.accountWide()));
+                            counted ? usage.inputTokens() : null, counted ? usage.outputTokens() : null,
+                            usage == null ? null : usage.reasoningTokens(), failure.status() > 0 ? failure.status() : null, null,
+                            backoff, failure.accountWide(), usage == null ? null : usage.anomaly()));
                     if (dispatched) {
-                        LlmClient.audit(call, endpoint.id(), endpoint.provider().modelId(), "FAILED:" + outcome, 0, 0);
+                        LlmClient.audit(call, endpoint.id(), endpoint.provider().modelId(), "FAILED:" + outcome,
+                                counted ? usage.inputTokens() : 0, counted ? usage.outputTokens() : 0);
                     }
                     event(call, outcome.name());
                     if (!retry) {
@@ -240,7 +253,8 @@ public final class LlmRuntime {
         }
     }
 
-    public LlmProvider policyProvider(UUID tenant, LlmProvider provider, int limit) {
+    /** @param answered told the receipt of each answer, so the caller can record that its own check refused it */
+    public LlmProvider policyProvider(UUID tenant, LlmProvider provider, int limit, Consumer<Receipt> answered) {
         var endpoint = new LlmClient.Endpoint(POLICY_PROVIDER, provider, Integer.MAX_VALUE, limit, true, false);
         return new LlmProvider() {
             @Override public String modelId() {
@@ -248,17 +262,34 @@ public final class LlmRuntime {
             }
 
             @Override public LlmResponse complete(LlmRequest request) {
-                return LlmRuntime.this.complete(new LlmClient.Call(POLICY, request, java.util.Set.of(LlmDataClass.LISTING_TEXT),
-                        false, tenant, null), List.of(endpoint)).response();
+                var completion = LlmRuntime.this.complete(new LlmClient.Call(POLICY, request,
+                        java.util.Set.of(LlmDataClass.LISTING_TEXT), false, tenant, null), List.of(endpoint));
+                answered.accept(completion.receipt());
+                return completion.response();
             }
         };
     }
 
-    private static boolean retryable(LlmException.Kind kind) {
+    /**
+     * The failures that another route may be asked after. A refusal, an unusable or a cut answer is not one: asking again costs
+     * again and goes around the refusal.
+     */
+    static boolean retryable(LlmException.Kind kind) {
         return switch (kind) {
             case RATE_LIMIT, BAD_STATUS, TIMEOUT -> true;
             default -> false;
         };
+    }
+
+    /** How long a route is left alone after a failure that another route may be asked after. */
+    public Duration pauseAfter(LlmException failure) {
+        return failure.retryAfter() != null ? failure.retryAfter()
+                : failure.kind() == LlmException.Kind.RATE_LIMIT ? LlmClient.RATE_LIMIT_COOLDOWN : settings.failureCooldown();
+    }
+
+    /** The caller refused the answer of an attempt that arrived: the ledger counts it as a failure. */
+    public void rejected(Receipt receipt, String anomaly) {
+        budget.reject(receipt.day(), receipt.id(), anomaly);
     }
 
     /** The reserved-token limits that hold for every route of this call. */
@@ -318,10 +349,11 @@ public final class LlmRuntime {
         return Math.toIntExact((bytes + 3) / 4);
     }
 
-    private static JdbcLlmBudget.Estimate estimate(long bytes, int outputTokens, LlmRuntimeProperties.Price price) {
+    private static JdbcLlmBudget.Estimate estimate(long bytes, int outputTokens, LlmRuntimeProperties.Price price, String model) {
         int inputTokens = inputTokens(bytes);
         return new JdbcLlmBudget.Estimate(inputTokens, outputTokens,
-                price == null ? null : boundedCost(price.estimate(inputTokens, outputTokens)));
+                price == null ? null : boundedCost(price.estimate(inputTokens, outputTokens)),
+                model.length() > 255 ? model.substring(0, 255) : model);
     }
 
     private void event(LlmClient.Call call, String outcome) {

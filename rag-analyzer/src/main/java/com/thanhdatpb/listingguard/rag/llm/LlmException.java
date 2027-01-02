@@ -15,9 +15,19 @@ public class LlmException extends RuntimeException {
         TRUNCATED
     }
 
+    /**
+     * What an answer that was refused still reported about itself: counts and a code, never text. A count the vendor did not report
+     * as a non-negative number is null.
+     *
+     * @param anomaly what was wrong with the report or the answer, for example {@code OUTPUT_OVER_LIMIT}; null when nothing was
+     */
+    public record Usage(Integer inputTokens, Integer outputTokens, Integer reasoningTokens, String anomaly) {
+    }
+
     private final Kind kind;
     private final int status;
     private final transient Duration retryAfter;
+    private final transient Usage usage;
 
     public LlmException(Kind kind, String message) {
         this(kind, message, 0, null);
@@ -28,6 +38,7 @@ public class LlmException extends RuntimeException {
         this.kind = kind;
         this.status = 0;
         this.retryAfter = null;
+        this.usage = null;
     }
 
     /**
@@ -39,6 +50,16 @@ public class LlmException extends RuntimeException {
         this.kind = kind;
         this.status = status;
         this.retryAfter = retryAfter;
+        this.usage = null;
+    }
+
+    /** An answer that arrived and was refused, with what it reported. */
+    public LlmException(Kind kind, String message, Usage usage) {
+        super(message);
+        this.kind = kind;
+        this.status = 0;
+        this.retryAfter = null;
+        this.usage = usage;
     }
 
     public Kind kind() {
@@ -51,6 +72,11 @@ public class LlmException extends RuntimeException {
 
     public Duration retryAfter() {
         return retryAfter;
+    }
+
+    /** Null when no answer arrived or it reported nothing. */
+    public Usage usage() {
+        return usage;
     }
 
     /** The account, not one model, was refused: credentials, credit or quota. Every route of the account waits. */
