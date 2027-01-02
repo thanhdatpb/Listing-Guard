@@ -21,6 +21,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.ToDoubleFunction;
 import java.util.stream.Collectors;
@@ -88,10 +89,18 @@ public class PolicyKnowledgeStore {
 
     public enum Status { READY, CONFLICT, ABSTAINED, UNAVAILABLE }
 
-    /** {@code retrieval} is the ranking that was used: LEXICAL too when another one was asked for and could not be done. */
-    public record Reading(Status status, Topic topic, List<Citation> citations, Retrieval retrieval) {
+    /**
+     * {@code retrieval} is the ranking that was used: LEXICAL too when another one was asked for and could not be done. A text that several eligible documents
+     * hold is cited once (AI-KB03); {@code sameText} names the others, by the chunk id of the citation they repeat.
+     */
+    public record Reading(Status status, Topic topic, List<Citation> citations, Retrieval retrieval, Map<Long, List<Citation>> sameText) {
         public Reading {
             citations = List.copyOf(citations);
+            sameText = Map.copyOf(sameText);
+        }
+
+        public Reading(Status status, Topic topic, List<Citation> citations, Retrieval retrieval) {
+            this(status, topic, citations, retrieval, Map.of());
         }
 
         public Reading(Status status, Topic topic, List<Citation> citations) {
@@ -162,6 +171,10 @@ public class PolicyKnowledgeStore {
         return vectors.index(tenant);
     }
 
+    int missingVectors(UUID tenant) {
+        return vectors.missing(tenant);
+    }
+
     void indexQuietly(UUID tenant) {
         vectors.indexQuietly(tenant);
     }
@@ -197,8 +210,19 @@ public class PolicyKnowledgeStore {
                         firstWithDisposition(chunks, Disposition.ACCEPTED_IN_CASE),
                         firstWithDisposition(chunks, Disposition.REJECTED_IN_CASE)), retrieval);
             }
-            return new Reading(Status.READY, topic, chunks.stream().limit(TOP_K).map(Chunk::reference).toList(), retrieval);
+            return once(topic, chunks, retrieval);
         });
+    }
+
+    /** The best {@value #TOP_K} texts of the ranking: a copy of a text takes no place of another one, and is named beside the one cited. */
+    private static Reading once(Topic topic, List<Chunk> ranked, Retrieval retrieval) {
+        Map<String, List<Citation>> texts = new LinkedHashMap<>();
+        ranked.forEach(chunk -> texts.computeIfAbsent(chunk.contentHash() + chunk.reference().disposition(), key -> new ArrayList<>())
+                .add(chunk.reference()));
+        List<List<Citation>> best = texts.values().stream().limit(TOP_K).toList();
+        Map<Long, List<Citation>> copies = best.stream().filter(group -> group.size() > 1)
+                .collect(Collectors.toMap(group -> group.getFirst().chunkId(), group -> List.copyOf(group.subList(1, group.size()))));
+        return new Reading(Status.READY, topic, best.stream().map(List::getFirst).toList(), retrieval, copies);
     }
 
     /** The eligible documents, one chunk each, in lexical order. */
@@ -210,7 +234,7 @@ public class PolicyKnowledgeStore {
                 FROM candidates d
                 CROSS JOIN LATERAL (
                     SELECT chunk.id, chunk.section_path, chunk.content, chunk.content_hash,
-                           ts_rank(to_tsvector('simple', chunk.content), websearch_to_tsquery('simple', ?)) AS rank
+                           ts_rank(to_tsvector('simple', chunk.content), to_tsquery('simple', ?), 1) AS rank
                     FROM policy_chunk chunk WHERE chunk.document_id = d.id AND chunk.marketplace_code = d.marketplace_code
                     ORDER BY CASE WHEN d.knowledge_disposition <> 'CHECK'
                                       AND chunk.section_path = d.title || ' > Review decision' THEN 0 ELSE 1 END,
@@ -231,7 +255,7 @@ public class PolicyKnowledgeStore {
                        (SELECT count(*) FROM candidates) AS candidate_count, c.ordinal,
                        d.knowledge_project_id IS NOT NULL AS for_project, d.knowledge_product IS NOT NULL AS for_product,
                        d.knowledge_brand_key IS NOT NULL AS for_brand,
-                       ts_rank(to_tsvector('simple', c.content), websearch_to_tsquery('simple', ?)) AS rank,
+                       ts_rank(to_tsvector('simple', c.content), to_tsquery('simple', ?), 1) AS rank,
                        1 - (v.embedding <=> ?::vector) AS similarity
                 FROM candidates d
                 JOIN policy_chunk c ON c.document_id = d.id AND c.marketplace_code = d.marketplace_code

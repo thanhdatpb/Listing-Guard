@@ -198,6 +198,10 @@ public class PolicyIngestService {
         return knowledge.index(scope.tenant());
     }
 
+    int missingVectors(Scope scope) {
+        return knowledge.missingVectors(scope.tenant());
+    }
+
     private DocumentResult replay(Scope scope, Fixture fixture, String hash, PolicyKnowledgeStore.Revision existing) {
         if (!hash.equals(existing.hash())) {
             throw new IllegalArgumentException("Knowledge revisions are immutable; submit a new version");
