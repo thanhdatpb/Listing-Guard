@@ -192,7 +192,8 @@ class CustomEvaluationRunnerTest {
         assertThat(asked).hasSize(1);
         Path out = folder.resolve("out");
         assertThat(results(out)).singleElement().matches(one -> "RATE_LIMIT".equals(one.path("transport").asText()));
-        assertThat(Files.readString(out.resolve("report.md"))).contains("Status: **STOPPED:", "Requests sent: 1");
+        // nothing was reported, so the last column is not measured rather than zero
+        assertThat(Files.readString(out.resolve("report.md"))).contains("Status: **STOPPED:", "Requests sent: 1", " | - |\n");
         assertThat(ledger()).containsExactly("RATE_LIMIT/-");
     }
 

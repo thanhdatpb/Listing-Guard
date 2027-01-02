@@ -135,7 +135,8 @@ final class EvalReport {
                     .append(" | ").append(percentile(millis, 50, 1))
                     .append(" | ").append(percentile(millis, 95, 20))
                     .append(" | ").append(percentile(millis, 99, 100))
-                    .append(" | ").append(sum(rows, Attempt::inputTokens)).append('/').append(sum(rows, Attempt::outputTokens))
+                    .append(" | ").append(rows.stream().anyMatch(Attempt::usageKnown)
+                            ? sum(rows, Attempt::inputTokens) + "/" + sum(rows, Attempt::outputTokens) : "-")
                     .append(" |\n");
         });
         text.append("\nA dash means not measured. Latency is of answered requests; p95 needs 20 of them and p99 needs 100.\n\n");
