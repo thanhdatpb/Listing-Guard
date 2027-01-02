@@ -134,6 +134,10 @@ trang sản phẩm của Amazon hoặc Etsy và đánh dấu chỗ cần sửa. 
 định tắt. Bật bằng `LISTING_GUARD_WORKSPACE_COPILOT_ENABLED=true`; cần app frame, trang listing và families. Khi tắt: không có khối, hai route trả 404. Mã của
 khối chỉ tải khi bật, và không hỏi máy chủ trước khi người dùng mở.
 
+Một câu trả lời (AI-CP02) đi theo thứ tự: nhãn của lần rà, đã phát hiện gì (mỗi finding một thẻ: mức, chỗ, chữ trong listing, kiểu khớp, nguồn `F`), việc có
+thể làm, rồi danh sách bằng chứng. Danh sách gập lại khi đã có thẻ finding; bấm một nguồn thì mở ra và đưa focus tới dòng đó. Phần model chọn có tiêu đề riêng,
+gợi ý viết lại ghi là do AI viết và hiện trước/sau, lý do đổi và phát hiện còn lại. `severity` (`severe`, `caution`) dùng cùng màu chip như bảng finding.
+
 ### Việc còn lại, theo nguyên nhân
 
 [ADR-125](adr/ADR-125-what-is-left-by-cause.md): `CausesPanel` (`web/src/screens/listing/causes.tsx`, `GET /app-api/listings/{id}/causes`, `ListingCausesScreen`) đứng cạnh nội dung ở tab

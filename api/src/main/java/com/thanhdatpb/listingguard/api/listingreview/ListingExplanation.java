@@ -2,6 +2,7 @@ package com.thanhdatpb.listingguard.api.listingreview;
 
 import com.thanhdatpb.listingguard.api.listingreview.ListingReviewResponse.FeedbackAddress;
 import com.thanhdatpb.listingguard.api.policy.PolicyKnowledge.Topic;
+import com.thanhdatpb.listingguard.api.policy.PolicyKnowledgeStore;
 import com.thanhdatpb.listingguard.api.trademark.CatalogDates;
 import com.thanhdatpb.listingguard.api.trademark.TrademarkRulesets;
 import com.thanhdatpb.listingguard.api.workspace.audit.ListingAuditor;
@@ -12,6 +13,8 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 
 /**
@@ -31,6 +34,14 @@ public class ListingExplanation {
     /** What the stored check was compared with. {@code productClasses} is empty when nothing says what the product is. */
     public record Request(UUID clientId, UUID listingId, String marketplace, String catalogVersion, boolean complete, Set<Integer> productClasses,
                           List<Finding> findings) {
+    }
+
+    /** The advisory and the reviewed-knowledge topics of the explained findings, in their order, worst first. */
+    public record Explained(ContextAdvisory advisory, List<Topic> topics) {
+    }
+
+    /** The server's sentence about a topic and the reading it stands on: the citations name reviewed documents, of which the sentence repeats no text. */
+    public record Knowledge(String guidance, PolicyKnowledgeStore.Reading reading) {
     }
 
     private final ContextIntelligence intelligence;
@@ -54,8 +65,8 @@ public class ListingExplanation {
     }
 
     /** Reviewed knowledge about a topic, for the tenant and the project of the listing; empty while reading it is off. */
-    public Optional<ContextAdvisory.KnowledgeAdvice> knowledge(UUID tenant, UUID project, String marketplace, Topic topic, Locale locale) {
-        return knowledge.topic(tenant, project, marketplace, topic, locale);
+    public Optional<Knowledge> knowledge(UUID tenant, UUID project, String marketplace, Topic topic, Locale locale) {
+        return knowledge.about(tenant, project, marketplace, topic, locale);
     }
 
     /** Official policy pages for a person to read; no claim of this application about what they say. */
@@ -72,14 +83,21 @@ public class ListingExplanation {
      * The findings explained, with the model's choice of lens and action where the gates and the budget allow; the status says whether they did. Where the
      * model gave nothing, the explanations are the server's own, so an answer never depends on it.
      */
-    public ContextAdvisory explain(Request request, Locale locale) {
-        ContextAdvisory advisory = intelligence.advise(request.clientId(), locale, () -> resolve(request, locale));
-        if (!advisory.explanations().isEmpty() || request.findings().isEmpty()) {
-            return advisory;
+    public Explained explain(Request request, Locale locale) {
+        // the model's advisory may be made on another thread that is left behind at its deadline
+        var topics = new AtomicReference<List<Topic>>(List.of());
+        Supplier<ContextIntelligence.Input> resolved = () -> {
+            ContextIntelligence.Input input = resolve(request, locale);
+            topics.set(input.facts().stream().map(ReviewKnowledgeEvidence::topicOf).distinct().toList());
+            return input;
+        };
+        ContextAdvisory advisory = intelligence.advise(request.clientId(), locale, resolved);
+        if (advisory.explanations().isEmpty() && !request.findings().isEmpty()) {
+            ContextAdvisory own = intelligence.describe(locale, resolved);
+            advisory = new ContextAdvisory(advisory.status(), own.promptVersion(), own.catalogVersion(), own.rulesetVersion(), own.explanations(),
+                    own.policyReading(), null);
         }
-        ContextAdvisory own = describe(request, locale);
-        return new ContextAdvisory(advisory.status(), own.promptVersion(), own.catalogVersion(), own.rulesetVersion(), own.explanations(),
-                own.policyReading(), null);
+        return new Explained(advisory, topics.get());
     }
 
     private ContextIntelligence.Input resolve(Request request, Locale locale) {

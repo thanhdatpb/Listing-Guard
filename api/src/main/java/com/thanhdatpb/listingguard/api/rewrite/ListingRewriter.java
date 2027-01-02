@@ -139,7 +139,8 @@ public class ListingRewriter {
                         copy -> evaluator.evaluate(clientId, marketplace, copy));
                 if (!judged.safe().isEmpty()) {
                     UUID run = runs.record(clientId, account, marketplace, answer.model(), judged.safe().size(), round, round, anchor);
-                    return RewriteOutcome.ended(Status.SUGGESTIONS, judged.safe(), run, title, round, max, Stop.FOUND);
+                    return RewriteOutcome.ended(Status.SUGGESTIONS, judged.safe(), run, title, round, max, Stop.FOUND)
+                            .checkedAs(new RewriteOutcome.Checks(base, judged.after()));
                 }
                 if (judged.incomplete() || round == max) {
                     UUID run = runs.record(clientId, account, marketplace, answer.model(), 0, round, null, anchor);
@@ -239,13 +240,17 @@ public class ListingRewriter {
         return value.length() <= max ? value : value.substring(0, max);
     }
 
-    /** What one round's candidates came to: the ones that passed, why each other one did not, and whether a check could not finish. */
-    private record Judged(List<RewriteCandidate> safe, List<RewritePrompt.Rejected> rejected, boolean incomplete) {
+    /**
+     * What one round's candidates came to: the ones that passed with what the checks found in each, why each other one did not, and whether a check could not
+     * finish.
+     */
+    private record Judged(List<RewriteCandidate> safe, List<Evaluation> after, List<RewritePrompt.Rejected> rejected, boolean incomplete) {
     }
 
     private static Judged judge(ObjectNode listing, String title, List<IndexedTag> tags, Evaluation base,
                                 List<RewritePrompt.Raw> raw, Set<String> seen, Function<ObjectNode, Evaluation> check) {
         List<RewriteCandidate> safe = new ArrayList<>();
+        List<Evaluation> after = new ArrayList<>();
         List<RewritePrompt.Rejected> rejected = new ArrayList<>();
         boolean incomplete = false;
         int number = 0;
@@ -255,13 +260,14 @@ public class ListingRewriter {
             Verdict verdict = verify(listing, title, tags, base, candidate, safe.size() + 1, seen, facts, check);
             if (verdict.safe() != null) {
                 safe.add(verdict.safe());
+                after.add(verdict.checked());
             } else {
                 rejected.add(new RewritePrompt.Rejected(number, verdict.withhold() ? null : candidate, changed(candidate),
                         verdict.reasons()));
                 incomplete |= verdict.incomplete();
             }
         }
-        return new Judged(safe, rejected, incomplete);
+        return new Judged(safe, after, rejected, incomplete);
     }
 
     /** {@code title} and {@code tags[i]} for what a candidate would change. Names a place, never text. */
@@ -277,12 +283,16 @@ public class ListingRewriter {
     /**
      * The verdict on one candidate: {@code safe} when it passed every check, otherwise why not. {@code withhold} is true when the
      * candidate added a registered mark: the model is then told that, and not what it wrote. {@code incomplete} is true when a rule or
-     * the trademark check could not finish.
+     * the trademark check could not finish. {@code checked} is what the checks found in a safe one.
      */
-    private record Verdict(RewriteCandidate safe, List<Reason> reasons, boolean withhold, boolean incomplete) {
+    private record Verdict(RewriteCandidate safe, List<Reason> reasons, boolean withhold, boolean incomplete, Evaluation checked) {
 
-        static Verdict passed(RewriteCandidate candidate) {
-            return new Verdict(candidate, List.of(), false, false);
+        private Verdict(RewriteCandidate safe, List<Reason> reasons, boolean withhold, boolean incomplete) {
+            this(safe, reasons, withhold, incomplete, null);
+        }
+
+        static Verdict passed(RewriteCandidate candidate, Evaluation checked) {
+            return new Verdict(candidate, List.of(), false, false, checked);
         }
 
         static Verdict shape(String field, String detail) {
@@ -341,7 +351,7 @@ public class ListingRewriter {
                 return Verdict.shape("tags[" + change.index() + "]", fact);
             }
         }
-        return Verdict.passed(new RewriteCandidate(number, newTitle, changes));
+        return Verdict.passed(new RewriteCandidate(number, newTitle, changes), judged);
     }
 
     /** Why the checks did not accept a candidate: the steps that failed, in the words of the checks. Never the name of a mark. */

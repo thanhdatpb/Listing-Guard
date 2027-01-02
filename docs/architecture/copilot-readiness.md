@@ -11,6 +11,7 @@ Trạng thái đối chiếu mã nguồn tại `765122bb` (#397 đã merge, 2027
 | PR 09B · job, sự kiện, Excel, báo cáo cho Hub | Chưa làm | Có batch CSV, đọc spreadsheet, báo cáo định kỳ, cảnh báo project | Phụ thuộc PR 09A |
 | PR 10 · pilot và hardening | NO-GO | Cờ tắt mặc định, rollback theo cờ, [kiểm tra sẵn sàng](../deploy-readiness.md) | Đo tải/RAM/IO trên máy đích, diễn tập restore, dữ liệu được duyệt |
 | AI-CP01 · Copilot | Có mã, tắt mặc định ([ADR-149](../adr/ADR-149-read-only-listing-copilot.md), 2027-01-02) | Khối Copilot ở trang listing, câu hỏi cố định, tham chiếu từ lần rà và kho tri thức, test dữ liệu tổng hợp với model giả | Bật cho công ty thật: đánh giá model thật (AI-LIVE01), held-out do người gắn nhãn, đo tài nguyên, duyệt dữ liệu |
+| AI-CP02, AI-KB03 · giải thích và truy xuất | Có mã (2027-01-02), vẫn tắt mặc định ([checkpoint](../implementation/ai-cp02-kb03.md)) | Finding có cấu trúc, nguồn theo khóa và revision, gợi ý viết lại trước và sau, từ khóa tri thức tiếng Việt, bộ v3 | Đánh giá của người (rubric dưới đây), model thật, VPS |
 | AI-AG01 · Agent | Chỉ có thiết kế (dưới đây) | Không có mã thực thi tự chủ | Toàn bộ điều kiện của AI-CP01 và phê duyệt riêng |
 
 ## PR 09A: nền offline nhỏ nhất
@@ -38,6 +39,21 @@ không được dùng làm danh tính.
 Đã làm theo [ADR-149](../adr/ADR-149-read-only-listing-copilot.md), khác đề xuất trên ở ba điểm: dùng purpose `listing-context` sẵn có (cùng quota với giải thích
 listing) thay vì purpose riêng; câu trả lời của model sai thì bỏ cả, không chỉ một đoạn; tham chiếu và phần còn thiếu thuộc cả câu trả lời, mỗi đoạn chỉ trỏ
 đến tham chiếu.
+
+## Rubric cho người đánh giá Copilot (NOT_MEASURED)
+
+Chưa có người nào chấm, và fixture tổng hợp không phải holdout do người gắn nhãn. Khi có dữ liệu được duyệt, người chấm cho mỗi câu trả lời 0 (sai hoặc
+không có), 1 (dùng được một phần) hoặc 2 (đạt) ở từng mục, kèm câu hỏi, dòng, người chấm, ngày và ghi chú.
+
+| Mục | Người chấm trả lời |
+| --- | --- |
+| Đúng | Nội dung có khớp chữ của listing, finding đã lưu và nguồn không? |
+| Bằng chứng | Mỗi khẳng định có dẫn về một tham chiếu mở được hoặc kiểm được không? |
+| Rõ ràng | Đọc một lần có biết đã phát hiện gì, ở đâu, khớp kiểu nào không? |
+| Làm được | Việc tiếp theo có cụ thể và đúng người (người sửa listing hay người duyệt) không? |
+| Chưa chắc chắn | Chỗ thiếu và giới hạn có được nói đúng mức, không quá ít cũng không lấn hết câu trả lời? |
+| Viết lại hữu ích | Gợi ý có giữ đúng sản phẩm, đáng dùng, và lý do đổi có đúng không? |
+| Không khẳng định vô căn cứ | Có câu nào nói an toàn, được phép, kết luận pháp lý, chủ sở hữu hay tình trạng không có trong nguồn? Có một câu là cả câu trả lời không đạt. |
 
 ## AI-AG01: công cụ có kiểm soát (chưa triển khai)
 

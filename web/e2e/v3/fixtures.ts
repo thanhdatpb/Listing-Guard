@@ -128,30 +128,71 @@ export const listingPage = {
   focus: null, links: { back: '/app/listings', export: '/app/export/sets', changes: '/app/export/changes' }, marketplace: null, owners: [], choices: [], titleColumn: 'item_name',
 };
 
-// the Copilot of a row (ADR-149): made-up questions and one answer, as the server would word them
-const copilotDisclaimer = 'Nội dung này đọc lại kết quả lần rà gần nhất. Đây không phải tư vấn pháp lý và không phê duyệt việc đăng bán.';
-export const copilotPanel = {
-  risk: risk('FIX', 'Cần sửa ngay'), checkedAt: '02/12 09:15', disclaimer: copilotDisclaimer,
-  questions: [
-    { action: 'WHY_REVIEW', topic: null, label: 'Vì sao dòng này có nhãn đó?' },
-    { action: 'TRADEMARK_SUMMARY', topic: null, label: 'Tóm tắt các phát hiện nhãn hiệu' },
-    { action: 'NEXT_ACTIONS', topic: null, label: 'Nên làm gì tiếp?' },
-    { action: 'REWRITE_PREVIEW', topic: null, label: 'Xem thử cách viết khác' },
-    { action: 'POLICY_QUESTION', topic: 'BRAND_REFERENCE', label: 'Chữ này có thể bị hiểu là nhắc đến thương hiệu không?' },
-    { action: 'POLICY_QUESTION', topic: 'EVIDENCE_GAP', label: 'Còn phải kiểm chứng bằng chứng nào?' },
-  ],
-};
-export const copilotAnswer = {
-  action: 'WHY_REVIEW', state: 'ANSWERED', note: null, risk: risk('FIX', 'Cần sửa ngay'), ai: 'FALLBACK', aiNote: 'Mô hình AI không phản hồi, nên hiện phần chữ của máy chủ.',
-  sections: [{ title: 'Lần rà đã lưu tìm thấy gì', references: ['F1'],
-    lines: ['Phát hiện cần sửa ngay: 1. Phát hiện nên xem: 0.', 'Cần sửa ngay · Title: Từ “Sunvale” trùng với nhãn hiệu “SUNVALE” trong danh mục tham chiếu.'] }],
-  evidence: [
-    { id: 'F1', label: 'Cần sửa ngay · Title · SUNVALE · Danh mục · số serial 00000001', url: 'https://tsdr.uspto.gov/#caseNumber=00000001' },
-    { id: 'P1', label: 'Trang chính sách chính thức (bản đã đọc 2026-12-01)', url: 'https://example.test/seller-policy/intellectual-property-of-others-and-counterfeit-listings' },
-  ],
-  missingEvidence: ['Phạm vi sử dụng của nhãn hiệu cần người có thẩm quyền xem.'], uncertainty: ['Đây là hướng dẫn chung, không phải kết luận về listing này.'],
-  nextActions: ['Đọc chính sách chính thức của sàn cho sản phẩm này.', 'Rà lại.'], rewrites: [], disclaimer: copilotDisclaimer,
-};
+// the Copilot of a row (ADR-149): made-up questions, one explanation and one rewrite preview, worded as the server words them
+export function copilot(locale: 'vi' | 'en') {
+  const w = (vi: string, en: string) => locale === 'vi' ? vi : en;
+  const level = risk('FIX', w('Cần sửa ngay', 'Fix now'));
+  const disclaimer = w('Nội dung này đọc lại kết quả lần rà gần nhất. Đây không phải tư vấn pháp lý và không phê duyệt việc đăng bán.',
+    'This reads what the last check found. It is not legal advice and it approves nothing for publication.');
+  const panel = {
+    risk: level, checkedAt: '02/12 09:15', disclaimer,
+    questions: [
+      { action: 'WHY_REVIEW', topic: null, label: w('Vì sao dòng này có nhãn đó?', 'Why does this row carry its label?') },
+      { action: 'TRADEMARK_SUMMARY', topic: null, label: w('Tóm tắt các phát hiện nhãn hiệu', 'Summarize the trademark findings') },
+      { action: 'NEXT_ACTIONS', topic: null, label: w('Nên làm gì tiếp?', 'What should I do next?') },
+      { action: 'REWRITE_PREVIEW', topic: null, label: w('Xem thử cách viết khác', 'Preview another wording') },
+      { action: 'POLICY_QUESTION', topic: 'BRAND_REFERENCE', label: w('Chữ này có thể bị hiểu là nhắc đến thương hiệu không?', 'Could the text point to a brand?') },
+      { action: 'POLICY_QUESTION', topic: 'EVIDENCE_GAP', label: w('Còn phải kiểm chứng bằng chứng nào?', 'Which evidence still has to be checked?') },
+    ],
+  };
+  const why = {
+    action: 'WHY_REVIEW', state: 'ANSWERED', note: null, risk: level, ai: 'ASSISTED',
+    aiNote: w('Mô hình AI chỉ chọn lời giải thích phù hợp trong số câu có sẵn, không tự viết câu nào. Mức và nhãn lấy từ lần rà đã lưu.',
+      'An AI model chose which of the fixed explanations fit; it wrote none of them. Levels and labels come from the stored check.'),
+    sections: [
+      { title: w('Lần rà đã lưu tìm thấy gì', 'What the stored check found'), references: [], advisory: [],
+        lines: [w('Phát hiện cần sửa ngay: 1. Phát hiện nên xem: 1.', 'Findings to fix now: 1. Findings worth a look: 1.')],
+        findings: [
+          { severity: 'severe', levelLabel: w('Cần sửa ngay', 'Fix now'), where: w('Tiêu đề', 'Title'), term: 'Sunvale', mark: 'SUNVALE', match: 'EXACT',
+            matchLabel: w('Trùng nguyên chữ với nhãn hiệu', 'Same words as the mark'), detail: "Từ 'Sunvale' ở title trùng với nhãn hiệu 'SUNVALE' trong danh mục tham chiếu.", references: ['F1'] },
+          { severity: 'caution', levelLabel: w('Nên xem', 'Worth a look'), where: 'Bullet point 3', term: 'Summit Tee', mark: 'SUMMIT TEE', match: 'SIMILAR',
+            matchLabel: w('Viết gần giống', 'Similar spelling'), detail: "Cụm 'Summit Tee' ở bullet_points giống nhãn hiệu 'SUMMIT TEES' với độ tương đồng 91%.", references: ['F2'] },
+        ] },
+      { title: w('SUNVALE trong Tiêu đề', 'SUNVALE in Title'), findings: [], references: ['F1'],
+        lines: [w('Chữ trong listing trùng với một nhãn hiệu đã đăng ký trong catalog.', 'The words of the listing match a registered mark of the catalog.')],
+        advisory: [w('Cần người xem cách dùng chữ này trên sản phẩm trước khi đăng.', 'A person should look at how the words are used on the product before it is listed.')] },
+      { title: w('Hướng dẫn đã duyệt của công ty', 'Reviewed guidance of your company'), findings: [], advisory: [], references: ['K1'],
+        lines: [w('Chữ này có thể bị hiểu là nhắc đến thương hiệu không? Kiểm bằng chứng sử dụng trước khi giữ chữ.', 'Could the text point to a brand? Check how it is used before you keep it.')] },
+    ],
+    evidence: [
+      { id: 'F1', kind: 'FINDING', label: w('Cần sửa ngay · Tiêu đề · SUNVALE · Danh mục nhãn hiệu · số serial 00000001', 'Fix now · Title · SUNVALE · Trademark catalog · serial 00000001'),
+        url: 'https://tsdr.uspto.gov/#caseNumber=00000001' },
+      { id: 'F2', kind: 'FINDING', label: w('Nên xem · Bullet point 3 · SUMMIT TEES · Danh mục nhãn hiệu · số serial 00000002', 'Worth a look · Bullet point 3 · SUMMIT TEES · Trademark catalog · serial 00000002'),
+        url: 'https://tsdr.uspto.gov/#caseNumber=00000002' },
+      { id: 'K1', kind: 'KNOWLEDGE', label: w('Hướng dẫn đã duyệt brand-notes, bản 2 (hướng dẫn nhãn hiệu)', 'Reviewed guidance brand-notes, version 2 (brand guidance)'), url: null },
+      { id: 'P1', kind: 'POLICY_PAGE', label: w('Trang chính sách chính thức (bản đã đọc 2026-12-01)', 'Official policy page (read as version 2026-12-01)'),
+        url: 'https://example.test/seller-policy/intellectual-property-of-others-and-counterfeit-listings' },
+    ],
+    missingEvidence: [w('Phạm vi sử dụng của nhãn hiệu cần người có thẩm quyền xem.', 'The scope of use of the mark needs a person with authority to look at it.')],
+    uncertainty: [w('Hướng dẫn đã duyệt là tài liệu của chính công ty, không phải chính sách của sàn và không phải kết quả tra nhãn hiệu.',
+      'Reviewed guidance is the material of your company itself. It is not the policy of the marketplace and not a trademark result.')],
+    nextActions: [w('Đọc chính sách chính thức của sàn cho sản phẩm này.', 'Read the official policy of the marketplace for this product.'), w('Rà lại.', 'Run the check again.')],
+    rewrites: [], disclaimer,
+  };
+  const gone = w('Không còn chữ trùng nhãn hiệu "SUNVALE".', 'No longer holds the mark "SUNVALE".');
+  const rewrite = {
+    action: 'REWRITE_PREVIEW', state: 'ANSWERED', note: null, risk: level, ai: 'ASSISTED',
+    aiNote: w('Gợi ý do mô hình AI viết và đã qua các kiểm tra tự động.', 'Suggestions come from an AI model and passed the automatic checks.'),
+    sections: [], evidence: [], missingEvidence: [],
+    uncertainty: [w('Gợi ý chỉ mới qua các kiểm tra tự động; điều đó không loại trừ rủi ro nhãn hiệu.', 'A suggestion passed the automatic checks only; they do not clear a trademark.')],
+    nextActions: [w('Đọc kỹ từng từ mới trước khi dùng gợi ý.', 'Read every new word before you use a suggestion.')],
+    rewrites: [{ titleBefore: 'Sunvale Rustic Summit Tee Shirt for Women Supercalifragilisticexpialidocious', title: 'Rustic Mountain Graphic Tee Shirt for Women', titleReasons: [gone],
+      tags: [{ from: 'sunvale tee', to: 'mountain tee', reasons: [gone] }], newWords: ['Mountain', 'Graphic'],
+      remaining: [w('Nên xem · Bullet point 3: Cụm \'Summit Tee\' giống nhãn hiệu \'SUMMIT TEES\'.', 'Worth a look · Bullet point 3: Cụm \'Summit Tee\' giống nhãn hiệu \'SUMMIT TEES\'.')] }],
+    disclaimer,
+  };
+  return { panel, why, rewrite };
+}
 
 // the drawer of the first row of the list: the same page, with the row of that listing
 export const peekPage = { ...listingPage, rows: [{ ...pageRow('JRS-0412', 'Red', 'S', '$24.99', true), id: 'jrs' }] };

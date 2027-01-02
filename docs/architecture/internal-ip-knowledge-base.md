@@ -69,10 +69,11 @@ Lỗi ghi chunk rollback cả revision lẫn lịch thu hồi bản trước. Th
    đã được xác thực chỉ thấy project đó và tài liệu toàn tenant.
 2. `PolicyKnowledgeStore` lấy tối đa 41 ứng viên theo tenant, marketplace, project, topic, product, brand, approval,
    authority và hiệu lực. Giới hạn phục vụ là 40. Vượt giới hạn trả `ABSTAINED` để tránh bỏ sót xung đột.
-3. PostgreSQL xếp mỗi tài liệu một chunk bằng `ts_rank` trên nội dung với từ khóa cố định theo topic. Topic được
+3. PostgreSQL xếp mỗi tài liệu một chunk bằng `ts_rank` (chia theo độ dài đoạn) trên nội dung với từ khóa cố định
+   theo topic (AI-KB03: từ tiếng Anh khớp theo tiền tố, cụm tiếng Việt khớp các âm tiết liền nhau). Topic được
    gắn khi duyệt fixture. Điểm lexical phân thứ tự và có thể bằng 0. Với historical disposition có outcome, ưu tiên
    section quyết định review. Thứ tự giữa các tài liệu dùng authority, độ cụ thể project/product/brand, lexical score và ID.
-   Trả tối đa 3 nguồn. Khi thấy cả `ACCEPTED_IN_CASE` và `REJECTED_IN_CASE` trong phạm vi ứng viên, trả hai nguồn
+   Trả tối đa 3 nguồn; các tài liệu có cùng nội dung đoạn và cùng disposition chiếm một chỗ. Khi thấy cả `ACCEPTED_IN_CASE` và `REJECTED_IN_CASE` trong phạm vi ứng viên, trả hai nguồn
    đối lập cùng trạng thái `CONFLICT` và yêu cầu người duyệt. Hệ thống dùng nhãn outcome có kiểm duyệt để phát hiện
    xung đột, chưa suy luận mâu thuẫn trong văn bản.
 4. Citation kiểm ID, version, nguồn, checksum chunk và đoạn trích có thật trong chính snapshot đã lọc. Response
@@ -121,6 +122,22 @@ docker compose --profile ai run --rm -e LISTING_GUARD_AI_SIDECAR_BASE_URL=http:/
 
 Rollback: đặt lại `LEXICAL` rồi khởi động lại API; bảng vector có thể để nguyên, không cần migration ngược. Chỉ mới
 đo trên fixture tổng hợp ([đánh giá](internal-ip-knowledge-evaluation.md)), nên môi trường phục vụ giữ `LEXICAL`.
+
+## AI-KB03 · Từ khóa, bản trùng, vector
+
+- Từ khóa topic là chuỗi `to_tsquery('simple')` do server viết trong mã, không lấy từ người dùng hay tài liệu. Trước đó
+  chỉ có từ tiếng Anh đúng dạng gốc, nên ghi chú tiếng Việt và biến thể từ xếp sau tài liệu nhiễu.
+- Đoạn trùng nội dung (cùng checksum chunk và cùng disposition) chỉ chiếm một trong ba chỗ. Bản được trích là bản xếp
+  đầu; các bản còn lại nằm trong `Reading.sameText` và Copilot nêu kèm, nên không mất nguồn. Hai kết luận trái nhau
+  khác disposition nên không bị gộp, và cách phát hiện `CONFLICT` không đổi.
+- Vector được tạo theo lô 64 chunk: lượt chạy dừng giữa chừng giữ các lô đã ghi, lượt sau làm tiếp. `--knowledge-index`
+  in số vector đã ghi và số còn thiếu. Chunk đổi nội dung hoặc đổi model được tính là thiếu.
+- API giữ trong bộ nhớ tối đa 128 vector câu hỏi. Câu hỏi do server viết từ topic và token product, không có tenant hay
+  nội dung listing, nên mỗi câu chỉ gọi sidecar một lần cho mỗi tiến trình.
+- Copilot (AI-CP02) đọc qua cùng `PolicyKnowledgeStore` với project của listing, tối đa hai topic cho một câu trả lời,
+  và ghi khóa tài liệu, revision, domain và outcome của từng nguồn.
+- Không có migration mới. Model tiếng Anh đã pin yếu với ghi chú tiếng Việt ([đánh giá](internal-ip-knowledge-evaluation.md)),
+  nên mặc định vẫn là `LEXICAL`.
 
 ## Điều kiện dữ liệu sản xuất
 

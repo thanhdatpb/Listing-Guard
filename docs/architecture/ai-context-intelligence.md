@@ -55,7 +55,8 @@ cho cả giải thích listing và thiết kế, kể cả khi API khởi độn
 `LISTING_GUARD_LLM_CONTEXT_MAX_CATALOG_AGE_DAYS` mặc định 45 ngày.
 
 Copilot của một listing ([ADR-149](../adr/ADR-149-read-only-listing-copilot.md), mặc định tắt) đi cùng cửa này qua `ListingExplanation` cho các finding nhãn
-hiệu đã lưu: cùng danh sách tenant, quota và purpose `listing-context`; model không nhận chữ của listing.
+hiệu đã lưu: cùng danh sách tenant, quota và purpose `listing-context`; model không nhận chữ của listing. Khi đọc tri thức được bật, Copilot đọc thêm hướng dẫn đã duyệt cho tối đa hai topic suy ra từ các finding đã giải thích
+(AI-CP02), theo tenant và project của listing; phần này không gọi model.
 
 Request không dùng cache câu trả lời. Usage của phản hồi nhận được gồm model, token input/output, độ trễ
 và USD ước tính nếu khớp model được cấu hình qua `LISTING_GUARD_LLM_CONTEXT_PRICED_MODEL`,

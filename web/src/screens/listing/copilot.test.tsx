@@ -12,8 +12,8 @@ const panel = { risk, checkedAt: '02/12 09:15', disclaimer: 'no approval', quest
 ] };
 const answer = (extra: object = {}) => ({
   action: 'WHY_REVIEW', state: 'ANSWERED', note: null, risk, ai: 'SERVER', aiNote: 'server only',
-  sections: [{ title: 'Found', lines: ['<img src=x onerror=alert(1)> is a mark'], references: ['F1'] }],
-  evidence: [{ id: 'F1', label: 'SUNVALE · serial 00000001', url: 'https://tsdr.uspto.gov/#caseNumber=00000001' }, { id: 'K1', label: 'guidance', url: null }],
+  sections: [{ title: 'Found', findings: [], lines: ['<img src=x onerror=alert(1)> is a mark'], advisory: [], references: ['F1'] }],
+  evidence: [{ id: 'F1', kind: 'FINDING', label: 'SUNVALE · serial 00000001', url: 'https://tsdr.uspto.gov/#caseNumber=00000001' }, { id: 'K1', kind: 'KNOWLEDGE', label: 'guidance', url: null }],
   missingEvidence: ['a scope'], uncertainty: ['not a ruling'], nextActions: ['read the policy'], rewrites: [], disclaimer: 'no approval', ...extra,
 });
 
@@ -72,14 +72,36 @@ it('says when the model gave nothing, and what cannot be answered', async () => 
   expect(screen.getByText('no guidance').className).toBe('files-warn');
 });
 
-it('shows the other wording with the words that are new', async () => {
-  show((_path, init) => init?.method === 'POST' ? json(answer({ action: 'REWRITE_PREVIEW', ai: 'ASSISTED', sections: [], evidence: [],
-    rewrites: [{ title: 'Plain ceramic mug', tags: [{ from: 'sunvale mug', to: 'ceramic mug' }], newWords: ['ceramic'] }] })) : json(panel));
+it('shows the other wording before and after, why each part changed, the new words and what stays open', async () => {
+  show((_path, init) => init?.method === 'POST' ? json(answer({ action: 'REWRITE_PREVIEW', ai: 'ASSISTED', aiNote: 'written by a model', sections: [], evidence: [],
+    rewrites: [{ titleBefore: 'Sunvale ceramic mug', title: 'Plain ceramic mug', titleReasons: ['no mark left'],
+      tags: [{ from: 'sunvale mug', to: 'ceramic mug', reasons: ['tag mark gone'] }], newWords: ['ceramic'], remaining: ['still open finding'] }] })) : json(panel));
   open();
   fireEvent.click(await screen.findByRole('button', { name: 'Why?' }));
   expect(await screen.findByText('Plain ceramic mug')).toBeDefined();
-  expect(screen.getByText('sunvale mug → ceramic mug')).toBeDefined();
-  expect(screen.getByText('app.copilot.newwords')).toBeDefined();
+  for (const text of ['app.copilot.rewrite.before', 'Sunvale ceramic mug', 'app.copilot.rewrite.after', 'no mark left', 'sunvale mug → ceramic mug', 'tag mark gone',
+    'app.copilot.newwords', 'app.copilot.head.remaining', 'still open finding', 'written by a model']) expect(screen.getByText(text)).toBeDefined();
+  expect(screen.getAllByText('written by a model')).toHaveLength(1);
+});
+
+it('shows each finding with its place, words and match, and folds the full evidence under them', async () => {
+  show((_path, init) => init?.method === 'POST' ? json(answer({ sections: [{ title: 'Found', lines: [], advisory: ['pick a plain word'], references: [],
+    findings: [{ severity: 'severe', levelLabel: 'Fix now', where: 'Title', term: 'Sunvale', mark: 'SUNVALE', match: 'EXACT', matchLabel: 'Same words', detail: 'stored sentence', references: ['F1'] }] }] }))
+    : json(panel));
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Why?' }));
+  const level = await screen.findByText('Fix now');
+  expect(level.getAttribute('data-severity')).toBe('severe');
+  expect(level.closest('li')?.textContent).toContain('Title · “Sunvale”');
+  expect(level.closest('li')?.textContent).toContain('Same words: SUNVALE');
+  expect(screen.getByText('stored sentence')).toBeDefined();
+  expect(screen.getByText('app.copilot.head.advisory').parentElement?.textContent).toContain('pick a plain word');
+  const fold = document.querySelector('details.copilot-fold') as HTMLDetailsElement;
+  expect(fold.open).toBe(false);
+  expect(fold.textContent).toContain('app.copilot.kind.finding');
+  fireEvent.click(within(level.closest('li')!).getByRole('button', { name: 'app.copilot.head.evidence F1' }));
+  expect(fold.open).toBe(true);
+  expect(document.activeElement?.id).toBe('copilot-r-F1');
 });
 
 it('offers to try again when the questions or an answer could not be read', async () => {

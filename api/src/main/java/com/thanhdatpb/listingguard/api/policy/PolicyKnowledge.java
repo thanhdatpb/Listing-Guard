@@ -28,16 +28,22 @@ public final class PolicyKnowledge {
     /** How eligible knowledge is ranked (AI-KB02). Eligibility, the candidate limit and conflicts are the same in every mode. */
     public enum Retrieval { LEXICAL, SEMANTIC, HYBRID }
 
+    /**
+     * A topic a reviewed document is filed under. Its {@code terms} are a {@code to_tsquery} of the {@code simple} configuration, written here and nowhere
+     * else: English words by prefix, so that "descriptively" and "corrected" count (AI-KB03), and Vietnamese phrases, whose syllables have to be adjacent.
+     */
     public enum Topic {
-        ORDINARY_USAGE("ordinary ambiguity descriptive",
+        ORDINARY_USAGE("ordinar:* | ambigu:* | descript:* | generic:* | thông<->thường | mô<->tả | mơ<->hồ | nghĩa<->đen",
                 "Is this word used in its ordinary descriptive meaning rather than as a brand?"),
-        BRAND_REFERENCE("brand reference confusion",
+        BRAND_REFERENCE("brand:* | reference:* | confus:* | affiliat:* | nhãn<->hiệu | thương<->hiệu | nhầm<->lẫn",
                 "Does this text refer to a brand, and could a buyer be confused about an affiliation?"),
-        PRODUCT_RELEVANCE("product category relevance", "Is the mark relevant to this product category?"),
-        PRINTED_TEXT("ocr print image", "Text printed on the design or read from the image"),
-        EVIDENCE_GAP("evidence missing verify", "Which evidence is missing and must be verified before deciding?"),
-        TAKEDOWN("takedown notice removal", "A takedown notice or the removal of a listing"),
-        REMEDIATION("remediation correction revision", "How a listing was corrected or revised");
+        PRODUCT_RELEVANCE("product:* | categor:* | relevan:* | sản<->phẩm | danh<->mục | liên<->quan",
+                "Is the mark relevant to this product category?"),
+        PRINTED_TEXT("ocr | print:* | image:* | chữ<->in | hình<->in", "Text printed on the design or read from the image"),
+        EVIDENCE_GAP("evidence:* | missing:* | verif:* | bằng<->chứng | xác<->minh | còn<->thiếu",
+                "Which evidence is missing and must be verified before deciding?"),
+        TAKEDOWN("takedown:* | take<->down | notice:* | remov:* | gỡ | khiếu<->nại", "A takedown notice or the removal of a listing"),
+        REMEDIATION("remediat:* | correct:* | revis:* | sửa | khắc<->phục | chỉnh<->sửa", "How a listing was corrected or revised");
 
         /** Lexical search terms. */
         final String terms;
@@ -45,7 +51,7 @@ public final class PolicyKnowledge {
         final String question;
 
         Topic(String terms, String question) {
-            this.terms = terms.replace(" ", " OR ");
+            this.terms = terms;
             this.question = question;
         }
     }

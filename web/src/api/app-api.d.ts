@@ -3720,24 +3720,44 @@ export interface components {
             rewrites: components["schemas"]["CopilotRewrite"][];
             disclaimer: string;
         };
+        CopilotFinding: {
+            severity: string;
+            levelLabel: string;
+            where: string;
+            term: string | null;
+            mark: string | null;
+            /** @enum {string} */
+            match: "EXACT" | "SIMILAR" | "NAME" | "WATCHLIST" | "CONTEXT" | "RULE";
+            matchLabel: string;
+            detail: string;
+            references: string[];
+        };
         CopilotReference: {
             id: string;
+            /** @enum {string} */
+            kind: "FINDING" | "CATALOG" | "POLICY_PAGE" | "KNOWLEDGE";
             label: string;
             url: string | null;
         };
         CopilotRewrite: {
+            titleBefore: string | null;
             title: string | null;
+            titleReasons: string[];
             tags: components["schemas"]["CopilotTagChange"][];
             newWords: string[];
+            remaining: string[];
         };
         CopilotSection: {
             title: string;
+            findings: components["schemas"]["CopilotFinding"][];
             lines: string[];
+            advisory: string[];
             references: string[];
         };
         CopilotTagChange: {
             from: string;
             to: string;
+            reasons: string[];
         };
         ListingPageRisk: {
             code: string;

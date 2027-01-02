@@ -3,6 +3,7 @@ package com.thanhdatpb.listingguard.api.policy;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -191,6 +192,37 @@ class KnowledgeRetrievalModesIntegrationTest {
         Reading crowded = read(hybrid, scope);
         assertThat(crowded.status()).isEqualTo(Status.ABSTAINED);
         assertThat(crowded.retrieval()).isEqualTo(Retrieval.HYBRID);
+    }
+
+    @Test
+    void aRunThatStopsKeepsItsBatchesAndAQuestionIsEmbeddedOnce() {
+        Scope scope = new Scope(tenant(), null, "ETSY");
+        for (int i = 0; i < 70; i++) {
+            ingest.ingestFixture(scope, note("batch-" + i, "Synthetic note number " + i + "."));
+        }
+        var hashing = new HashingEmbeddingProvider(384);
+        EmbeddingProvider stopping = mock(EmbeddingProvider.class);
+        when(stopping.dimensions()).thenReturn(384);
+        when(stopping.modelId()).thenReturn(hashing.modelId());
+        when(stopping.embed(anyList(), any()))
+                .thenAnswer(call -> hashing.embed(call.<List<String>>getArgument(0), call.getArgument(1)))
+                .thenThrow(new EmbeddingException("The provider stopped"));
+        var first = store(Retrieval.HYBRID, stopping, stopping);
+
+        assertThatThrownBy(() -> first.index(scope.tenant())).hasMessage("The provider stopped");
+        assertThat(first.missingVectors(scope.tenant())).isEqualTo(6);
+        var second = store(Retrieval.HYBRID, hashing, hashing);
+        assertThat(second.index(scope.tenant())).isEqualTo(6);
+        assertThat(second.missingVectors(scope.tenant())).isZero();
+
+        EmbeddingProvider asked = mock(EmbeddingProvider.class);
+        when(asked.dimensions()).thenReturn(384);
+        when(asked.modelId()).thenReturn(hashing.modelId());
+        when(asked.embed(anyString(), any())).thenAnswer(call -> hashing.embed(call.<String>getArgument(0), call.getArgument(1)));
+        var reading = store(Retrieval.HYBRID, asked, hashing);
+        read(reading, scope);
+        read(reading, scope);
+        verify(asked).embed(anyString(), any());
     }
 
     private ObjectNode measure(PolicyKnowledgeStore store, Retrieval mode, Scope scope, JsonNode queries, Set<String> ineligible) {

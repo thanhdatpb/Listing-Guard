@@ -8959,11 +8959,51 @@
           }
         }
       },
+      "CopilotFinding" : {
+        "type" : "object",
+        "properties" : {
+          "severity" : {
+            "type" : "string"
+          },
+          "levelLabel" : {
+            "type" : "string"
+          },
+          "where" : {
+            "type" : "string"
+          },
+          "term" : {
+            "type" : [ "string", "null" ]
+          },
+          "mark" : {
+            "type" : [ "string", "null" ]
+          },
+          "match" : {
+            "type" : "string",
+            "enum" : [ "EXACT", "SIMILAR", "NAME", "WATCHLIST", "CONTEXT", "RULE" ]
+          },
+          "matchLabel" : {
+            "type" : "string"
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "references" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
       "CopilotReference" : {
         "type" : "object",
         "properties" : {
           "id" : {
             "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "FINDING", "CATALOG", "POLICY_PAGE", "KNOWLEDGE" ]
           },
           "label" : {
             "type" : "string"
@@ -8976,8 +9016,17 @@
       "CopilotRewrite" : {
         "type" : "object",
         "properties" : {
+          "titleBefore" : {
+            "type" : [ "string", "null" ]
+          },
           "title" : {
             "type" : [ "string", "null" ]
+          },
+          "titleReasons" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           },
           "tags" : {
             "type" : "array",
@@ -8986,6 +9035,12 @@
             }
           },
           "newWords" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "remaining" : {
             "type" : "array",
             "items" : {
               "type" : "string"
@@ -8999,7 +9054,19 @@
           "title" : {
             "type" : "string"
           },
+          "findings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CopilotFinding"
+            }
+          },
           "lines" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "advisory" : {
             "type" : "array",
             "items" : {
               "type" : "string"
@@ -9021,6 +9088,12 @@
           },
           "to" : {
             "type" : "string"
+          },
+          "reasons" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         }
       },

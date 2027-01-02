@@ -59,7 +59,7 @@
     },
     {
       "id": "listing-copilot",
-      "title": "Read-only, evidence-grounded Copilot of a listing (AI-CP01, ADR-149)",
+      "title": "Read-only, evidence-grounded Copilot of a listing (AI-CP01 and AI-CP02, ADR-149)",
       "kinds": ["scripted-model", "synthetic-data"],
       "data": [],
       "tests": [
@@ -68,14 +68,22 @@
         "CopilotIntegrationTest#theRightAndTheTextAreLookedAtAgainAfterTheModelAnswered",
         "CopilotIntegrationTest#onlyWhoSeesTheRowMayAskAndOnlyWhoMayEditItGetsOtherWording",
         "CopilotIntegrationTest#otherWordingPassesTheCheckBeforeItIsShownAndNothingIsSaved",
+        "CopilotIntegrationTest#aRewriteSaysWhichStoredFindingsItNoLongerHoldsAndWhichStayOpen",
         "CopilotIntegrationTest#guidanceIsCitedByItsNumberOnlyAndOnlyTheCompanysOwn",
         "CopilotIntegrationTest#oneCompanyIsNeverAnsweredFromWhatAnotherAsked",
         "CopilotIntegrationTest#everyRequestOfTheCopilotStaysWithinTheBudgetOfStatements",
+        "CopilotIntegrationTest#eachFindingSaysWhereItStandsAndHowItMatchedAndOneMarkIsOneGroup",
+        "CopilotIntegrationTest#theSummarySaysWhenAnotherCatalogIsServedNow",
+        "CopilotIntegrationTest#aRowChangedSinceItsCheckAnswersNothingStoredToAnyQuestion",
+        "CopilotIntegrationTest#whatTheSellerCanChangeIsSetApartFromWhatNeedsAReviewer",
+        "CopilotIntegrationTest#reviewedKnowledgeOfTheListingsProjectStandsBesideTheFindingAndAConflictAsksForAReviewer",
+        "CopilotIntegrationTest#answersInTheLanguageOfThePerson",
         "AppListingPageIntegrationTest#aSetIsOneGridTheParentFirstAndTheAddressOfAChildNamesItsSet"
       ],
       "limits": [
         "Synthetic listings, catalog and guidance with a scripted model: they prove who may ask, what an answer may cite and what a model cannot add, not the quality of a real model or of the guidance.",
-        "The sentences of an answer are the server's; only the proposals of a rewrite preview are model text."
+        "The sentences of an answer are the server's; only the proposals of a rewrite preview are model text.",
+        "Usefulness to a person is NOT_MEASURED: the rubric for a reviewer is in docs/architecture/copilot-readiness.md."
       ],
       "blocked": ["Whether the answers help on real listings: needs authorized data and a reviewer."]
     },
@@ -196,6 +204,7 @@
       "data": [
         { "path": "eval/listing/knowledge/v1", "sha256": "1416480c9b8b2cfb4366b9759ea2ec7596f686a76786203926835657ab338028" },
         { "path": "eval/listing/knowledge/v2", "sha256": "3ead7a6dce45a0b2d60be9cf35a6d359e43b9c515fcdad28732105aab8b5c29a" },
+        { "path": "eval/listing/knowledge/v3", "sha256": "f1222d4b9286c4a6651a9243a2c08a46aefd1b0fde6c80d64bb1ecfa1ac1b035" },
         { "path": "eval/retrieval/queries.yaml" }
       ],
       "tests": [
@@ -203,9 +212,14 @@
         "PolicyKnowledgeIntegrationTest#advisoryModesPreserveRealScannerAndAuditAndKeepKnowledgeOutOfModel",
         "KnowledgeRetrievalModesIntegrationTest#everyModeKeepsEligibilityConflictsAndCitationsAndIsMeasured",
         "KnowledgeRetrievalModesIntegrationTest#anUncomparableReadIsLexicalAndVectorsOfTwoModelsAreNeverMixed",
-        "KnowledgeRankingTest#semanticOrdersBySimilarityAndHybridFusesBothRanks"
+        "KnowledgeRankingTest#semanticOrdersBySimilarityAndHybridFusesBothRanks",
+        "KnowledgeRetrievalEvaluationTest#everyModeIsMeasuredOnEveryCategoryWithoutALeak",
+        "KnowledgeRetrievalModesIntegrationTest#aRunThatStopsKeepsItsBatchesAndAQuestionIsEmbeddedOnce"
       ],
-      "limits": ["Test runs rank with hashing vectors, which carry no meaning: semantic quality is UNVERIFIED there."],
+      "limits": [
+        "Test runs rank with hashing vectors, which carry no meaning: semantic quality is UNVERIFIED there.",
+        "v3 was written while looking for failure cases: it is a development set, not a holdout, and v2 is the check that it did not only fit itself."
+      ],
       "blocked": [
         "Ranking quality with the pinned local model: run with -Dlg.knowledge.sidecar against a local AI sidecar.",
         "Policy retrieval recall on eval/retrieval: the eval-retrieval job needs an embedding provider and an ingested corpus."
@@ -274,7 +288,9 @@
         "TrademarkReviewerPermissionsIntegrationTest#scopesNavigationSearchEvidenceDownloadsHistoryAndCountsToTheActiveAssignments",
         "KnowledgeRetrievalModesIntegrationTest#everyModeKeepsEligibilityConflictsAndCitationsAndIsMeasured",
         "CopilotIntegrationTest#onlyWhoSeesTheRowMayAskAndOnlyWhoMayEditItGetsOtherWording",
-        "CopilotIntegrationTest#oneCompanyIsNeverAnsweredFromWhatAnotherAsked"
+        "CopilotIntegrationTest#oneCompanyIsNeverAnsweredFromWhatAnotherAsked",
+        "KnowledgeRetrievalEvaluationTest#everyModeIsMeasuredOnEveryCategoryWithoutALeak",
+        "CopilotIntegrationTest#reviewedKnowledgeOfTheListingsProjectStandsBesideTheFindingAndAConflictAsksForAReviewer"
       ]
     },
     {
@@ -286,7 +302,8 @@
         "PromptInjectionTest#anObeyedInjectionWithAMadeUpQuoteIsDropped",
         "PromptInjectionTest#anObeyedInjectionCitingAChunkThatWasNotRetrievedIsDropped",
         "PolicyAnalyzerTest#badCoordinatesHashAndUnauthorizedChunkFailClosedWhileKeepingVerifiedEvidence",
-        "CopilotIntegrationTest#guidanceIsCitedByItsNumberOnlyAndOnlyTheCompanysOwn"
+        "CopilotIntegrationTest#guidanceIsCitedByItsNumberOnlyAndOnlyTheCompanysOwn",
+        "KnowledgeRetrievalEvaluationTest#everyModeIsMeasuredOnEveryCategoryWithoutALeak"
       ],
       "limits": ["PolicyKnowledgeStore.accepts, the check of a knowledge citation against its approved version and quote, is called by tests only: reviewed knowledge reaches a reviewer as stored rows, never as a citation a model wrote."]
     },
@@ -375,18 +392,19 @@
       "tests": [
         "OrdinaryWordsSurfacesIntegrationTest#theKeywordCheckGivesOrdinaryWordsTheirLevelAndSaysWhyInBothLanguages",
         "ConsoleTextInTemplatesTest#everyKeyInUseExistsAndEveryKeyThatExistsIsInUse",
-        "ContextIntelligenceTest#everyPlanSentenceRendersInBothLanguagesAndPresupposesNoRegistration"
+        "ContextIntelligenceTest#everyPlanSentenceRendersInBothLanguagesAndPresupposesNoRegistration",
+        "CopilotIntegrationTest#answersInTheLanguageOfThePerson"
       ]
     },
     { "id": "common-word-ambiguity", "tests": ["NoiseReductionTest#aCommonWordOutsideTheListingsClassesIsLoweredToLowWithItsOriginalLevel", "OrdinaryWordsTest#oneOrdinaryWordIsInformationAndSaysWhy", "CommonWordFilterTest#ordinaryWordsAreRecognized"] },
     { "id": "brand-reference", "tests": ["NoiseReductionTest#aWordUsedAsABrandIsNeverLowered", "OrdinaryWordsTest#theWholeBrandOrShopNameKeepsItsLevelAndAPartOfItDoesNot"] },
     { "id": "product-context", "tests": ["NoiseReductionTest#theClassesComeFromAMappedProductTypeThenTheProjectsDefault", "ReviewContextEvidenceTest#scopesNiceEvidenceToTheMatchedVersionAndSource"] },
     { "id": "ocr", "tests": ["DesignEvidenceScreenTest#everyCaseNamesWhatWasNotAnalysed", "DesignEvidenceIntegrationTest#whatIsKnownOfAPictureIsToldApartByItsSource"] },
-    { "id": "conflicting-knowledge", "tests": ["PolicyKnowledgeIntegrationTest#regressionCorpusMeasuresRetrievalGroundingAndConflict", "ReviewContextEvidenceTest#flagsConflictingRecentTsdrWithoutReadingPrivateReviewHistory"] },
+    { "id": "conflicting-knowledge", "tests": ["PolicyKnowledgeIntegrationTest#regressionCorpusMeasuresRetrievalGroundingAndConflict", "ReviewContextEvidenceTest#flagsConflictingRecentTsdrWithoutReadingPrivateReviewHistory", "CopilotIntegrationTest#reviewedKnowledgeOfTheListingsProjectStandsBesideTheFindingAndAConflictAsksForAReviewer"] },
     { "id": "retired-source", "tests": ["PolicyKnowledgeIntegrationTest#replayVersionsAndRetirementPreserveHistoryAndPendingDoesNotReplaceApproved", "PolicyKnowledgeIntegrationTest#rejectsFabricatedCitationVersionQuoteAndRetiredChunk"] },
     { "id": "missing-catalog", "tests": ["ListingReviewWithoutCatalogIntegrationTest#anIncompleteReviewIsNeverOk", "StrictTrademarkPublicationIntegrationTest#emptyCatalogRemainsUnusableEvenIfTheRuntimeSnapshotSaysReady"] },
-    { "id": "stale-revision", "tests": ["DesignEvidenceIntegrationTest#anExplanationIsDroppedWhenTheCheckChangedMeanwhile", "DesignEvidenceIntegrationTest#anOlderPictureAndAChangedCatalogAreNotCurrent", "WatchlistApiIntegrationTest#aStaleRevisionIsRefusedAndNothingChanges", "AnalyzerPolicyRetrievalIntegrationTest#rejectsAStaleChunkingPipelineEvenWhenTheEmbeddingModelMatches", "CopilotIntegrationTest#theRightAndTheTextAreLookedAtAgainAfterTheModelAnswered"] },
-    { "id": "cross-tenant-project", "tests": ["PolicyKnowledgeIntegrationTest#scopesTenantProjectMarketplaceProductAndCurrentApprovalBeforeRetrieving", "TrademarkCheckApiIntegrationTest#aCheckOfAnotherClientAnswersLikeAnIdThatDoesNotExist", "CopilotIntegrationTest#onlyWhoSeesTheRowMayAskAndOnlyWhoMayEditItGetsOtherWording"] },
+    { "id": "stale-revision", "tests": ["DesignEvidenceIntegrationTest#anExplanationIsDroppedWhenTheCheckChangedMeanwhile", "DesignEvidenceIntegrationTest#anOlderPictureAndAChangedCatalogAreNotCurrent", "WatchlistApiIntegrationTest#aStaleRevisionIsRefusedAndNothingChanges", "AnalyzerPolicyRetrievalIntegrationTest#rejectsAStaleChunkingPipelineEvenWhenTheEmbeddingModelMatches", "CopilotIntegrationTest#theRightAndTheTextAreLookedAtAgainAfterTheModelAnswered", "CopilotIntegrationTest#aRowChangedSinceItsCheckAnswersNothingStoredToAnyQuestion"] },
+    { "id": "cross-tenant-project", "tests": ["PolicyKnowledgeIntegrationTest#scopesTenantProjectMarketplaceProductAndCurrentApprovalBeforeRetrieving", "TrademarkCheckApiIntegrationTest#aCheckOfAnotherClientAnswersLikeAnIdThatDoesNotExist", "CopilotIntegrationTest#onlyWhoSeesTheRowMayAskAndOnlyWhoMayEditItGetsOtherWording", "CopilotIntegrationTest#reviewedKnowledgeOfTheListingsProjectStandsBesideTheFindingAndAConflictAsksForAReviewer"] },
     { "id": "prompt-injection", "tests": ["PromptInjectionTest#anObeyedInjectionWithARealQuoteButAnInventedValueIsDropped", "PromptInjectionTest#aMixOfTrueAndInjectedFindingsKeepsOnlyTheTrueOne", "RewriteUnitTest#theRequestHoldsTheTitleTheTagsAndTheProblemsAsDataAndTheSchemaIsJson", "StrictTrademarkAiIsolationIntegrationTest#aStrictCheckNeverAsksAModelAndKeepsEveryFinding", "CopilotIntegrationTest#aModelCannotAddAFactOrAnInstructionAndItsFailureFallsBack"] },
     { "id": "fabricated-citation", "tests": ["CitationVerifierTest#keepsOrDropsForTheFirstFailingReason", "PolicyKnowledgeIntegrationTest#rejectsFabricatedCitationVersionQuoteAndRetiredChunk"] },
     {

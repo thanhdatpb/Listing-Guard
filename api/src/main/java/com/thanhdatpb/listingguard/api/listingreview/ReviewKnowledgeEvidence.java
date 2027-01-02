@@ -46,7 +46,7 @@ class ReviewKnowledgeEvidence {
         var byQuery = new HashMap<Query, Reading>();
         List<KnowledgeAdvice> results = new ArrayList<>();
         for (Fact fact : facts) {
-            Topic topic = topic(fact);
+            Topic topic = topicOf(fact);
             String brand = topic == Topic.BRAND_REFERENCE ? exactBrands.get(fact.address()) : null;
             Reading reading = byQuery.computeIfAbsent(new Query(topic, brand),
                     key -> read(scope, product, key.topic(), key.brand()));
@@ -55,17 +55,25 @@ class ReviewKnowledgeEvidence {
         return List.copyOf(results);
     }
 
-    /** What the reviewed knowledge says about a topic a person asked about, for the project of a listing they see (AI-CP01); empty while reading is off. */
-    Optional<KnowledgeAdvice> topic(UUID tenant, UUID project, String marketplace, Topic topic, Locale locale) {
+    /**
+     * What the reviewed knowledge says about a topic, for the project of a listing a person sees (AI-CP01): the server's sentence and the reading it stands on,
+     * so that the Copilot can name the documents (AI-CP02); empty while reading is off.
+     */
+    Optional<ListingExplanation.Knowledge> about(UUID tenant, UUID project, String marketplace, Topic topic, Locale locale) {
         if (!enabled) {
             return Optional.empty();
         }
-        return Optional.of(advice(null, read(new Scope(tenant, project, marketplace), null, topic, null), topic, locale));
+        Reading reading = read(new Scope(tenant, project, marketplace), null, topic, null);
+        return Optional.of(new ListingExplanation.Knowledge(guidance(reading, topic, locale), reading));
+    }
+
+    private String guidance(Reading reading, Topic topic, Locale locale) {
+        return sentences.get(locale, "review.knowledge." + (reading.status() == Status.READY ? topic : reading.status()));
     }
 
     /** The server's sentence and the reference of each source: never the title or the text of a document. */
     private KnowledgeAdvice advice(ListingReviewResponse.FeedbackAddress finding, Reading reading, Topic topic, Locale locale) {
-        String guidance = sentences.get(locale, "review.knowledge." + (reading.status() == Status.READY ? topic : reading.status()));
+        String guidance = guidance(reading, topic, locale);
         var citations = reading.citations().stream().map(citation -> new KnowledgeCitation(
                 citation.chunkId(), citation.documentId(), citation.version(), citation.domain(), citation.authority(),
                 citation.disposition(), citation.sourceHash())).toList();
@@ -80,7 +88,7 @@ class ReviewKnowledgeEvidence {
         }
     }
 
-    private static Topic topic(Fact fact) {
+    static Topic topicOf(Fact fact) {
         if (fact.surface() == Surface.PRINTED_TEXT) {
             return Topic.PRINTED_TEXT;
         }
