@@ -161,7 +161,8 @@
         "EmbeddingConfigTest#policyTextIsNeverEmbeddedAtTheCustomGateway",
         "AiSidecarWiringTest#theCustomGatewayIsNeverASidecar",
         "LlmRuntimePostgresIntegrationTest#theAdminFiguresAreOneCompanysOwnFromTheLedger",
-        "AdminOverviewTest#theAiRoutesAndUseAreShownOnlyWhileAiIsOn"
+        "AdminOverviewTest#theAiRoutesAndUseAreShownOnlyWhileAiIsOn",
+        "AdminAiOverviewIntegrationTest#anOwnerSeesTheRoutesAndTheCompanysOwnRequestsOnly"
       ],
       "limits": ["Stubs and a local PostgreSQL prove the rules, not the behaviour of any provider."],
       "blocked": []
