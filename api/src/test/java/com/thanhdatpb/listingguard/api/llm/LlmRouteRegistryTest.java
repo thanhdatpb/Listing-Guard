@@ -120,7 +120,8 @@ class LlmRouteRegistryTest {
         @SuppressWarnings("unchecked")
         ObjectProvider<JdbcTemplate> jdbc = mock(ObjectProvider.class);
         when(jdbc.getObject()).thenReturn(mock(JdbcTemplate.class));
-        return new LlmConfig().llmClient(properties, jdbc, CLOCK, new LlmRuntime(runtime, null), environment);
+        return new LlmConfig().llmClient(properties, jdbc, CLOCK, new LlmRuntime(runtime, null), environment,
+                new CustomLlmProperties(false, "", "", "", false, null, Duration.ofSeconds(5), Duration.ofSeconds(30), 30, 2));
     }
 
     private static LlmClient client(LlmProperties.Provider... providers) {

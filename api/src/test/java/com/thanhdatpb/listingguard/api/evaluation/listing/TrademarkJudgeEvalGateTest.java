@@ -12,6 +12,7 @@ import com.thanhdatpb.listingguard.api.trademark.judge.JudgeEvidenceGatherer;
 import com.thanhdatpb.listingguard.api.trademark.judge.JudgePrompt;
 import com.thanhdatpb.listingguard.api.trademark.judge.TrademarkContextJudge;
 import com.thanhdatpb.listingguard.rag.llm.ScriptedLlmProvider;
+import com.thanhdatpb.listingguard.trademark.AdjustmentReason;
 import com.thanhdatpb.listingguard.trademark.JudgeBasis;
 import com.thanhdatpb.listingguard.trademark.RiskAdjustment;
 import com.thanhdatpb.listingguard.trademark.RiskLevel;
@@ -50,8 +51,8 @@ import org.junit.jupiter.api.Test;
 /**
  * The gate of the trademark judge with an evidence pack (ADR-051), offline: synthetic cases, a scripted model that answers what the
  * fixture says whatever the prompt is, no network and no database. The same cases run once with the prompt of ADR-036 and once with
- * the evidence prompt. What the gate proves is about the program around the model, not about the model: no level ever goes up, a
- * watchlist, brand-field, STRONG-tier or multi-word finding is never sent and never lowered, a missing fact is shown as
+ * the evidence prompt. What the gate proves is about the program around the model, not about the model: deterministic levels stay fixed, a
+ * watchlist, brand-field, STRONG-tier or multi-word finding is never sent, a missing fact is shown as
  * {@code unknown}, and with the facts missing the evidence prompt ends where the old one does. How often a real model agrees with
  * labelled data is not measured here (docs/llm.md says how to measure it).
  */
@@ -72,7 +73,7 @@ class TrademarkJudgeEvalGateTest {
     }
 
     @Test
-    void theEvidencePromptNeverRaisesALevelNeverReachesAnIneligibleFindingAndEndsWhereTheOldPromptEndsWithoutFacts()
+    void bothPromptsPreserveAuthoritativeLevelsAndRespectTheOriginalAdvisoryLabels()
             throws IOException {
         List<Case> cases = parse(Files.readAllLines(FIXTURE));
         TrademarkRuleset r11 = TrademarkRulesetLoader.loadClasspath("rulesets/trademark-risk-2026-11b.yaml");
@@ -114,14 +115,12 @@ class TrademarkJudgeEvalGateTest {
             for (TrademarkResult judged : List.of(run.oldPrompt(), run.evidencePrompt())) {
                 assertThat(judged.findings()).as(id).hasSameSizeAs(run.scanned().findings());
                 for (int i = 0; i < judged.findings().size(); i++) {
-                    assertThat(judged.findings().get(i).risk().ordinal()).as("%s: finding %d is never raised", id, i)
-                            .isLessThanOrEqualTo(run.scanned().findings().get(i).risk().ordinal());
+                    assertThat(judged.findings().get(i).risk()).as("%s: authoritative finding %d", id, i)
+                            .isEqualTo(run.scanned().findings().get(i).risk());
                 }
-                assertThat(judged.riskLevel().ordinal()).as("%s: the overall level is never raised", id)
-                        .isLessThanOrEqualTo(run.scanned().riskLevel().ordinal());
+                assertThat(judged.riskLevel()).as("%s: authoritative overall level", id).isEqualTo(run.scanned().riskLevel());
+                assertThat(legacyShadowLevel(judged)).as("%s: published legacy after label", id).isEqualTo(run.row().after());
             }
-            assertThat(run.evidencePrompt().riskLevel()).as("%s: level with the evidence prompt", id).isEqualTo(run.row().after());
-            assertThat(run.oldPrompt().riskLevel()).as("%s: level with the old prompt", id).isEqualTo(run.row().after());
             assertThat(run.evidenceRequests()).as("%s: the same findings are sent", id).isEqualTo(run.oldRequests());
             assertThat(judgeBases(run.oldPrompt())).as("%s: the old prompt records no evidence", id).isEmpty();
         }
@@ -137,8 +136,8 @@ class TrademarkJudgeEvalGateTest {
         List<Run> eligible = runs.stream().filter(run -> !NEVER_JUDGED.contains(run.row().group())).toList();
         assertThat(eligible).hasSizeGreaterThanOrEqualTo(10)
                 .allSatisfy(run -> assertThat(run.evidenceRequests()).as(run.row().id()).isEqualTo(1));
-        assertThat(eligible.stream().filter(run -> run.evidencePrompt().riskLevel() != run.scanned().riskLevel()).count())
-                .as("lowered exactly where the scripted model said likely_descriptive")
+        assertThat(eligible.stream().filter(run -> !judgeBases(run.evidencePrompt()).isEmpty()).count())
+                .as("annotated exactly where the scripted model said likely_descriptive")
                 .isEqualTo(eligible.stream().filter(run -> run.row().verdict().equals("likely_descriptive")).count());
 
         for (Run run : eligible) {
@@ -169,8 +168,8 @@ class TrademarkJudgeEvalGateTest {
                         .contains("- product_class_overlap: no\n").contains("- tsdr_status: unknown\n");
                 default -> throw new AssertionError("unexpected group " + run.row().group());
             }
-            if (run.evidencePrompt().riskLevel() != run.scanned().riskLevel()) {
-                assertThat(judgeBases(run.evidencePrompt())).as("%s: the demotion keeps what the model saw", id).singleElement()
+            if (run.row().verdict().equals("likely_descriptive")) {
+                assertThat(judgeBases(run.evidencePrompt())).as("%s: the advisory keeps what the model saw", id).singleElement()
                         .satisfies(basis -> {
                             assertThat(basis.promptVersion()).isEqualTo(JudgePrompt.EVIDENCE_VERSION);
                             assertThat(basis.reason()).isNotBlank();
@@ -187,6 +186,14 @@ class TrademarkJudgeEvalGateTest {
 
     private static String present(String value) {
         return value.equals("-") ? null : value;
+    }
+
+    /** Replays the historical fixture's after-column semantics as a test-only projection. */
+    private static RiskLevel legacyShadowLevel(TrademarkResult result) {
+        return result.findings().stream().map(finding -> finding.evidence().riskAdjustments().stream()
+                        .anyMatch(adjustment -> adjustment.reason() == AdjustmentReason.LLM_DESCRIPTIVE)
+                        ? RiskLevel.LOW : finding.risk())
+                .reduce(RiskLevel.LOW, RiskLevel::higher);
     }
 
     private static List<JudgeBasis> judgeBases(TrademarkResult result) {
@@ -308,7 +315,7 @@ class TrademarkJudgeEvalGateTest {
                 # Judge với gói bằng chứng trên ca tổng hợp (ADR-051)
 
                 Mô hình là kịch bản cố định, không phải mô hình thật: bảng chỉ chứng minh phần chương trình bao quanh mô hình
-                (không mức nào tăng, finding không đủ điều kiện không bao giờ được gửi, thiếu bằng chứng thì ghi `unknown`).
+                (mức rủi ro giữ nguyên, finding không đủ điều kiện không được gửi, thiếu bằng chứng thì ghi `unknown`).
                 Nó không đo mức đồng ý của mô hình thật với nhãn đã gán.
 
                 | Ca | Nhóm | Ruleset | Mức của rule | Prompt cũ | Prompt bằng chứng | Request cũ | Request mới |

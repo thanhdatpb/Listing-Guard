@@ -70,6 +70,10 @@ public final class ListingCheckView {
     public record FixRequest(UUID id, int row, String fixCode) {
     }
 
+    @Schema(name = "QuickCheckListingRewriteRequest")
+    public record RewriteRequest(UUID id, int row) {
+    }
+
     /**
      * A finding the preview speaks of, from the checks run for the preview: {@code pack} is {@code listing-rules}, {@code trademark-risk}
      * or {@code variation}, {@code evidence} is the matched mark of a trademark finding.

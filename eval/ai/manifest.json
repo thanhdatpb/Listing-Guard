@@ -65,12 +65,30 @@
         { "path": "eval/listing/trademark/judge-cases.tsv" }
       ],
       "tests": [
-        "TrademarkJudgeEvalGateTest#theEvidencePromptNeverRaisesALevelNeverReachesAnIneligibleFindingAndEndsWhereTheOldPromptEndsWithoutFacts",
+        "TrademarkJudgeEvalGateTest#bothPromptsPreserveAuthoritativeLevelsAndRespectTheOriginalAdvisoryLabels",
         "TrademarkContextJudgeTest#anAnswerThatIsNotTheSchemaIsUnsureAndChangesNothing",
         "TrademarkContextJudgeTest#aReasonThatClaimsWhatOnlyARegisterOrALawyerKnowsLowersNothing"
       ],
       "limits": ["A scripted model answers what the fixture says: it proves the program around the model, not the model."],
       "blocked": ["Agreement of a real model with labelled data: needs a provider key, data approval and a reviewer."]
+    },
+    {
+      "id": "custom-provider",
+      "title": "Custom gateway transport and synthetic compatibility",
+      "kinds": ["scripted-model", "synthetic-data"],
+      "data": [],
+      "tests": [
+        "CustomLlmPropertiesTest#manuallyLabellingTheGatewayAsFreeCannotAddItToStandardRouting",
+        "OpenAiCompatibleProviderTest#customGatewayOmitsUnverifiedOptionsAndKeepsTheColonModel",
+        "OpenAiCompatibleProviderTest#customGatewayRejectsTokenAnomaliesAndDiscardsCostClaims",
+        "OpenAiCompatibleProviderTest#authorizationNeverFollowsARedirect",
+        "OpenAiCompatibleProviderTest#syntheticEvaluationRequiresEvidenceAndAValidClassification",
+        "OpenAiCompatibleProviderTest#aTimeoutIsATimeout",
+        "LlmClientTest#aCacheHitRequiresTheSameTenantAndPurpose",
+        "LlmClientTest#recognizablePrivateTextStopsBeforeDispatchAndDoesNotReachTheAuditLog"
+      ],
+      "limits": ["Loopback HTTP and scripted responses prove transport shape, safety and fallback."],
+      "blocked": ["Live compatibility and gateway quality require a separately authorized synthetic run."]
     },
     {
       "id": "knowledge-retrieval",
@@ -182,7 +200,7 @@
         "LlmJudgementTest#onlyMediumCatalogFindingsAreEligible",
         "LlmJudgementTest#otherVerdictsAndIneligibleFindingsChangeNothing",
         "StrictTrademarkAiIsolationIntegrationTest#aStrictCheckNeverAsksAModelAndKeepsEveryFinding",
-        "StrictTrademarkAiIsolationIntegrationTest#theControlProjectWithoutStrictVerificationAsksAndTheAnswerTakesTheNearMatchOff",
+        "StrictTrademarkAiIsolationIntegrationTest#aLegacyProjectAuditAlsoKeepsBothFindingsWithoutSendingText",
         "TrademarkContextJudgeTest#aReasonThatClaimsWhatOnlyARegisterOrALawyerKnowsLowersNothing"
       ],
       "limits": ["Proven end to end for the trademark judge, the one model path that can change a finding: strict verification never asks it. Context advice, rewrite previews and policy analysis write no finding the gate reads, by design, and are tested on their own. A project without strict verification keeps the judge of ADR-036, which is off by default and lowers only a MEDIUM near-match."]
@@ -213,7 +231,7 @@
         "ListingCheckIntegrationTest#aPreviewNeverCallsARowReadyWhileAWatchedMarkStaysInIt",
         "OrdinaryWordsTest#aMarkOnTheWatchlistIsNeverLowered",
         "LlmJudgementTest#onlyMediumCatalogFindingsAreEligible",
-        "TrademarkJudgeEvalGateTest#theEvidencePromptNeverRaisesALevelNeverReachesAnIneligibleFindingAndEndsWhereTheOldPromptEndsWithoutFacts"
+        "TrademarkJudgeEvalGateTest#bothPromptsPreserveAuthoritativeLevelsAndRespectTheOriginalAdvisoryLabels"
       ]
     },
     {

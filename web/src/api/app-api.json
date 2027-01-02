@@ -3423,6 +3423,34 @@
         }
       }
     },
+    "/app-api/check/listings/rewrite" : {
+      "post" : {
+        "tags" : [ "app-api-check-listings-controller" ],
+        "operationId" : "rewrite",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QuickCheckListingRewriteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppResponseListQuickCheckListingFix"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app-api/check/listings/preview-fix" : {
       "post" : {
         "tags" : [ "app-api-check-listings-controller" ],
@@ -11723,6 +11751,33 @@
           },
           "reportLink" : {
             "type" : "string"
+          }
+        }
+      },
+      "QuickCheckListingRewriteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "row" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "AppResponseListQuickCheckListingFix" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuickCheckListingFix"
+            }
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
           }
         }
       },

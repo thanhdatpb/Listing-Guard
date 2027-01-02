@@ -383,7 +383,7 @@ public class BulkCheckService {
                                            String productType) {
         try {
             var checked = trademarks.checkApp(clientId, null, new CheckRequest(marketplace.code(), input.listing()), productType,
-                    null, null, com.thanhdatpb.listingguard.api.trademark.AppEvidence.bulk());
+                    null, null, com.thanhdatpb.listingguard.api.trademark.AppEvidence.bulk(), false);
             TrademarkCheckResult result = checked.result();
             List<Item> items = new ArrayList<>();
             // ADR-130: with a catalog, dozens of ordinary words of a listing are marks. A few stay as examples and one item says how many there are

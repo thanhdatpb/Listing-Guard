@@ -12,6 +12,7 @@ import com.thanhdatpb.listingguard.api.app.settings.AdminChecks.State;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsViews.Block;
 import com.thanhdatpb.listingguard.api.app.settings.SettingsViews.Page;
 import com.thanhdatpb.listingguard.api.console.ConsoleMessages;
+import com.thanhdatpb.listingguard.api.llm.CustomLlmProperties;
 import com.thanhdatpb.listingguard.api.console.workspace.BoardViews.Cell;
 import com.thanhdatpb.listingguard.api.console.workspace.BoardViews.Column;
 import com.thanhdatpb.listingguard.api.console.workspace.BoardViews.Figure;
@@ -54,9 +55,11 @@ public class AdminOverview {
     private final ConsoleMessages messages;
     private final Clock clock;
     private final ObjectProvider<AdminQuality> quality;
+    private final CustomLlmProperties custom;
 
     AdminOverview(ScreenAccess screens, AdminMenu menu, AdminChecks checks, ProjectStore projects, WorkspaceAccounts accounts, ConsoleMessages messages, Clock clock,
-                  ObjectProvider<AdminQuality> quality) {
+                  ObjectProvider<AdminQuality> quality, CustomLlmProperties custom) {
+        this.custom = custom;
         this.quality = quality;
         this.screens = screens;
         this.menu = menu;
@@ -79,6 +82,10 @@ public class AdminOverview {
             figures.block(viewer).ifPresent(blocks::add);
         }
         blocks.add(checked(AdminChecks.of(now)));
+        if (custom.enabled()) {
+            blocks.add(Block.of("custom-ai", messages.get("admin.ai.custom"),
+                    messages.get("admin.ai.custom." + custom.readiness().name().toLowerCase(Locale.ROOT))));
+        }
         return Optional.of(new Page(messages.get("admin.nav.home"), messages.get("admin.home.intro"), menu.tabs(viewer, ScreenId.ADMIN_HOME), null, List.of(),
                 List.of(), blocks));
     }

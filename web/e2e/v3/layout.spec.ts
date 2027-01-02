@@ -415,3 +415,49 @@ test('trademark investigator sees assigned projects, searches alerts and reports
   await page.goto('/app/export');
   await expect(page.getByRole('heading', { name: (await messages('vi'))['app.web.forbidden'] })).toBeVisible();
 });
+
+for (const size of sizes) {
+  test(`Quick Check rewrite is opt-in and fits at ${size.width}px`, async ({ page, baseURL }) => {
+    await page.setViewportSize(size);
+    await page.addInitScript({ path: axePath });
+    await serve(page, 'seller', 'vi', baseURL!);
+    const offered = { code: 'synthetic-fix', source: 'ADR-037', field: 'title', action: 'REWRITE',
+      before: 'Mug mug', after: 'Ceramic mug', description: 'Gợi ý đã kiểm tra' };
+    const id = '00000000-0000-4000-8000-000000000001';
+    let rewrites = 0;
+    await page.route(/\/app-api\/check\/listings(?:\/|$)/, route => {
+      const path = new URL(route.request().url()).pathname;
+      const endpoint = path.slice('/app-api/check/listings'.length);
+      const data = (value: unknown) => route.fulfill({ json: { data: value, meta: {} } });
+      if (endpoint === '') return data({ marketplaces: [{ code: 'AMAZON', label: 'Amazon' }], productTypes: [{ code: '', label: 'Mug' }],
+        marketplace: 'AMAZON', productType: '', maxRows: 10, rewriteEnabled: true, disclaimer: 'Chỉ tham khảo.' });
+      if (endpoint === '/scan') return data({ id, marketplace: 'AMAZON', counts: { total: 1, ready: 0, warning: 0, blocked: 1, unreadable: 0 },
+        cachedRows: 0, estimate: { findings: 1, minutes: 2 }, rows: [{ index: 1, line: 2, level: 'BLOCKED', fixes: [],
+          findings: [{ position: -1, pack: 'listing-rules', ruleId: 'repeat', level: 'error', field: 'title', message: 'Từ lặp', evidence: 'Mug mug' }] }] });
+      if (endpoint === '/rewrite') {
+        expect(route.request().postDataJSON()).toEqual({ id, row: 1 });
+        rewrites++;
+        return data([offered]);
+      }
+      if (endpoint === '/preview-fix') return data({ levelBefore: 'BLOCKED', levelAfter: 'READY', verification: 'RECHECKED',
+        before: { title: 'Mug mug' }, after: { title: 'Ceramic mug' }, applicable: true, resolved: [], remaining: [], newWords: [] });
+      return route.fulfill({ status: 404, json: {} });
+    });
+
+    await page.goto('/app/check');
+    await page.getByRole('textbox', { name: 'Bảng listing' }).fill('SKU\tTitle\nSAMPLE-1\tMug mug');
+    await page.getByRole('button', { name: 'Kiểm listing', exact: true }).click();
+    await expect(page.getByText('Từ lặp')).toBeVisible();
+    expect(rewrites).toBe(0);
+    await page.getByRole('button', { name: 'Gợi ý chỉnh sửa' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Đã hoàn thành' })).toBeVisible();
+    expect(rewrites).toBe(1);
+    await page.getByRole('button', { name: 'Kiểm tra lại' }).click();
+    await expect(page.getByRole('button', { name: 'Áp dụng sửa' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
+    const serious = await page.evaluate(async () =>
+      (await (window as unknown as { axe: Axe }).axe.run(document, { resultTypes: ['violations'] })).violations
+        .filter(violation => violation.impact === 'serious' || violation.impact === 'critical').map(violation => violation.id));
+    expect(serious).toEqual([]);
+  });
+}

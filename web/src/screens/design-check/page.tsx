@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { request } from '../../api/client';
 import type { DesignCheckAnswer, DesignCheckPage, Translate } from '../../api/client';
+import type { components } from '../../api/app-api';
 import { ErrorState } from '../../ui/ErrorState';
 import { MarkedPicture, MarkNumber } from '../../ui/MarkedPicture';
 import { ObjectQuestions, SeenObject } from '../../ui/PictureObjects';
@@ -158,6 +160,7 @@ export default function DesignCheckResult({ t, csrf }: { t: Translate; csrf: str
             {handoff.canKeep && <p className="files-note">{t('app.designcheck.keep.parts.why')}</p>}
             <ul className="design-tasks">{handoff.parts.map(part => <li key={part.subject} className="design-task"><p>{part.label}</p>{kept(part, part.label ?? '')}</li>)}</ul>
           </>}
+          {page.tasks.some(task => task.kind === 'WORDS') && <Evidence key={page.id} path={base + '/evidence'} t={t} csrf={csrf} />}
           <details className="design-check-clear">
             <summary>{page.clear.label}</summary>
             <h3>{t('app.designcheck.read.heading')}</h3>
@@ -224,4 +227,34 @@ function ReasonLine({ t, csrf, reason, path, changed }: { t: Translate; csrf: st
     {reason.suggestion && <p>{t('app.objects.fix')}: {reason.suggestion}</p>}
     {reason.uspto && <UsptoStatus t={t} csrf={csrf} filing={reason.uspto} path={path} changed={changed} />}
   </li>;
+}
+
+function Evidence({ path, t, csrf }: { path: string; t: Translate; csrf: string }) {
+  type EvidenceView = components['schemas']['DesignEvidence'];
+  const read = useMutation({
+    mutationFn: (explain: boolean) => explain ? post<EvidenceView>(path, {}, csrf) : request<{ data: EvidenceView }>(path).then(answer => answer.data),
+  });
+  const evidence = read.data;
+  const advisory = evidence?.hypotheses?.advisory;
+  const status = read.isPending ? t('app.ai.pending') : read.isError ? t('app.ai.unavailable')
+    : advisory?.status === 'AVAILABLE' ? t('app.ai.done')
+    : advisory?.status === 'DISABLED' ? t('app.ai.disabled')
+    : advisory?.status === 'BUDGET_EXHAUSTED' ? t('app.ai.limit')
+    : advisory?.status === 'ABSTAINED' || advisory?.status === 'NO_FINDINGS' || advisory?.status === 'NOT_NEEDED' ? t('app.ai.insufficient')
+    : advisory ? t('app.ai.unavailable') : '';
+  return <div>
+    <div className="files-actions">
+      <button type="button" className="btn btn-small" disabled={read.isPending} onClick={() => read.mutate(false)}>{t('app.ai.evidence')}</button>
+      <button type="button" className="btn btn-small" disabled={read.isPending} onClick={() => read.mutate(true)}>{t('app.ai.context')}</button>
+    </div>
+    {status && <p className="files-note" role="status">{status}</p>}
+    {evidence && <ul className="design-reasons">{evidence.findings.map(finding => <li key={finding.reference}>
+      {finding.mark ?? finding.field} · {finding.source}
+    </li>)}</ul>}
+    {advisory?.explanations.map(explanation => <div key={explanation.finding.findingIndex}>
+      <p>{explanation.contextExplanation} {explanation.productExplanation}</p>
+      {explanation.actionPlan && <p>{explanation.actionPlan.review} {explanation.actionPlan.evidenceNeeded.join(' ')}</p>}
+      <p>{explanation.recommendation}</p>
+    </div>)}
+  </div>;
 }

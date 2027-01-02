@@ -58,9 +58,18 @@ class ListingCheckRewriteIntegrationTest extends AppApiTestBase {
             MvcResult scanned = send(session, csrf, "/app-api/check/listings/scan",
                     json.createObjectNode().put("marketplace", "ETSY").put("productType", "mug").put("data", data).toString());
             JsonNode scan = body(scanned).path("data");
-            List<JsonNode> offered = stream(scan.path("rows").get(0).path("fixes"))
-                    .filter(fix -> fix.path("code").asText().startsWith("ADR037-")).toList();
-            assertThat(offered).as(scanned.getResponse().getContentAsString()).hasSize(2);
+            assertThat(llm.requests()).isEmpty();
+            assertThat(stream(scan.path("rows").get(0).path("fixes"))
+                    .noneMatch(fix -> fix.path("code").asText().startsWith("ADR037-"))).isTrue();
+            var other = new MockHttpSession();
+            String otherCsrf = body(mvc.perform(get("/app-api/nav").session(other).with(signedIn(user("seller"))))
+                    .andReturn()).path("csrfToken").asText();
+            assertThat(suggest(other, otherCsrf, scan.path("id").asText()).getResponse().getStatus()).isEqualTo(410);
+            assertThat(llm.requests()).isEmpty();
+            var suggested = suggest(session, csrf, scan.path("id").asText());
+            assertThat(suggested.getResponse().getStatus()).isEqualTo(200);
+            List<JsonNode> offered = stream(body(suggested).path("data")).toList();
+            assertThat(offered).hasSize(2);
 
             MvcResult shown = preview(session, csrf, scan.path("id").asText(), offered.get(0));
             assertThat(shown.getResponse().getStatus()).as(shown.getResponse().getContentAsString()).isEqualTo(200);
@@ -71,7 +80,7 @@ class ListingCheckRewriteIntegrationTest extends AppApiTestBase {
             assertThat(preview.path("resolved").toString()).containsIgnoringCase(MARK);
             assertThat(preview.path("remaining").toString()).doesNotContain("trademark-risk");
 
-            // the second proposal passed at the scan; a mark watched since then is in it, so it is not shown any more
+            // the second proposal passed the initial recheck; a mark watched since then is in it, so it is not shown any more
             watch(MARK, LATER_MARK);
             MvcResult refused = preview(session, csrf, scan.path("id").asText(), offered.get(1));
             assertThat(refused.getResponse().getStatus()).isEqualTo(422);
@@ -96,8 +105,7 @@ class ListingCheckRewriteIntegrationTest extends AppApiTestBase {
             JsonNode scan = body(send(session, csrf, "/app-api/check/listings/scan",
                     json.createObjectNode().put("marketplace", "ETSY").put("productType", "mug").put("data", data).toString()))
                     .path("data");
-            JsonNode offered = stream(scan.path("rows").get(0).path("fixes"))
-                    .filter(fix -> fix.path("code").asText().startsWith("ADR037-"))
+            JsonNode offered = stream(body(suggest(session, csrf, scan.path("id").asText())).path("data"))
                     .findFirst().orElseThrow(() -> new AssertionError(scan.toString()));
 
             MvcResult shown = preview(session, csrf, scan.path("id").asText(), offered);
@@ -137,8 +145,7 @@ class ListingCheckRewriteIntegrationTest extends AppApiTestBase {
             JsonNode scan = body(send(session, csrf, "/app-api/check/listings/scan",
                     json.createObjectNode().put("marketplace", "ETSY").put("productType", "mug").put("data", data).toString()))
                     .path("data");
-            JsonNode offered = stream(scan.path("rows").get(0).path("fixes"))
-                    .filter(fix -> fix.path("code").asText().startsWith("ADR037-"))
+            JsonNode offered = stream(body(suggest(session, csrf, scan.path("id").asText())).path("data"))
                     .findFirst().orElseThrow(() -> new AssertionError(scan.toString()));
 
             MvcResult applied = send(session, csrf, "/app-api/check/listings/apply-fix",
@@ -160,6 +167,10 @@ class ListingCheckRewriteIntegrationTest extends AppApiTestBase {
     private void watch(String... marks) {
         watchlists.replace(CLIENT, Stream.of(marks).map(mark -> new EntryInput(mark, List.of(), List.of(), null, null, true)).toList(),
                 "api-key:test", null);
+    }
+
+    private MvcResult suggest(MockHttpSession session, String csrf, String id) throws Exception {
+        return send(session, csrf, "/app-api/check/listings/rewrite", json.createObjectNode().put("id", id).put("row", 1).toString());
     }
 
     private MvcResult preview(MockHttpSession session, String csrf, String id, JsonNode fix) throws Exception {

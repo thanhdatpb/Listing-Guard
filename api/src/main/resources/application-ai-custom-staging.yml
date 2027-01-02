@@ -1,0 +1,9 @@
+# Operator job; the production API never uses this profile.
+spring:
+  main:
+    web-application-type: none
+listing-guard:
+  llm:
+    runtime:
+      concurrency: ${LISTING_GUARD_LLM_RUNTIME_CONCURRENCY:2}
+      max-attempts: 1

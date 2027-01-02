@@ -333,7 +333,7 @@ public record TrademarkCheckResult(
                     + "the goods fit.",
                     example = "outside_product_classes") String reason,
             @Schema(description = "The level the rule assigned before any adjustment.") RiskLevel from,
-            @Schema(description = "The level this reason alone gives; lower than `from`.") RiskLevel to,
+            @Schema(description = "The level this reason alone gives. An LLM advisory preserves the deterministic level.") RiskLevel to,
             @Schema(description = "Human text, currently Vietnamese.") String note,
             @JsonInclude(JsonInclude.Include.NON_NULL)
             @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED,

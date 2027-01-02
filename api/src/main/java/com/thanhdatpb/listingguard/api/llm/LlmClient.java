@@ -182,9 +182,19 @@ public final class LlmClient {
         return enabled && callableToday().anyMatch(endpoint -> endpoint.allows(data));
     }
 
+    // Business fields in a prompt can still contain contact details or copied credentials.
+    private static final java.util.regex.Pattern PRIVATE_TEXT = java.util.regex.Pattern.compile(
+            "(?i)[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z0-9-]{1,63}(?:\\.[a-z0-9-]{1,63}){1,8}"
+                    + "|\\bBearer\\s+[^\\s\\\"]+|\\bsk-[a-z0-9_-]{12,}"
+                    + "|\\b(?:password|api[_ -]?key|access[_ -]?token)\\s*[:=]\\s*[^\\s]+");
+
     public Result complete(Call call) {
         if (!enabled) {
             throw new LlmUnavailableException(LlmUnavailableException.Reason.DISABLED);
+        }
+        if (call.data().contains(LlmDataClass.LISTING_TEXT) && PRIVATE_TEXT.matcher(call.request().user()).find()) {
+            audit(call, "-", "-", "SKIPPED:PRIVATE_TEXT", 0, 0);
+            throw new LlmUnavailableException(LlmUnavailableException.Reason.NO_ELIGIBLE_PROVIDER);
         }
         int estimate = LlmRuntime.estimatedInputTokens(call.request());
         List<Endpoint> eligible = callableToday().filter(endpoint -> endpoint.allows(call.data())
@@ -213,7 +223,8 @@ public final class LlmClient {
                 break;
             }
             String model = endpoint.provider().modelId();
-            String key = cache != null && call.cacheable() ? LlmCache.key(model, call.request()) : null;
+            String key = cache != null && call.cacheable()
+                    ? LlmCache.key(model, call.request(), call.tenant(), call.purpose(), call.data()) : null;
             Optional<String> hit = key == null ? Optional.empty() : cache.get(key);
             if (hit.isPresent()) {
                 audit(call, endpoint.id(), model, "CACHE_HIT", 0, 0);

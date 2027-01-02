@@ -142,6 +142,17 @@ services:
       LISTING_GUARD_LLM_GEMINI_LISTING_TEXT_ALLOWED: ${LISTING_GUARD_LLM_GEMINI_LISTING_TEXT_ALLOWED:-false}
       # Which routes may be called (ADR-146). No value: passed through when set, else the application default holds. NVIDIA's
       # hosted API is development only and is not offered here: the prod profile refuses it.
+      # Readiness only in prod. The synthetic profile is a separate non-web job.
+      LISTING_GUARD_LLM_CUSTOM_ENABLED:
+      LISTING_GUARD_LLM_CUSTOM_BASE_URL:
+      LISTING_GUARD_LLM_CUSTOM_KEY:
+      LISTING_GUARD_LLM_CUSTOM_MODEL:
+      LISTING_GUARD_LLM_CUSTOM_JSON_MODE:
+      LISTING_GUARD_LLM_CUSTOM_TEMPERATURE:
+      LISTING_GUARD_LLM_CUSTOM_CONNECT_TIMEOUT:
+      LISTING_GUARD_LLM_CUSTOM_REQUEST_TIMEOUT:
+      LISTING_GUARD_LLM_CUSTOM_REQUESTS_PER_DAY:
+      LISTING_GUARD_LLM_CUSTOM_REQUESTS_PER_MINUTE:
       LISTING_GUARD_LLM_FREE_ONLY:
       LISTING_GUARD_LLM_FREE_ONLY_MAX_AGE_DAYS:
       LISTING_GUARD_LLM_GROQ_VERIFIED_ON:

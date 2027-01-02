@@ -269,9 +269,11 @@ class TrademarkEvalGateTest {
                 assertThat(LlmJudgement.eligibleIndexes(result)).containsExactly(0);
                 var judged = LlmJudgement.apply(result, Map.of(0,
                         new LlmJudgement.Judged(LlmJudgement.Verdict.LIKELY_DESCRIPTIVE, "Đối chứng tổng hợp")), false);
-                assertThat(judged.riskLevel()).isEqualTo(RiskLevel.LOW);
-                assertThat(judged.findings().getFirst().evidence().riskAdjustments().getFirst().distinctiveness())
-                        .isNotNull();
+                assertThat(judged.riskLevel()).isEqualTo(result.riskLevel());
+                var annotated = judged.findings().getFirst();
+                assertThat(annotated.risk()).isEqualTo(result.findings().getFirst().risk());
+                assertThat(annotated.evidence().riskAdjustments().getFirst().distinctiveness()).isNotNull();
+                assertThat(annotated.evidence().riskAdjustments().getLast().note()).contains("Đối chứng tổng hợp");
                 ordinaryCovered = true;
             } else {
                 assertThat(LlmJudgement.eligibleIndexes(result)).isEmpty();

@@ -587,6 +587,17 @@ listing-guard:
     enabled: false
     # ADR-146: call only routes whose price is declared free (pricing) and was checked recently (verified-on). The program cannot see
     # the billing state of a vendor account: a free allocation stays free only while that account cannot be charged.
+    custom:
+      enabled: ${LISTING_GUARD_LLM_CUSTOM_ENABLED:false}
+      base-url: ${LISTING_GUARD_LLM_CUSTOM_BASE_URL:}
+      key: ${LISTING_GUARD_LLM_CUSTOM_KEY:}
+      model: ${LISTING_GUARD_LLM_CUSTOM_MODEL:gpt-6.3-astra:medium}
+      json-mode: ${LISTING_GUARD_LLM_CUSTOM_JSON_MODE:false}
+      temperature: ${LISTING_GUARD_LLM_CUSTOM_TEMPERATURE:}
+      connect-timeout: ${LISTING_GUARD_LLM_CUSTOM_CONNECT_TIMEOUT:5s}
+      request-timeout: ${LISTING_GUARD_LLM_CUSTOM_REQUEST_TIMEOUT:30s}
+      requests-per-day: ${LISTING_GUARD_LLM_CUSTOM_REQUESTS_PER_DAY:30}
+      requests-per-minute: ${LISTING_GUARD_LLM_CUSTOM_REQUESTS_PER_MINUTE:2}
     free-only: ${LISTING_GUARD_LLM_FREE_ONLY:true}
     free-only-max-age-days: ${LISTING_GUARD_LLM_FREE_ONLY_MAX_AGE_DAYS:180}
     runtime:

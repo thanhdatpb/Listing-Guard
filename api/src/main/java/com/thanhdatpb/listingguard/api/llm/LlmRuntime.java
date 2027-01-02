@@ -122,7 +122,7 @@ public final class LlmRuntime {
             }
             var workerOwnsPermit = new AtomicBoolean();
             try {
-                var price = settings.prices().get(endpoint.id());
+                var price = CustomLlmSmoke.PURPOSE.equals(call.purpose()) ? null : settings.prices().get(endpoint.id());
                 var account = endpoint.limits().account();
                 var routeTokens = new HashMap<>(tokenLimits);
                 if (endpoint.limits().tokensPerDay() != null) {

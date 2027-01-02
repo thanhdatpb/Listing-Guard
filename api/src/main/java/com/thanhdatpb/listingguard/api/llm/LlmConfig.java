@@ -30,7 +30,7 @@ import org.springframework.transaction.PlatformTransactionManager;
  * AI features are unavailable.
  */
 @Configuration
-@EnableConfigurationProperties({LlmProperties.class, LlmRuntimeProperties.class})
+@EnableConfigurationProperties({LlmProperties.class, LlmRuntimeProperties.class, CustomLlmProperties.class})
 public class LlmConfig {
 
     private static final Logger log = LoggerFactory.getLogger(LlmConfig.class);
@@ -61,7 +61,10 @@ public class LlmConfig {
 
     @Bean
     public LlmClient llmClient(LlmProperties properties, ObjectProvider<JdbcTemplate> jdbc, Clock clock, LlmRuntime runtime,
-                               Environment environment) {
+                               Environment environment, CustomLlmProperties custom) {
+        if (custom.enabled()) {
+            log.info("LLM provider custom pricing={} readiness={}", CustomLlmProperties.PRICING, custom.readiness());
+        }
         if (!properties.enabled()) {
             return LlmClient.disabled(clock);
         }
@@ -96,6 +99,10 @@ public class LlmConfig {
         for (LlmProperties.Provider provider : properties.providers()) {
             if (provider.id() == null || !ID.matcher(provider.id()).matches() || !ids.add(provider.id())) {
                 throw new IllegalStateException("listing-guard.llm.providers needs a unique id of [a-z0-9_-]{1,32}");
+            }
+            if (CustomLlmProperties.ID.equals(provider.id())) {
+                log.warn("LLM provider id custom is reserved for the synthetic staging gateway");
+                continue;
             }
             var vendor = LlmRoutePolicy.vendor(provider.vendor(), provider.baseUrl());
             if (!provider.enabledFor(vendor) || !provider.usable()) {

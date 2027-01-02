@@ -89,6 +89,14 @@ class AppApiCheckListingsController {
         return support.ok(refusing(() -> screen.mapping(viewer, body.data(), body.marketplace(), body.mapping())), request);
     }
 
+    @PostMapping(path = "/rewrite", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AppResponse<java.util.List<ListingCheckView.Fix>>> rewrite(@AuthenticationPrincipal ConsoleUser user,
+            HttpServletRequest request, @RequestBody ListingCheckView.RewriteRequest body) {
+        ListingCheckScreen screen = screen();
+        Viewer viewer = support.viewer(user, request);
+        return support.ok(refusing(() -> screen.rewrite(viewer, request.getSession().getId(), body.id(), body.row())), request);
+    }
+
     @PostMapping(path = "/preview-fix", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<AppResponse<Preview>> preview(@AuthenticationPrincipal ConsoleUser user, HttpServletRequest request,
                                                   @RequestBody FixRequest body) {
