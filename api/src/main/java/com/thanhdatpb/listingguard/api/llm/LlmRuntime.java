@@ -58,10 +58,18 @@ public final class LlmRuntime {
     }
 
     List<LlmClient.Endpoint> route(String purpose, List<LlmClient.Endpoint> endpoints) {
-        if (!LlmRuntimeProperties.PURPOSES.contains(purpose)) {
-            return List.of();
-        }
+        return LlmRuntimeProperties.PURPOSES.contains(purpose) ? configured(purpose, endpoints) : List.of();
+    }
+
+    /**
+     * The routes configured for a purpose, in that order; every route when it has none. It holds on both paths (AI-INT04). A repair
+     * round of a rewrite follows the rewrite's route unless it has its own.
+     */
+    List<LlmClient.Endpoint> configured(String purpose, List<LlmClient.Endpoint> endpoints) {
         List<String> order = settings.routes().get(purpose);
+        if (order == null && "rewrite_repair".equals(purpose)) {
+            order = settings.routes().get("rewrite_suggestion");
+        }
         if (order == null) {
             return endpoints;
         }

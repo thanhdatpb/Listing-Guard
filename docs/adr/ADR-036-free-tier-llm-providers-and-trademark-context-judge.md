@@ -38,7 +38,9 @@ names, and the result may only get *quieter* for it.
    without a key is skipped (logged once). `llm.enabled=true` with no usable entry refuses to start (ADR-012 item 5).
 3. **Failover.** A call walks the eligible providers in order. A provider is skipped (no request) when its per-minute window or its
    day counter is full, or while it cools down after an HTTP 429 (60 s). A timeout, 429, 5xx, any other HTTP error, an unreadable
-   answer or a truncated answer moves on to the next provider; one request per provider, no retry on the same one. (Failing over on
+   answer or a truncated answer moves on to the next provider; one request per provider, no retry on the same one. (Changed by
+   [ADR-148](ADR-148-ai-usage-routing-and-staging-evaluation.md): only a timeout, a 429 or a failed HTTP exchange moves on; a cut,
+   refused or rejected answer ends the call.) (Failing over on
    every failure goes beyond "429/5xx/timeout": a wrong key on the first provider must not leave the backup unused.)
 4. **Daily limit and completeness.** Request counts per UTC day and provider are in table `llm_usage` (V41), reserved atomically
    *before* the call (`INSERT .. ON CONFLICT .. WHERE requests < limit`), so two instances share the limit; the per-minute window is in

@@ -91,6 +91,31 @@ else 60 seconds.
 
 **Token budgets** and the quota of an account in the managed runtime: [runbook](quality/ai/runtime-ops01.md#ngân-sách-token-và-tài-khoản-adr-146).
 
+## Which route each purpose uses ([ADR-148](adr/ADR-148-ai-usage-routing-and-staging-evaluation.md))
+
+Without a route every purpose tries the providers in their order. A route names provider ids in the order to try, and holds with and
+without the managed runtime:
+
+```yaml
+listing-guard:
+  llm:
+    runtime:
+      routes:
+        listing-context: [groq]
+        trademark_context_judge: [groq, gemini]
+```
+
+| Purpose | Used by | Its time limit |
+|---|---|---|
+| `listing-context`, `design-context` | the risk explanation of a listing or a design | `LISTING_GUARD_LLM_CONTEXT_TIMEOUT` (3 s, at most 7 s) |
+| `trademark_context_judge` | the context judge | `listing-guard.llm.judge.timeout` (20 s) |
+| `rewrite_suggestion`, `rewrite_repair` | rewrite suggestions; the repair follows the suggestion's route | `listing-guard.llm.rewrite.timeout` (20 s) |
+| `policy-analysis` | the policy analyzer, whose one provider is `policy-analyzer` | 30 s, fixed |
+| `custom-synthetic` | the [staging evaluation](ai/provider-evaluation.md) only | `listing-guard.llm.custom.request-timeout` |
+
+Request and token budgets per purpose are `runtime.purpose-limits` and `runtime.purpose-token-limits`. Only a timeout, a 429 or a failed
+HTTP exchange moves to the next route: a cut, refused or rejected answer is not asked again.
+
 **Policy analyzer.** Under free-only, an address that is not loopback needs `LISTING_GUARD_ANALYZER_LLM_PRICING` and
 `LISTING_GUARD_ANALYZER_LLM_VERIFIED_ON`; without them `POST /api/v1/policy-checks` answers `404 policy-checks-disabled` and uses no
 quota. **Embeddings** (`listing-guard.embedding.provider=api`) are not covered by free-only.

@@ -37,6 +37,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -149,14 +150,27 @@ public class ContextIntelligence {
     private final BigDecimal inputPrice;
     private final BigDecimal outputPrice;
     private final Semaphore permits = new Semaphore(2);
+    private final Duration timeout;
 
+    public ContextIntelligence(LlmClient client, ReviewSentences sentences, String tenants, int dailyLimit, int maxInputBytes,
+                               String pricedModel, BigDecimal inputPrice, BigDecimal outputPrice) {
+        this(client, sentences, tenants, dailyLimit, maxInputBytes, pricedModel, inputPrice, outputPrice, Duration.ofSeconds(3));
+    }
+
+    @Autowired
     public ContextIntelligence(LlmClient client, ReviewSentences sentences,
                                @Value("${listing-guard.llm.context.tenants:}") String tenants,
                                @Value("${listing-guard.llm.context.requests-per-tenant-day:20}") int dailyLimit,
                                @Value("${listing-guard.llm.context.max-input-bytes:8192}") int maxInputBytes,
                                @Value("${listing-guard.llm.context.priced-model:}") String pricedModel,
                                @Value("${listing-guard.llm.context.input-usd-per-million:0}") BigDecimal inputPrice,
-                               @Value("${listing-guard.llm.context.output-usd-per-million:0}") BigDecimal outputPrice) {
+                               @Value("${listing-guard.llm.context.output-usd-per-million:0}") BigDecimal outputPrice,
+                               @Value("${listing-guard.llm.context.timeout:3s}") Duration timeout) {
+        // the whole advisory step gives up after 8 seconds, so one model call may not take all of it
+        if (timeout.compareTo(Duration.ofMillis(500)) < 0 || timeout.compareTo(Duration.ofSeconds(7)) > 0) {
+            throw new IllegalArgumentException("listing-guard.llm.context.timeout must be between 500ms and 7s");
+        }
+        this.timeout = timeout;
         this.client = client;
         this.sentences = sentences;
         this.tenants = java.util.Arrays.stream(tenants.split(",")).map(String::strip).filter(value -> !value.isEmpty())
@@ -245,7 +259,7 @@ public class ContextIntelligence {
         LlmClient.Result response;
         try {
             response = client.complete(new LlmClient.Call(purpose, new LlmRequest(SYSTEM, data, SCHEMA,
-                    OUTPUT_TOKENS, Duration.ofSeconds(3)), DATA, false, tenant, dailyLimit));
+                    OUTPUT_TOKENS, timeout), DATA, false, tenant, dailyLimit));
         } catch (LlmUnavailableException e) {
             return fallback(e.reason() == LlmUnavailableException.Reason.QUOTA_EXHAUSTED ? Status.BUDGET_EXHAUSTED
                     : Status.UNAVAILABLE, input, locale, null);

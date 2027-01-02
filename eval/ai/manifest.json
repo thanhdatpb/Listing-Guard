@@ -151,6 +151,22 @@
       "blocked": ["No live evaluation has been run: it needs the owner's approval, a key and a disposable database."]
     },
     {
+      "id": "routing-and-gateway-safety",
+      "title": "Routes by purpose, no second inference and the staging-only gateway (AI-INT04)",
+      "kinds": ["scripted-model", "synthetic-data"],
+      "data": [],
+      "tests": [
+        "LlmClientTest#aCutRefusedOrUnusableAnswerIsNotAskedAgain",
+        "LlmClientTest#aPurposeRouteHoldsWithoutTheManagedRuntimeToo",
+        "EmbeddingConfigTest#policyTextIsNeverEmbeddedAtTheCustomGateway",
+        "AiSidecarWiringTest#theCustomGatewayIsNeverASidecar",
+        "LlmRuntimePostgresIntegrationTest#theAdminFiguresAreOneCompanysOwnFromTheLedger",
+        "AdminOverviewTest#theAiRoutesAndUseAreShownOnlyWhileAiIsOn"
+      ],
+      "limits": ["Stubs and a local PostgreSQL prove the rules, not the behaviour of any provider."],
+      "blocked": []
+    },
+    {
       "id": "knowledge-retrieval",
       "title": "Reviewed knowledge retrieval: lexical, semantic and hybrid",
       "kinds": ["offline-deterministic", "synthetic-data"],

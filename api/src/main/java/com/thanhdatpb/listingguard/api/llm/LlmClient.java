@@ -168,6 +168,11 @@ public final class LlmClient {
         return enabled;
     }
 
+    /** The routes that may be called today, whatever data they may receive. */
+    List<Endpoint> routable() {
+        return callableToday().toList();
+    }
+
     /** The model ids of the providers that may receive these kinds of data, in the order a call tries them. */
     public List<String> modelIds(Set<LlmDataClass> data) {
         return callableToday().filter(endpoint -> endpoint.allows(data)).map(endpoint -> endpoint.provider().modelId()).toList();
@@ -176,8 +181,11 @@ public final class LlmClient {
     /** Model order that contributes to a persisted analyzer fingerprint. */
     public List<String> modelIds(String purpose, Set<LlmDataClass> data, int outputTokens) {
         List<Endpoint> allowed = callableToday().filter(endpoint -> endpoint.allows(data) && endpoint.fitsOutput(outputTokens)).toList();
-        if (runtime != null && runtime.enabled()) {
-            allowed = runtime.route(purpose, allowed).stream().filter(endpoint -> runtime.supportsOutput(endpoint, outputTokens)).toList();
+        if (runtime != null) {
+            allowed = runtime.configured(purpose, allowed);
+            if (runtime.enabled()) {
+                allowed = allowed.stream().filter(endpoint -> runtime.supportsOutput(endpoint, outputTokens)).toList();
+            }
         }
         return allowed.stream().map(endpoint -> endpoint.provider().modelId()).toList();
     }
@@ -218,6 +226,13 @@ public final class LlmClient {
                 throw new LlmUnavailableException(LlmUnavailableException.Reason.PROVIDERS_FAILED);
             }
         }
+        if (runtime != null) {
+            eligible = runtime.configured(call.purpose(), eligible);
+            if (eligible.isEmpty()) {
+                audit(call, "-", "-", "SKIPPED:NO_ELIGIBLE_PROVIDER", 0, 0);
+                throw new LlmUnavailableException(LlmUnavailableException.Reason.NO_ELIGIBLE_PROVIDER);
+            }
+        }
         if (call.contextLimit() != null && (call.contextLimit() <= 0 || !usage.reserve("context:" + call.tenant(),
                 today(), call.contextLimit()))) {
             throw new LlmUnavailableException(LlmUnavailableException.Reason.QUOTA_EXHAUSTED);
@@ -255,7 +270,18 @@ public final class LlmClient {
             } catch (LlmException e) {
                 failed = true;
                 coolDown(endpoint, e);
-                audit(call, endpoint.id(), model, "FAILED:" + e.kind(), 0, 0);
+                // a refused answer still used tokens
+                var spent = e.usage();
+                boolean counted = spent != null && spent.inputTokens() != null && spent.outputTokens() != null;
+                if (counted) {
+                    usage.addTokens(endpoint.id(), day, spent.inputTokens(), spent.outputTokens());
+                }
+                audit(call, endpoint.id(), model, "FAILED:" + e.kind(), counted ? spent.inputTokens() : 0,
+                        counted ? spent.outputTokens() : 0);
+                if (!LlmRuntime.retryable(e.kind())) {
+                    // a refused, cut or unusable answer is not asked again elsewhere: that costs twice and goes around the refusal
+                    break;
+                }
             } catch (RuntimeException e) {
                 failed = true;
                 audit(call, endpoint.id(), model, "FAILED:ERROR", 0, 0);

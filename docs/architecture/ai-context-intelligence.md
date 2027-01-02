@@ -46,7 +46,8 @@ diện khi chưa có điều khoản được xác minh là áp dụng cho findi
 | Provider lỗi, hết quota, JSON hoặc evidence sai | Trả trạng thái fallback và giữ kết quả review |
 
 Cấu hình mặc định `LISTING_GUARD_LLM_CONTEXT_TENANTS` trống. Cụm API giới hạn hai advisory đồng thời mỗi tiến trình,
-8 giây cho toàn bộ bước advisory, và 3 giây cho mỗi provider. Thứ tự failover và quota của provider dùng `LlmClient`.
+8 giây cho toàn bộ bước advisory, và 3 giây cho mỗi provider (đổi bằng `LISTING_GUARD_LLM_CONTEXT_TIMEOUT`, từ 500 ms đến 7 giây,
+[ADR-148](../adr/ADR-148-ai-usage-routing-and-staging-evaluation.md)). Thứ tự failover và quota của provider dùng `LlmClient`.
 Mỗi lần gọi model giới hạn tối đa 512 output token và 8.192 byte prompt mặc định, bao gồm hướng dẫn và schema.
 Quota client mặc định 20 lượt mỗi ngày UTC, đặt bằng
 [`LISTING_GUARD_LLM_CONTEXT_REQUESTS_PER_TENANT_DAY`](../quality/ai/runtime-ops01.md). PostgreSQL giữ quota theo ngày UTC

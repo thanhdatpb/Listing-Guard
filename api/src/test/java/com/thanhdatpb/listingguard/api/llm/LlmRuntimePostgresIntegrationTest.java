@@ -538,6 +538,38 @@ class LlmRuntimePostgresIntegrationTest {
                 .isEqualTo(401);
     }
 
+    @Test
+    void theAdminFiguresAreOneCompanysOwnFromTheLedger() {
+        UUID tenant = tenant();
+        String first = id();
+        String second = id();
+        var properties = settings(1, 5);
+        var client = client(properties, endpoint(first, provider(first, r -> {
+            throw new LlmException(LlmException.Kind.BAD_STATUS, "mock outage", 503, Duration.ofMinutes(10));
+        }), 10, true), endpoint(second, provider(second, r -> KNOWN), 10, true));
+        client.complete(call(tenant, CONTEXT, 5, Duration.ofSeconds(5)));
+        client.complete(call(tenant(), DESIGN, 5, Duration.ofSeconds(5)));   // another company's request is not counted
+
+        var configured = new LlmProperties(true, List.of(declared(first, "key"), declared(second, "key"), declared(id(), "")),
+                new LlmProperties.Cache(1, Duration.ofHours(1)),
+                new LlmProperties.Judge(false, 8, 160, 600, Duration.ofSeconds(20), "trademark-judge-2026-11"));
+        var report = new LlmDiagnostics(configured, properties, client, jdbc).report(tenant).orElseThrow();
+
+        assertThat(report.routes()).extracting(LlmDiagnostics.Route::state).containsExactly(LlmDiagnostics.State.COOLING,
+                LlmDiagnostics.State.AVAILABLE, LlmDiagnostics.State.NO_KEY);
+        assertThat(report.usage()).extracting(LlmDiagnostics.Usage::provider, LlmDiagnostics.Usage::ok, LlmDiagnostics.Usage::failed,
+                        LlmDiagnostics.Usage::fallbacks, use -> use.medianMillis() != null, use -> use.lastSuccess() != null)
+                .containsExactlyInAnyOrder(org.assertj.core.api.Assertions.tuple(first, 0L, 1L, 0L, false, false),
+                        org.assertj.core.api.Assertions.tuple(second, 1L, 0L, 1L, true, true));
+        assertThat(report.requests()).as("both attempts reserved").isEqualTo(2);
+        assertThat(report.requestLimit()).isEqualTo(5);
+        assertThat(report.tokenLimit()).isNull();
+    }
+
+    private static LlmProperties.Provider declared(String id, String key) {
+        return new LlmProperties.Provider(id, "http://127.0.0.1:1/v1", "model", key, 10, 10, true, false, true);
+    }
+
     private static LlmRuntimeProperties tokenSettings(Duration attemptTimeout) {
         return new LlmRuntimeProperties(true, 1, 2, attemptTimeout, Duration.ofSeconds(5), 100_000, 10, Map.of(), Map.of(),
                 Map.of(), Map.of(), Map.of(), null, 10_000L, Map.of(), Map.of());

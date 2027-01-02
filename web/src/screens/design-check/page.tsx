@@ -240,6 +240,7 @@ function Evidence({ path, t, csrf }: { path: string; t: Translate; csrf: string 
     : advisory?.status === 'AVAILABLE' ? t('app.ai.done')
     : advisory?.status === 'DISABLED' ? t('app.ai.disabled')
     : advisory?.status === 'BUDGET_EXHAUSTED' ? t('app.ai.limit')
+    : advisory?.status === 'BUSY' ? t('app.ai.busy')
     : advisory?.status === 'ABSTAINED' || advisory?.status === 'NO_FINDINGS' || advisory?.status === 'NOT_NEEDED' ? t('app.ai.insufficient')
     : advisory ? t('app.ai.unavailable') : '';
   return <div>
