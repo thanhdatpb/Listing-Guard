@@ -14,7 +14,7 @@ LISTING_GUARD_ANALYZER_ENABLED=false \
 docker compose --profile prod exec -T api curl --fail --silent http://127.0.0.1:8080/health
 ```
 
-For an image rollback, set `PREVIOUS_TAG` to the recorded tag and persist the disabled flags above before recreating the service. Keep Flyway V130 and the quota ledger.
+For an image rollback, set `PREVIOUS_TAG` to the recorded tag and persist the disabled flags above before recreating the service. Keep the applied Flyway versions (V131 only adds two nullable columns) and the quota ledger.
 
 ```bash
 cd ~/listing-guard
