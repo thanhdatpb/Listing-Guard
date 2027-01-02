@@ -127,6 +127,13 @@ trang sản phẩm của Amazon hoặc Etsy và đánh dấu chỗ cần sửa. 
 - **Kiểm.** `size.mjs` có dòng cho khung: tối đa 60.000 B gzip ngoài các file của khung app. `npm run build` rồi `npm run e2e:v3 -- preview` mở cả hai sàn ở 1280 và 390 px dưới đúng CSP
   của `AppWebPolicy`; đặt `LG_PREVIEW_SHOTS=<thư mục>` để ghi thêm ảnh.
 
+### Copilot của một listing
+
+[ADR-149](adr/ADR-149-read-only-listing-copilot.md): khối "Copilot" dưới kết quả kiểm của một dòng ở trang listing (`web/src/screens/listing/copilot.tsx`,
+`GET`/`POST /app-api/listings/{id}/copilot/{rowId}`, `CopilotScreen`). Câu hỏi có sẵn; trả lời kèm tham chiếu, chỗ còn thiếu và việc có thể làm; chỉ đọc. Mặc
+định tắt. Bật bằng `LISTING_GUARD_WORKSPACE_COPILOT_ENABLED=true`; cần app frame, trang listing và families. Khi tắt: không có khối, hai route trả 404. Mã của
+khối chỉ tải khi bật, và không hỏi máy chủ trước khi người dùng mở.
+
 ### Việc còn lại, theo nguyên nhân
 
 [ADR-125](adr/ADR-125-what-is-left-by-cause.md): `CausesPanel` (`web/src/screens/listing/causes.tsx`, `GET /app-api/listings/{id}/causes`, `ListingCausesScreen`) đứng cạnh nội dung ở tab

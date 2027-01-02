@@ -10,7 +10,7 @@ Trạng thái đối chiếu mã nguồn tại `765122bb` (#397 đã merge, 2027
 | PR 09A · danh tính và ủy quyền Hub | Chưa làm | Chỉ có nền sẵn: API key theo tenant, quyền `names_caller` cho `X-Listing-Guard-Caller` (chỉ ghi ai gọi, không cấp membership), `WorkspaceAccess`/`ProjectPermissions` theo project, MCP sau Cloudflare Access | Hub chưa chốt bên phát danh tính, token, mapping `(hubTenant, hubProject)` và SLA thu hồi |
 | PR 09B · job, sự kiện, Excel, báo cáo cho Hub | Chưa làm | Có batch CSV, đọc spreadsheet, báo cáo định kỳ, cảnh báo project | Phụ thuộc PR 09A |
 | PR 10 · pilot và hardening | NO-GO | Cờ tắt mặc định, rollback theo cờ, [kiểm tra sẵn sàng](../deploy-readiness.md) | Đo tải/RAM/IO trên máy đích, diễn tập restore, dữ liệu được duyệt |
-| AI-CP01 · Copilot | Chỉ có thiết kế (dưới đây) | Các dữ liệu đọc đã có: finding và bằng chứng của listing, kho tri thức có trích dẫn kiểm chứng, giải thích AI-CTX02, preview viết lại | Đánh giá model thật (AI-LIVE01), held-out do người gắn nhãn, đo tài nguyên, duyệt dữ liệu |
+| AI-CP01 · Copilot | Có mã, tắt mặc định ([ADR-149](../adr/ADR-149-read-only-listing-copilot.md), 2027-01-02) | Khối Copilot ở trang listing, câu hỏi cố định, tham chiếu từ lần rà và kho tri thức, test dữ liệu tổng hợp với model giả | Bật cho công ty thật: đánh giá model thật (AI-LIVE01), held-out do người gắn nhãn, đo tài nguyên, duyệt dữ liệu |
 | AI-AG01 · Agent | Chỉ có thiết kế (dưới đây) | Không có mã thực thi tự chủ | Toàn bộ điều kiện của AI-CP01 và phê duyệt riêng |
 
 ## PR 09A: nền offline nhỏ nhất
@@ -34,6 +34,10 @@ không được dùng làm danh tính.
 - **Dữ liệu ra ngoài**: chỉ khi provider được phép nhận `LISTING_TEXT` và tenant nằm trong allowlist. Bằng chứng riêng và thông tin người mua không được gửi.
 - **Cổng trước khi bật cho tenant thật**: AI-LIVE01 có số đo, held-out do người gắn nhãn, đo tài nguyên trên máy đích, duyệt dữ liệu và retention, thử tiêm prompt,
   ID đoán được và membership bị thu hồi.
+
+Đã làm theo [ADR-149](../adr/ADR-149-read-only-listing-copilot.md), khác đề xuất trên ở ba điểm: dùng purpose `listing-context` sẵn có (cùng quota với giải thích
+listing) thay vì purpose riêng; câu trả lời của model sai thì bỏ cả, không chỉ một đoạn; tham chiếu và phần còn thiếu thuộc cả câu trả lời, mỗi đoạn chỉ trỏ
+đến tham chiếu.
 
 ## AI-AG01: công cụ có kiểm soát (chưa triển khai)
 

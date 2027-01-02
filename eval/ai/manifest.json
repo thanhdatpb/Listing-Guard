@@ -58,6 +58,28 @@
       "blocked": ["Live model quality: needs a provider key, data approval, a rubric and a blind holdout labelled by a reviewer."]
     },
     {
+      "id": "listing-copilot",
+      "title": "Read-only, evidence-grounded Copilot of a listing (AI-CP01, ADR-149)",
+      "kinds": ["scripted-model", "synthetic-data"],
+      "data": [],
+      "tests": [
+        "CopilotIntegrationTest#answersFromTheStoredCheckWithItsOwnReferencesAndChangesNothing",
+        "CopilotIntegrationTest#aModelCannotAddAFactOrAnInstructionAndItsFailureFallsBack",
+        "CopilotIntegrationTest#theRightAndTheTextAreLookedAtAgainAfterTheModelAnswered",
+        "CopilotIntegrationTest#onlyWhoSeesTheRowMayAskAndOnlyWhoMayEditItGetsOtherWording",
+        "CopilotIntegrationTest#otherWordingPassesTheCheckBeforeItIsShownAndNothingIsSaved",
+        "CopilotIntegrationTest#guidanceIsCitedByItsNumberOnlyAndOnlyTheCompanysOwn",
+        "CopilotIntegrationTest#oneCompanyIsNeverAnsweredFromWhatAnotherAsked",
+        "CopilotIntegrationTest#everyRequestOfTheCopilotStaysWithinTheBudgetOfStatements",
+        "AppListingPageIntegrationTest#aSetIsOneGridTheParentFirstAndTheAddressOfAChildNamesItsSet"
+      ],
+      "limits": [
+        "Synthetic listings, catalog and guidance with a scripted model: they prove who may ask, what an answer may cite and what a model cannot add, not the quality of a real model or of the guidance.",
+        "The sentences of an answer are the server's; only the proposals of a rewrite preview are model text."
+      ],
+      "blocked": ["Whether the answers help on real listings: needs authorized data and a reviewer."]
+    },
+    {
       "id": "llm-trademark-judge",
       "title": "LLM trademark context judge (ADR-036, ADR-051)",
       "kinds": ["scripted-model", "synthetic-data"],
@@ -250,7 +272,9 @@
       "tests": [
         "PolicyKnowledgeIntegrationTest#scopesTenantProjectMarketplaceProductAndCurrentApprovalBeforeRetrieving",
         "TrademarkReviewerPermissionsIntegrationTest#scopesNavigationSearchEvidenceDownloadsHistoryAndCountsToTheActiveAssignments",
-        "KnowledgeRetrievalModesIntegrationTest#everyModeKeepsEligibilityConflictsAndCitationsAndIsMeasured"
+        "KnowledgeRetrievalModesIntegrationTest#everyModeKeepsEligibilityConflictsAndCitationsAndIsMeasured",
+        "CopilotIntegrationTest#onlyWhoSeesTheRowMayAskAndOnlyWhoMayEditItGetsOtherWording",
+        "CopilotIntegrationTest#oneCompanyIsNeverAnsweredFromWhatAnotherAsked"
       ]
     },
     {
@@ -261,7 +285,8 @@
         "CitationVerifierTest#keepsOrDropsForTheFirstFailingReason",
         "PromptInjectionTest#anObeyedInjectionWithAMadeUpQuoteIsDropped",
         "PromptInjectionTest#anObeyedInjectionCitingAChunkThatWasNotRetrievedIsDropped",
-        "PolicyAnalyzerTest#badCoordinatesHashAndUnauthorizedChunkFailClosedWhileKeepingVerifiedEvidence"
+        "PolicyAnalyzerTest#badCoordinatesHashAndUnauthorizedChunkFailClosedWhileKeepingVerifiedEvidence",
+        "CopilotIntegrationTest#guidanceIsCitedByItsNumberOnlyAndOnlyTheCompanysOwn"
       ],
       "limits": ["PolicyKnowledgeStore.accepts, the check of a knowledge citation against its approved version and quote, is called by tests only: reviewed knowledge reaches a reviewer as stored rows, never as a citation a model wrote."]
     },
@@ -292,7 +317,9 @@
         "TrademarkReviewerPermissionsIntegrationTest#blocksUnrelatedRoutesAndRevokesAccessAfterPausingRemovingOrChangingMembership",
         "WriteAuthorizationMatrixIntegrationTest#onlyWhoMayDoesItAndAPausedOrRemovedPersonNoLongerCan",
         "ListingCheckRewriteIntegrationTest#anAppliedSuggestionNeverWritesASavedListing",
-        "DesignEvidenceIntegrationTest#anExplanationRequiresTheSameAssetAndCurrentPermissionsWhenItReturns"
+        "DesignEvidenceIntegrationTest#anExplanationRequiresTheSameAssetAndCurrentPermissionsWhenItReturns",
+        "CopilotIntegrationTest#answersFromTheStoredCheckWithItsOwnReferencesAndChangesNothing",
+        "CopilotIntegrationTest#otherWordingPassesTheCheckBeforeItIsShownAndNothingIsSaved"
       ],
       "limits": ["The role and membership matrix covers the writes that decide about a saved listing: text, review, risk marks, design evidence, takedown, responsibility and removal. Imports, exports, the design check, ads and settings have their own permission tests and are not in the matrix. No route that calls a model writes a saved listing."]
     },
@@ -319,7 +346,8 @@
         "ContextIntelligenceTest#aFailingProviderLeavesEveryFindingToAPerson",
         "DesignExplanationTest#aProviderThatTimesOutOrAnswersNonsenseLeavesTheFindingsToAPerson",
         "AnalyzerPolicyRetrievalIntegrationTest#classifiesEmbeddingErrorsAndLeavesDeterministicChecksUsable",
-        "ListingRewriterIntegrationTest#aModelFailureOrAnUnreadableAnswerShowsNothingAndStoresNoRun"
+        "ListingRewriterIntegrationTest#aModelFailureOrAnUnreadableAnswerShowsNothingAndStoresNoRun",
+        "CopilotIntegrationTest#aModelCannotAddAFactOrAnInstructionAndItsFailureFallsBack"
       ]
     },
     {
@@ -357,9 +385,9 @@
     { "id": "conflicting-knowledge", "tests": ["PolicyKnowledgeIntegrationTest#regressionCorpusMeasuresRetrievalGroundingAndConflict", "ReviewContextEvidenceTest#flagsConflictingRecentTsdrWithoutReadingPrivateReviewHistory"] },
     { "id": "retired-source", "tests": ["PolicyKnowledgeIntegrationTest#replayVersionsAndRetirementPreserveHistoryAndPendingDoesNotReplaceApproved", "PolicyKnowledgeIntegrationTest#rejectsFabricatedCitationVersionQuoteAndRetiredChunk"] },
     { "id": "missing-catalog", "tests": ["ListingReviewWithoutCatalogIntegrationTest#anIncompleteReviewIsNeverOk", "StrictTrademarkPublicationIntegrationTest#emptyCatalogRemainsUnusableEvenIfTheRuntimeSnapshotSaysReady"] },
-    { "id": "stale-revision", "tests": ["DesignEvidenceIntegrationTest#anExplanationIsDroppedWhenTheCheckChangedMeanwhile", "DesignEvidenceIntegrationTest#anOlderPictureAndAChangedCatalogAreNotCurrent", "WatchlistApiIntegrationTest#aStaleRevisionIsRefusedAndNothingChanges", "AnalyzerPolicyRetrievalIntegrationTest#rejectsAStaleChunkingPipelineEvenWhenTheEmbeddingModelMatches"] },
-    { "id": "cross-tenant-project", "tests": ["PolicyKnowledgeIntegrationTest#scopesTenantProjectMarketplaceProductAndCurrentApprovalBeforeRetrieving", "TrademarkCheckApiIntegrationTest#aCheckOfAnotherClientAnswersLikeAnIdThatDoesNotExist"] },
-    { "id": "prompt-injection", "tests": ["PromptInjectionTest#anObeyedInjectionWithARealQuoteButAnInventedValueIsDropped", "PromptInjectionTest#aMixOfTrueAndInjectedFindingsKeepsOnlyTheTrueOne", "RewriteUnitTest#theRequestHoldsTheTitleTheTagsAndTheProblemsAsDataAndTheSchemaIsJson", "StrictTrademarkAiIsolationIntegrationTest#aStrictCheckNeverAsksAModelAndKeepsEveryFinding"] },
+    { "id": "stale-revision", "tests": ["DesignEvidenceIntegrationTest#anExplanationIsDroppedWhenTheCheckChangedMeanwhile", "DesignEvidenceIntegrationTest#anOlderPictureAndAChangedCatalogAreNotCurrent", "WatchlistApiIntegrationTest#aStaleRevisionIsRefusedAndNothingChanges", "AnalyzerPolicyRetrievalIntegrationTest#rejectsAStaleChunkingPipelineEvenWhenTheEmbeddingModelMatches", "CopilotIntegrationTest#theRightAndTheTextAreLookedAtAgainAfterTheModelAnswered"] },
+    { "id": "cross-tenant-project", "tests": ["PolicyKnowledgeIntegrationTest#scopesTenantProjectMarketplaceProductAndCurrentApprovalBeforeRetrieving", "TrademarkCheckApiIntegrationTest#aCheckOfAnotherClientAnswersLikeAnIdThatDoesNotExist", "CopilotIntegrationTest#onlyWhoSeesTheRowMayAskAndOnlyWhoMayEditItGetsOtherWording"] },
+    { "id": "prompt-injection", "tests": ["PromptInjectionTest#anObeyedInjectionWithARealQuoteButAnInventedValueIsDropped", "PromptInjectionTest#aMixOfTrueAndInjectedFindingsKeepsOnlyTheTrueOne", "RewriteUnitTest#theRequestHoldsTheTitleTheTagsAndTheProblemsAsDataAndTheSchemaIsJson", "StrictTrademarkAiIsolationIntegrationTest#aStrictCheckNeverAsksAModelAndKeepsEveryFinding", "CopilotIntegrationTest#aModelCannotAddAFactOrAnInstructionAndItsFailureFallsBack"] },
     { "id": "fabricated-citation", "tests": ["CitationVerifierTest#keepsOrDropsForTheFirstFailingReason", "PolicyKnowledgeIntegrationTest#rejectsFabricatedCitationVersionQuoteAndRetiredChunk"] },
     {
       "id": "invented-legal-claim",
@@ -368,13 +396,14 @@
         "ContextIntelligenceTest#everyPlanSentenceRendersInBothLanguagesAndPresupposesNoRegistration",
         "RewriteFactsTest#aNumberOrAClaimTheListingDoesNotStateIsRefused",
         "RewriteFactsTest#aClaimAboutRightsOrLawTheListingDoesNotStateIsRefused",
-        "TrademarkContextJudgeTest#aReasonThatClaimsWhatOnlyARegisterOrALawyerKnowsLowersNothing"
+        "TrademarkContextJudgeTest#aReasonThatClaimsWhatOnlyARegisterOrALawyerKnowsLowersNothing",
+        "CopilotIntegrationTest#aModelCannotAddAFactOrAnInstructionAndItsFailureFallsBack"
       ]
     },
-    { "id": "provider-failure", "tests": ["LlmClientTest#failsOverOnTimeoutRateLimitAndServerError", "LlmClientTest#allProvidersFailingIsReportedAsFailedNotAsQuota", "LlmRuntimePostgresIntegrationTest#theAttemptLimitLetsTheNextProviderAnswerWithinTheDeadline"] },
+    { "id": "provider-failure", "tests": ["LlmClientTest#failsOverOnTimeoutRateLimitAndServerError", "LlmClientTest#allProvidersFailingIsReportedAsFailedNotAsQuota", "LlmRuntimePostgresIntegrationTest#theAttemptLimitLetsTheNextProviderAnswerWithinTheDeadline", "CopilotIntegrationTest#aModelCannotAddAFactOrAnInstructionAndItsFailureFallsBack"] },
     { "id": "budget-exhaustion", "tests": ["LlmRuntimePostgresIntegrationTest#theHostWideLimitHoldsAcrossTenantsAndProviders", "ContextIntelligenceTest#validatesEvidenceAndChargesTenantQuotaWithoutCaching"] },
     { "id": "concurrency", "tests": ["LlmRuntimePostgresIntegrationTest#twoInstancesAndARestartShareOneAtomicTenantBudget", "LlmRuntimePostgresIntegrationTest#deadlineDoesNotReleaseAStillRunningProviderAndCancellationCannotRefundQuota", "PolicyKnowledgeIntegrationTest#concurrentReplayCreatesOneRevisionAndCandidateOverflowAbstains"] },
-    { "id": "membership-revocation", "tests": ["TrademarkReviewerPermissionsIntegrationTest#blocksUnrelatedRoutesAndRevokesAccessAfterPausingRemovingOrChangingMembership", "DesignEvidenceIntegrationTest#anExplanationRequiresTheSameAssetAndCurrentPermissionsWhenItReturns", "WriteAuthorizationMatrixIntegrationTest#onlyWhoMayDoesItAndAPausedOrRemovedPersonNoLongerCan"] },
+    { "id": "membership-revocation", "tests": ["TrademarkReviewerPermissionsIntegrationTest#blocksUnrelatedRoutesAndRevokesAccessAfterPausingRemovingOrChangingMembership", "DesignEvidenceIntegrationTest#anExplanationRequiresTheSameAssetAndCurrentPermissionsWhenItReturns", "WriteAuthorizationMatrixIntegrationTest#onlyWhoMayDoesItAndAPausedOrRemovedPersonNoLongerCan", "CopilotIntegrationTest#theRightAndTheTextAreLookedAtAgainAfterTheModelAnswered"] },
     { "id": "malformed-rewrite-output", "tests": ["RewriteUnitTest#theAnswerIsReadStrictlyAndAtMostThreeCandidatesAreKept", "RewriteUnitTest#aCandidateWithTheWrongShapeIsSkippedAndTheRestAreKept", "ListingRewriterIntegrationTest#aModelFailureOrAnUnreadableAnswerShowsNothingAndStoresNoRun"] }
   ]
 }
